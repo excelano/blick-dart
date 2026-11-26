@@ -15,6 +15,15 @@
   "registrationPublished": "Using the published registration.",
   "registrationCustom": "Using a custom registration: {clientId}",
   "@registrationCustom": {"placeholders": {"clientId": {"type": "String"}}},
+  "problemTimedOut": "Sign-in took too long. Try again.",
+  "problemAccessDenied": "Microsoft did not grant access. Your organization may need to approve Blick.",
+  "problemSessionExpired": "Your session has ended. Sign in again.",
+  "problemRedirectNotRegistered": "This registration does not accept http://localhost as a redirect URI.",
+  "problemApplicationNotFound": "Microsoft does not know this application ID. Check the registration in settings.",
+  "problemNetwork": "Could not reach Microsoft. Check your connection.",
+  "problemBrowserUnavailable": "No web browser could be opened.",
+  "problemStorage": "The saved sign-in could not be read. Sign in again.",
+  "problemOther": "Sign-in failed.",
   "signedIn": "Signed in",
   "signOut": "Sign out"
 }

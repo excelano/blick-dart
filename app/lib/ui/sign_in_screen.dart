@@ -39,6 +39,20 @@ class SignInScreen extends StatelessWidget {
     ),
   );
 
+  String _message(AppLocalizations l10n, SessionProblem problem) =>
+      switch (problem) {
+        SessionProblem.timedOut => l10n.problemTimedOut,
+        SessionProblem.accessDenied => l10n.problemAccessDenied,
+        SessionProblem.sessionExpired => l10n.problemSessionExpired,
+        SessionProblem.redirectNotRegistered =>
+          l10n.problemRedirectNotRegistered,
+        SessionProblem.applicationNotFound => l10n.problemApplicationNotFound,
+        SessionProblem.network => l10n.problemNetwork,
+        SessionProblem.browserUnavailable => l10n.problemBrowserUnavailable,
+        SessionProblem.storage => l10n.problemStorage,
+        SessionProblem.other => l10n.problemOther,
+      };
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -79,7 +93,12 @@ class SignInScreen extends StatelessWidget {
                 ],
                 if (session.error case final error?) ...[
                   const SizedBox(height: 12),
-                  Text(error, style: TextStyle(color: theme.colorScheme.error)),
+                  Text(
+                    _message(l10n, error.problem),
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                  if (error.detail case final detail?)
+                    Text(detail, style: theme.textTheme.bodySmall),
                 ],
               ],
             );

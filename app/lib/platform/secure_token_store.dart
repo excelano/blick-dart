@@ -7,9 +7,8 @@ import 'package:blick_core/blick_core.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Keeps the token set in the platform's secret store as one entry. The JSON
-/// is stored base64url-encoded: on Linux, a value containing a double quote
-/// was lost on write (flutter_secure_storage_linux 3.0.3, measured
-/// 2026-11-22 in Unitempo).
+/// is stored base64url-encoded because the Linux plugin loses values that
+/// contain a double quote.
 class SecureTokenStore implements TokenStore {
   const SecureTokenStore([this._storage = const FlutterSecureStorage()]);
 

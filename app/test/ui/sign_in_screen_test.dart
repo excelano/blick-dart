@@ -44,8 +44,8 @@ void main() {
 
   testWidgets('an error shows', (tester) async {
     await pumpScreen(tester);
-    session.signInRequired('Sign in again.');
+    session.signInRequired();
     await tester.pump();
-    expect(find.text('Sign in again.'), findsOneWidget);
+    expect(find.text('Your session has ended. Sign in again.'), findsOneWidget);
   });
 }
