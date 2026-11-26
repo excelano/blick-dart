@@ -353,7 +353,7 @@ class _EmailPreviewState extends State<EmailPreview> {
       if (_loadFailed) {
         return Text(
           l10n.previewBodyFailed,
-          style: TextStyle(color: Brand.warning),
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
         );
       }
       return const Center(

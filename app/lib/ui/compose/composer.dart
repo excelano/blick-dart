@@ -236,10 +236,7 @@ class _ComposerState extends State<Composer> {
 
   /// The result to send, or null after putting the reason in [_error].
   ComposerResult? _validated(AppLocalizations l10n) {
-    String? fail(String message) {
-      setState(() => _error = message);
-      return null;
-    }
+    void fail(String message) => setState(() => _error = message);
 
     final body = _body.text;
     final isChat = _mode == ComposerMode.chat;
@@ -478,37 +475,30 @@ class _ComposerState extends State<Composer> {
       trailing: trailing,
     );
 
-    final context0 = widget.context;
+    final reply = widget.context;
     switch (_intent) {
       case ReplyEmail():
         return [
           line(
             _mode == ComposerMode.chat
-                ? l10n.composeNewChatWith(context0.senderName)
+                ? l10n.composeNewChatWith(reply.senderName)
                 : l10n.composeReplyingToEmail(
-                    context0.senderName,
-                    context0.othersCount,
+                    reply.senderName,
+                    reply.othersCount,
                   ),
           ),
           divider,
         ];
       case ReplyChat():
         return [
-          line(
-            l10n.composeReplyingInChat(
-              context0.senderName,
-              context0.othersCount,
-            ),
-          ),
+          line(l10n.composeReplyingInChat(reply.senderName, reply.othersCount)),
           divider,
         ];
       case Forward():
         return [
           line(
             l10n.composeForwarding(
-              context0.subject.isEmpty
-                  ? l10n.composeNoSubject
-                  : context0.subject,
+              reply.subject.isEmpty ? l10n.composeNoSubject : reply.subject,
             ),
           ),
           divider,

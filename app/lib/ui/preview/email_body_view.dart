@@ -89,6 +89,8 @@ class EmailHtmlBody extends StatelessWidget {
     return HtmlWidget(
       html,
       key: ValueKey(allowRemoteImages),
+      factoryBuilder: () =>
+          EmailImageFactory(allowRemoteImages: allowRemoteImages),
       textStyle: Theme.of(context).textTheme.bodyMedium,
       customWidgetBuilder: (element) => element.localName == 'img'
           ? _image(element.attributes.map((k, v) => MapEntry('$k', v)))
@@ -122,14 +124,23 @@ class EmailHtmlBody extends StatelessWidget {
       }
       return const SizedBox.shrink();
     }
-    if (lowered.startsWith('http://') || lowered.startsWith('https://')) {
-      if (!allowRemoteImages) return const SizedBox.shrink();
-      return Image.network(
-        source,
-        fit: BoxFit.scaleDown,
-        errorBuilder: (context, error, stack) => const SizedBox.shrink(),
-      );
-    }
     return null;
   }
+}
+
+/// The one place the HTML renderer can reach the network. Every remote image,
+/// `<img>` or CSS `background`, goes through [imageProviderFromNetwork], which
+/// yields nothing unless the reader opted in for this message; local file
+/// sources never load.
+class EmailImageFactory extends WidgetFactory {
+  EmailImageFactory({required this.allowRemoteImages});
+
+  final bool allowRemoteImages;
+
+  @override
+  ImageProvider? imageProviderFromNetwork(String url) =>
+      allowRemoteImages ? super.imageProviderFromNetwork(url) : null;
+
+  @override
+  ImageProvider? imageProviderFromFileUri(String url) => null;
 }

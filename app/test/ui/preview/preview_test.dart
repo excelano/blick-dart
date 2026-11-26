@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/ui/preview/chat_preview.dart';
+import 'package:blick_desktop/ui/preview/email_body_view.dart';
 import 'package:blick_desktop/ui/preview/email_preview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,6 +59,11 @@ Widget _emailPreview({
     onRsvp: (_) {},
   ),
 );
+
+List<DecorationImage> _decorationImages(WidgetTester tester) => [
+  for (final box in tester.widgetList<DecoratedBox>(find.byType(DecoratedBox)))
+    if (box.decoration case BoxDecoration(:final image?)) image,
+];
 
 void main() {
   group('EmailPreview', () {
@@ -123,6 +129,82 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Images loaded'), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
+    });
+
+    for (final (name, html) in [
+      (
+        'css background-image',
+        '<div style="background-image:url(https://t.example/bg.png);'
+            'width:50px;height:50px">x</div>',
+      ),
+      (
+        'css background shorthand',
+        '<div style="background: #fff url(\'https://t.example/bg.png\')">x</div>',
+      ),
+      (
+        'protocol-relative src',
+        '<img src="//t.example/p.png" width="50" height="50">',
+      ),
+      (
+        'odd-case scheme',
+        '<img src="HTTPS://t.example/p.png" width="50" height="50">',
+      ),
+    ]) {
+      testWidgets('blocks $name until Load images', (tester) async {
+        await pumpWidget(
+          tester,
+          _emailPreview(content: EmailContent(html: html)),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Web View'));
+        await tester.pumpAndSettle();
+        expect(find.byType(Image), findsNothing);
+        expect(_decorationImages(tester), isEmpty);
+      });
+    }
+
+    testWidgets('after Load images a background and an https img load', (
+      tester,
+    ) async {
+      final onError = FlutterError.onError;
+      FlutterError.onError = (details) {
+        if (details.exception is! NetworkImageLoadException) {
+          onError?.call(details);
+        }
+      };
+      addTearDown(() => FlutterError.onError = onError);
+      await pumpWidget(
+        tester,
+        _emailPreview(
+          content: const EmailContent(
+            html:
+                '<div style="background-image:url(https://t.example/bg.png);'
+                'width:50px;height:50px">x</div>'
+                '<img src="HTTPS://t.example/p.png" width="50" height="50">',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Web View'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Load images'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Image), findsOneWidget);
+      expect(_decorationImages(tester), hasLength(1));
+    });
+
+    test('the factory yields a network provider only when allowed', () {
+      expect(
+        EmailImageFactory(allowRemoteImages: true)
+            .imageProviderFromNetwork('HTTPS://t.example/p.png'),
+        isA<NetworkImage>(),
+      );
+      final blocked = EmailImageFactory(allowRemoteImages: false);
+      expect(
+        blocked.imageProviderFromNetwork('https://t.example/p.png'),
+        isNull,
+      );
+      expect(blocked.imageProviderFromFileUri('file:///tmp/x.png'), isNull);
     });
 
     testWidgets('renders cid images from the message parts', (tester) async {
