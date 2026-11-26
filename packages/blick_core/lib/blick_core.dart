@@ -4,3 +4,7 @@
 /// Sign-in, the Microsoft Graph client, the domain model and the workday
 /// logic behind Blick, with no Flutter dependency.
 library;
+
+export 'src/graph/graph_dates.dart';
+export 'src/graph/graph_error.dart';
+export 'src/graph/graph_http.dart';
