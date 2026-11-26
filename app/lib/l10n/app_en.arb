@@ -1,0 +1,5 @@
+{
+  "@@locale": "en",
+  "appTagline": "Your workday at a glance.",
+  "@appTagline": {"description": "Line under the app name on the sign-in screen."}
+}

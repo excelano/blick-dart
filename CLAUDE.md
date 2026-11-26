@@ -1,0 +1,48 @@
+# CLAUDE.md
+
+Blick Desktop is the Flutter build of Blick for the Linux desktop: the user's Microsoft 365 workday (meetings, unread mail, Teams chats, presence) in one window, at feature parity with the iOS app in `excelano/blick-ios` (`~/repos/m365/blick-ios`, whose `FEATURES.md` is the parity checklist). It ships as the Debian package `blick-desktop`.
+
+## Layout
+
+The root `pubspec.yaml` is a pub workspace, with one `pubspec.lock` for every member.
+
+- `packages/blick_core/` is pure Dart with no Flutter dependency: sign-in with PKCE and a loopback redirect in `lib/src/auth/`, the Graph transport and APIs in `lib/src/graph/`, the domain model in `lib/src/model/`, the Dart port of Klartext in `lib/src/klartext/`, the workday logic ported from BlickKit in `lib/src/logic/`, and the inbox that holds the workday and its actions in `lib/src/inbox/`. Its public API is exported from `lib/blick_core.dart`.
+- `app/` is the Flutter app, application ID `com.excelano.blick`, binary `blick-desktop`. `lib/platform/` holds the Linux services (secure token storage, preferences, desktop notifications, the tray over D-Bus), `lib/state/` the controller and settings, `lib/ui/` the screens. The display name is the `appName` constant in `lib/app.dart`; the window title in `linux/runner/my_application.cc` repeats it.
+- The icon is drawn in `packaging/icon/blick.svg` (the iOS icon) and rendered by `packaging/icon/render.sh`, never edited by hand.
+
+## Identity and privacy
+
+Sign-in uses the published `blick` Entra registration (client ID `0ce3820d-db53-4b2e-9621-6c4ccc086d5a`, authority `organizations`), which carries `http://localhost` under Mobile and desktop applications; Settings lets the user substitute their own client and tenant ID. The scopes are the iOS app's and no others, so a tenant that approved Blick has approved this app. The only network destinations are Microsoft Graph and the Microsoft identity endpoints; there is no analytics, telemetry or off-device logging, and tokens live only in the Secret Service through `flutter_secure_storage`.
+
+## Toolchain
+
+Flutter stable lives in `~/.local/share/flutter`, with `flutter` and `dart` linked into `~/.local/bin`. Material widgets come from the `material_ui` package and its localization delegates; `package:flutter/material.dart` and the Material and Cupertino delegates in `flutter_localizations` are deprecated in this Flutter and must not be used. Plugins stay on their GTK plugin releases (`window_manager` 0.5): the 0.7 line builds through `nativeapi` hooks that fail on this box. The tray speaks StatusNotifierItem over D-Bus in Dart, so the app needs no appindicator library.
+
+## Commands
+
+Run from the repo root unless noted.
+
+| Task | Command |
+|---|---|
+| Fetch dependencies | `flutter pub get` |
+| Test the core | `cd packages/blick_core && dart test` |
+| Test the app | `cd app && flutter test` |
+| Analyze | `dart analyze packages/blick_core && (cd app && flutter analyze)` |
+| Format | `dart format packages app/lib app/test` |
+| Run on Linux | `cd app && flutter run -d linux` |
+| Run with sample data | `cd app && BLICK_DEMO=1 flutter run -d linux` |
+| Build for Linux | `cd app && flutter build linux` |
+| Render the icons | `packaging/icon/render.sh` (needs `rsvg-convert`) |
+| Build the Debian package | `packaging/debian/build-deb.sh` (writes `dist/blick-desktop_<version>_<arch>.deb`) |
+
+A failed build that complains about `native_assets` or `cnativeapi` is a stale hooks cache: delete `.dart_tool` at the root and in `app/`, and `app/build`, then fetch again.
+
+To see the app without opening a window on the desktop, run the built bundle under `xvfb-run` with `GDK_BACKEND=x11` and `WAYLAND_DISPLAY` unset. The app is single-instance; `BLICK_NON_UNIQUE=1` runs a separate copy beside one already open.
+
+Releases go through `build-release` and `ship-apt` with the repo's kind `flutter`; the version is the one in `app/pubspec.yaml`.
+
+## Localization
+
+Every user-facing string goes through `gen_l10n`: `app/lib/l10n/app_en.arb` is the template. The generated `app_localizations*.dart` files are rebuilt by `flutter pub get` and every build, and are gitignored.
+
+Tests are written before the code they cover.

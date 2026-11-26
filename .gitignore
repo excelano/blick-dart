@@ -1,0 +1,7 @@
+SPEC.md
+.dart_tool/
+/packages/blick_core/tool/
+/dist/
+/target/
+/ship.toml
+/build/

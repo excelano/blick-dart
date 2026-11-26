@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Blick
+Comment=Your Microsoft 365 workday at a glance
+Exec=blick-desktop
+Icon=com.excelano.blick
+Terminal=false
+Categories=Office;Email;Calendar;
+StartupWMClass=com.excelano.blick
