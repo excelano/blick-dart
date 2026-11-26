@@ -1,0 +1,198 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+part of 'inbox.dart';
+
+mixin _BulkActions on _InboxCore {
+  List<Email> get _visibleEmails => _summary?.emails ?? const [];
+
+  Future<void> markAllVisibleRead() => _runBulkMarkRead([..._visibleEmails]);
+
+  /// The mail Focused Inbox classified as Other.
+  Future<void> markOtherInboxRead() => _runBulkMarkRead(
+    _visibleEmails.where((e) => e.inferenceClassification == 'other').toList(),
+  );
+
+  /// Cancellations and RSVP responses; the invite itself stays, since it
+  /// may still need an answer.
+  Future<void> markMeetingNoticesRead() =>
+      _runBulkMarkRead(_visibleEmails.where((e) => e.isMeetingNotice).toList());
+
+  Future<void> markMailingListsRead() =>
+      _runBulkMarkRead(_visibleEmails.where((e) => e.isMailingList).toList());
+
+  /// Mail from any domain other than the user's own.
+  Future<void> markExternalSendersRead() async {
+    final userDomain = _graph.userMailDomain;
+    if (userDomain.isEmpty) return;
+    await _runBulkMarkRead(
+      _visibleEmails.where((e) {
+        final at = e.fromAddress.indexOf('@');
+        if (at < 0) return false;
+        return e.fromAddress.substring(at + 1).toLowerCase() != userDomain;
+      }).toList(),
+    );
+  }
+
+  Future<void> markAllFromSenderRead(String address) async {
+    if (address.isEmpty) return;
+    await _runBulkMarkRead(
+      _visibleEmails.where((e) => e.fromAddress == address).toList(),
+    );
+  }
+
+  /// Every message of the thread [subject] belongs to, ignoring Re: and Fwd:.
+  Future<void> markAllWithSubjectRead(String subject) async {
+    final key = normalizedSubjectKey(subject);
+    if (key.isEmpty) return;
+    await _runBulkMarkRead(
+      _visibleEmails
+          .where((e) => normalizedSubjectKey(e.subject) == key)
+          .toList(),
+    );
+  }
+
+  /// Flags or unflags every visible message not already so, in one batch,
+  /// reverting only those Graph refused, and offers the reverse as undo.
+  Future<void> setFlaggedAllVisible({required bool flagged}) async {
+    final ids = [
+      for (final email in _visibleEmails)
+        if (email.isFlagged != flagged) email.id,
+    ];
+    if (ids.isEmpty) return;
+    await _batchFlipFlagged(ids, flagged: flagged);
+    _setPendingUndo(
+      UndoableBulkAction(
+        summary: '${flagged ? 'Flagged' : 'Unflagged'} ${ids.length}',
+        undo: () => _batchFlipFlagged(ids, flagged: !flagged),
+      ),
+    );
+  }
+
+  /// Every message read today goes back to unread, so a day cleared
+  /// elsewhere shows up again.
+  Future<void> markTodayUnread() => _runBulkUnread(
+    BulkActivity.todaysEmails,
+    nothing: 'No read email from today to mark unread.',
+    failure: "Couldn't mark today's email unread. Try again.",
+    work: () async {
+      final ids = await _graph.idsOfReadEmailsReceivedToday();
+      await _resurfaceAsUnread(ids, 'Marked ${ids.length} today unread');
+      return ids.length;
+    },
+  );
+
+  /// Every read, flagged Inbox message goes back to unread.
+  Future<void> markFlaggedUnread() => _runBulkUnread(
+    BulkActivity.flaggedEmails,
+    nothing: 'No read flagged email to mark unread.',
+    failure: "Couldn't mark flagged email unread. Try again.",
+    work: () async {
+      final ids = await _graph.idsOfReadFlaggedEmails();
+      await _resurfaceAsUnread(ids, 'Marked ${ids.length} flagged unread');
+      return ids.length;
+    },
+  );
+
+  Future<void> _runBulkMarkRead(List<Email> emails) async {
+    if (emails.isEmpty) return;
+    final ids = [for (final email in emails) email.id];
+    await _performMarkRead(emails);
+    _setPendingUndo(
+      UndoableBulkAction(
+        summary: 'Marked ${ids.length} read',
+        undo: () => _undoMarkRead(ids),
+      ),
+    );
+  }
+
+  /// Removes [emails] from the glance, marks them read in one batch, and
+  /// puts back only those Graph refused. Tops the list up afterwards when
+  /// the cap was hiding more unread mail.
+  Future<void> _performMarkRead(List<Email> emails) async {
+    final ids = [for (final email in emails) email.id];
+    final idSet = ids.toSet();
+    final summary = _summary;
+    summary?.emails.removeWhere((e) => idSet.contains(e.id));
+    if (summary != null) summary.totalUnreadEmails -= ids.length;
+    _changed();
+    try {
+      final failed = await _graph.batchMarkRead(ids);
+      _restoreToGlance(emails.where((e) => failed.contains(e.id)).toList());
+      final current = _summary;
+      if (current != null &&
+          current.totalUnreadEmails > current.emails.length) {
+        await _reloadEmails();
+      }
+    } catch (error, stack) {
+      _restoreToGlance(emails);
+      _rethrowSignIn(error, stack);
+    }
+  }
+
+  void _restoreToGlance(List<Email> emails) {
+    final summary = _summary;
+    if (summary == null || emails.isEmpty) return;
+    summary.emails
+      ..addAll(emails)
+      ..sort((a, b) => b.received.compareTo(a.received));
+    summary.totalUnreadEmails += emails.length;
+    _changed();
+  }
+
+  Future<void> _undoMarkRead(List<String> ids) async {
+    try {
+      await _graph.batchMarkUnread(ids);
+    } catch (error, stack) {
+      _rethrowSignIn(error, stack);
+    }
+    await _reloadEmails();
+  }
+
+  /// Marks [ids] unread, refetches the glance they now belong on, and offers
+  /// marking them read again as undo. Nothing to flip, no undo.
+  Future<void> _resurfaceAsUnread(List<String> ids, String label) async {
+    if (ids.isEmpty) return;
+    await _graph.batchMarkUnread(ids);
+    await _reloadEmails();
+    _setPendingUndo(
+      UndoableBulkAction(
+        summary: label,
+        undo: () async {
+          try {
+            await _graph.batchMarkRead(ids);
+          } catch (error, stack) {
+            _rethrowSignIn(error, stack);
+          }
+          await _reloadEmails();
+        },
+      ),
+    );
+  }
+
+  Future<void> _batchFlipFlagged(
+    List<String> ids, {
+    required bool flagged,
+  }) async {
+    final idSet = ids.toSet();
+    _flipFlagged(idSet, flagged: flagged);
+    try {
+      final failed = await _graph.batchSetFlagged(ids, flagged: flagged);
+      if (failed.isNotEmpty) _flipFlagged(failed, flagged: !flagged);
+    } catch (error, stack) {
+      _flipFlagged(idSet, flagged: !flagged);
+      _rethrowSignIn(error, stack);
+    }
+  }
+
+  void _flipFlagged(Set<String> ids, {required bool flagged}) {
+    final emails = _summary?.emails;
+    if (emails == null) return;
+    for (var i = 0; i < emails.length; i++) {
+      if (ids.contains(emails[i].id)) {
+        emails[i] = emails[i].copyWith(isFlagged: flagged);
+      }
+    }
+    _changed();
+  }
+}
