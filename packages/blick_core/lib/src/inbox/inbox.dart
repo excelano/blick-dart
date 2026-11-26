@@ -393,7 +393,7 @@ abstract class _InboxCore {
     await action.undo();
   }
 
-  void _showTransient(String text, TransientKind kind) =>
+  void showTransientMessage(String text, TransientKind kind) =>
       _transient.set(TransientMessage(text, kind));
 
   void dismissTransientMessage() => _transient.clear();
@@ -418,13 +418,13 @@ abstract class _InboxCore {
       await _enforceSpinnerFloor(start);
       _activeBulkActivity = null;
       _changed();
-      if (count == 0) _showTransient(nothing, TransientKind.info);
+      if (count == 0) showTransientMessage(nothing, TransientKind.info);
     } catch (error, stack) {
       await _enforceSpinnerFloor(start);
       _activeBulkActivity = null;
       _changed();
       _rethrowSignIn(error, stack);
-      _showTransient(failure, TransientKind.error);
+      showTransientMessage(failure, TransientKind.error);
     }
   }
 

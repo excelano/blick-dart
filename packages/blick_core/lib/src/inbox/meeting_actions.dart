@@ -75,7 +75,7 @@ mixin _MeetingActions on _InboxCore {
       attendees: attendees,
       teams: teams,
     );
-    _showTransient(
+    showTransientMessage(
       'Invitation sent for "${truncate(subject, maxLength: 30)}".',
       TransientKind.info,
     );

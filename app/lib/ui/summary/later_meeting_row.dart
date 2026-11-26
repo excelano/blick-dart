@@ -71,11 +71,13 @@ class LaterMeetingRow extends StatelessWidget {
                       children: [
                         Icon(Icons.calendar_today, size: 16, color: accent),
                         const SizedBox(width: 10),
-                        MeetingTimeLabel(
-                          start: meeting.start,
-                          end: meeting.end,
-                          solarClock: solarClock,
-                          color: accent,
+                        Flexible(
+                          child: MeetingTimeLabel(
+                            start: meeting.start,
+                            end: meeting.end,
+                            solarClock: solarClock,
+                            color: accent,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(

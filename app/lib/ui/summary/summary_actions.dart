@@ -1,0 +1,640 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:blick_core/blick_core.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../state/app_controller.dart';
+import '../agenda/agenda_view.dart';
+import '../compose/composer.dart';
+import '../dialogs/move_to_folder_dialog.dart';
+import '../lists/chat_list_view.dart';
+import '../lists/email_list_view.dart';
+import '../meeting/conflict_dialog.dart';
+import '../meeting/new_meeting_form.dart';
+import '../settings/settings_screen.dart';
+import 'bulk_actions_menu.dart';
+import 'chat_menu.dart';
+import 'detail_pane.dart';
+import 'email_menu.dart';
+import 'meeting_menu.dart';
+import 'selection.dart';
+import 'status_message_dialog.dart';
+
+/// What every row, menu and screen of the summary does, through the
+/// controller's [AppController.run] and [AppController.guard].
+class SummaryActions {
+  const SummaryActions(this.controller);
+
+  final AppController controller;
+
+  Inbox get _inbox => controller.inbox!;
+
+  Future<void> _run(Future<void> Function(Inbox inbox) action) =>
+      controller.run(action);
+
+  // Navigation
+
+  Future<T?> pushScreen<T>(
+    BuildContext context,
+    Widget Function(BuildContext context) builder, {
+    bool guardPop = false,
+  }) => Navigator.of(context).push<T>(
+    MaterialPageRoute(
+      builder: (context) => PopScope(
+        canPop: !guardPop,
+        child: ListenableBuilder(
+          listenable: Listenable.merge([controller, controller.clock]),
+          builder: (context, _) => controller.inbox == null
+              ? const SizedBox.shrink()
+              : builder(context),
+        ),
+      ),
+    ),
+  );
+
+  Future<void> pushPreview(BuildContext context, Selection selection) =>
+      pushScreen<void>(
+        context,
+        (context) => PreviewScreen(
+          selection: selection,
+          actions: this,
+          onDone: () => Navigator.of(context).pop(),
+        ),
+      );
+
+  void compose(
+    BuildContext context, {
+    ComposerIntent intent = const NewMessage(),
+    ComposerContext composerContext = const ComposerContext(),
+  }) => unawaited(
+    pushScreen<void>(
+      context,
+      guardPop: true,
+      (context) => Scaffold(
+        body: SafeArea(
+          child: Composer(
+            intent: intent,
+            context: composerContext,
+            suggestions: _inbox.recipientSuggestions(),
+            userDomain: _inbox.currentUserDomain,
+            onClose: () => Navigator.of(context).pop(),
+            onSend: (result) async {
+              await controller.guard((inbox) => _send(inbox, result));
+              if (context.mounted) Navigator.of(context).pop();
+            },
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Future<void> _send(Inbox inbox, ComposerResult result) =>
+      switch (result.intent) {
+        NewMessage() when result.mode == ComposerMode.chat => inbox.startChat(
+          result.to,
+          result.body,
+        ),
+        NewMessage() => inbox.sendNewEmail(
+          subject: result.subject,
+          body: result.body,
+          to: result.to,
+          cc: result.cc,
+          bcc: result.bcc,
+          attachments: result.attachments,
+        ),
+        ReplyEmail(:final emailId) => inbox.replyAllToEmail(
+          emailId,
+          result.body,
+          attachments: result.attachments,
+        ),
+        Forward(:final emailId) => inbox.forwardEmail(
+          emailId,
+          result.body,
+          result.to,
+          attachments: result.attachments,
+        ),
+        ReplyChat(:final chatId) => inbox.sendChatMessage(chatId, result.body),
+        EmailToChat() => inbox.startChat(result.to, result.body),
+      };
+
+  void replyToEmail(BuildContext context, Email email) => compose(
+    context,
+    intent: ReplyEmail(email.id),
+    composerContext: ComposerContext(
+      senderName: email.from,
+      senderAddress: email.fromAddress.isEmpty ? null : email.fromAddress,
+      subject: email.subject,
+      othersCount: _othersOnReply(email),
+    ),
+  );
+
+  void forwardEmail(BuildContext context, Email email) => compose(
+    context,
+    intent: Forward(email.id),
+    composerContext: ComposerContext(
+      senderName: email.from,
+      subject: email.subject,
+    ),
+  );
+
+  void replyToChat(BuildContext context, ChatMessage chat) {
+    final chatId = chat.chatId;
+    if (chatId == null) return;
+    compose(
+      context,
+      intent: ReplyChat(chatId),
+      composerContext: ComposerContext(
+        senderName: chat.from,
+        subject: chat.topic,
+        othersCount: chat.otherParticipants.length > 1
+            ? chat.otherParticipants.length - 1
+            : 0,
+      ),
+    );
+  }
+
+  /// Everyone a reply-all reaches besides the sender and the user.
+  int _othersOnReply(Email email) {
+    final skip = {
+      email.fromAddress.toLowerCase(),
+      _inbox.currentUserMail.toLowerCase(),
+    };
+    return {
+      for (final recipient in [...email.toRecipients, ...email.ccRecipients])
+        recipient.address.toLowerCase(),
+    }.difference(skip).where((address) => address.isNotEmpty).length;
+  }
+
+  void openSettings(BuildContext context) {
+    unawaited(_run((inbox) => inbox.loadWorkingHours()));
+    unawaited(
+      pushScreen<void>(
+        context,
+        (context) => SettingsScreen(
+          settings: controller.settings,
+          session: controller.session,
+          starredSenders: _inbox.starredSenders,
+          workingHoursSummary: _inbox.workingHours?.summary(),
+          onStar: (sender) => unawaited(
+            _run(
+              (inbox) => inbox.starSender(
+                displayName: sender.displayName,
+                address: sender.address,
+              ),
+            ),
+          ),
+          onUnstar: (address) =>
+              unawaited(_run((inbox) => inbox.unstar(address))),
+          onSignOut: () => unawaited(controller.signOut()),
+          onClose: () => Navigator.of(context).pop(),
+        ),
+      ),
+    );
+  }
+
+  void openAgenda(BuildContext context) => unawaited(
+    pushScreen<void>(context, (context) => _AgendaScreen(actions: this)),
+  );
+
+  void openNewMeeting(BuildContext context) => unawaited(
+    pushScreen<void>(
+      context,
+      (context) => NewMeetingForm(
+        now: controller.clock.value,
+        currentUserMail: _inbox.currentUserMail,
+        suggestions: _inbox.recipientSuggestions(),
+        loadAvailability: (attendees, start, end) => controller.guard(
+          (inbox) => inbox.freeBusy(
+            {
+              ...attendees,
+              if (inbox.currentUserMail.isNotEmpty) inbox.currentUserMail,
+            }.toList(),
+            start: start,
+            end: end,
+          ),
+        ),
+        onCreate: (request) => controller.guard(
+          (inbox) => inbox.scheduleMeeting(
+            subject: request.subject,
+            notes: request.notes,
+            start: request.start,
+            end: request.end,
+            attendees: request.attendees,
+            teams: true,
+          ),
+        ),
+        onClose: () => Navigator.of(context).pop(),
+      ),
+    ),
+  );
+
+  void openEmailList(BuildContext context) => unawaited(
+    pushScreen<void>(
+      context,
+      (context) => EmailListView(
+        now: controller.clock.value,
+        solarClock: controller.solarClock,
+        search: (query) =>
+            controller.guard((inbox) => inbox.searchEmails(query)),
+        loadPage: (before) =>
+            controller.guard((inbox) => inbox.recentInbox(before: before)),
+        loadFolders: () => controller.guard((inbox) => inbox.mailFolders()),
+        isStarred: _inbox.isStarred,
+        hasStarredSenders: _inbox.starredSenders.isNotEmpty,
+        reminders: _inbox.reminders,
+        meetingFor: _inbox.meetingMatching,
+        onOpen: (email) => pushPreview(context, EmailSelection(email)),
+        onEmailAction: (email, action) =>
+            _browseEmailAction(context, email, action),
+        onMoveEmail: (email, folder) =>
+            controller.guard((inbox) => inbox.moveEmail(email, folder)),
+        onRemind: (email, _, at) =>
+            unawaited(_run((inbox) => inbox.remind(email, at))),
+        onRsvp: (email, response) => respondToInvite(email, response),
+        onClose: () => Navigator.of(context).pop(),
+      ),
+    ),
+  );
+
+  void openChatList(BuildContext context) => unawaited(
+    pushScreen<void>(
+      context,
+      (context) => ChatListView(
+        now: controller.clock.value,
+        solarClock: controller.solarClock,
+        loadPage: (after) =>
+            controller.guard((inbox) => inbox.recentChats(after: after)),
+        isStarred: (chat) => _inbox.isStarredName(chat.from),
+        hasStarredSenders: _inbox.starredSenders.isNotEmpty,
+        onOpen: (chat) => pushPreview(context, ChatSelection(chat)),
+        onChatAction: (chat, action) =>
+            _browseChatAction(context, chat, action),
+        onClose: () => Navigator.of(context).pop(),
+      ),
+    ),
+  );
+
+  void editStatusMessage(BuildContext context) => unawaited(
+    showStatusMessageDialog(
+      context,
+      initialMessage: _inbox.customStatusMessage,
+      onSave: (text) =>
+          unawaited(_run((inbox) => inbox.setCustomStatusMessage(text))),
+      onClear: () =>
+          unawaited(_run((inbox) => inbox.setCustomStatusMessage(''))),
+    ),
+  );
+
+  // Presence
+
+  void setPresence(Presence presence) =>
+      unawaited(_run((inbox) => inbox.setPresence(presence)));
+
+  void toggleOutOfOffice() =>
+      unawaited(_run((inbox) => inbox.setOutOfOffice(!inbox.isOutOfOffice)));
+
+  // Meetings
+
+  void join(Meeting meeting) {
+    final url = meeting.joinUrl;
+    if (url != null) openLink(Uri.parse(url));
+  }
+
+  void respond(Meeting meeting, MeetingResponse response) => unawaited(
+    _run((inbox) => inbox.respondToMeeting(response, meetingId: meeting.id)),
+  );
+
+  void respondToInvite(Email email, MeetingResponse response) {
+    final meeting = _inbox.meetingMatching(email);
+    if (meeting != null) respond(meeting, response);
+  }
+
+  /// The meetings that overlap [meeting], declined ones left out.
+  List<Meeting> overlapping(Meeting meeting) => [
+    for (final other in _inbox.allKnownMeetings)
+      if (other.id != meeting.id &&
+          other.responseStatus != MeetingResponse.declined &&
+          other.start.isBefore(meeting.end) &&
+          other.end.isAfter(meeting.start))
+        other,
+  ];
+
+  void resolveConflict(BuildContext context, Meeting meeting) => unawaited(
+    showConflictDialog(
+      context,
+      meetings: [meeting, ...overlapping(meeting)],
+      onRespond: respond,
+      onDelete: (meeting) =>
+          unawaited(_run((inbox) => inbox.deleteMeeting(meeting.id))),
+    ),
+  );
+
+  void meetingAction(
+    BuildContext context,
+    Meeting meeting,
+    MeetingAction action,
+  ) => switch (action) {
+    MeetingAction.resolveConflict => resolveConflict(context, meeting),
+    MeetingAction.accept => respond(meeting, MeetingResponse.accepted),
+    MeetingAction.tentative => respond(
+      meeting,
+      MeetingResponse.tentativelyAccepted,
+    ),
+    MeetingAction.decline => respond(meeting, MeetingResponse.declined),
+    MeetingAction.copyJoinLink => _copy(meeting.joinUrl),
+    MeetingAction.copyOrganizerEmail => _copy(meeting.organizerEmail),
+    MeetingAction.delete => unawaited(
+      _run((inbox) => inbox.deleteMeeting(meeting.id)),
+    ),
+  };
+
+  // Mail
+
+  void emailAction(
+    BuildContext context,
+    Email email,
+    EmailAction action, {
+    VoidCallback? onDisposed,
+  }) {
+    switch (action) {
+      case EmailAction.reply:
+        replyToEmail(context, email);
+      case EmailAction.forward:
+        forwardEmail(context, email);
+      case EmailAction.copySenderAddress:
+        _copy(email.fromAddress);
+      case EmailAction.markSenderRead:
+        unawaited(
+          _run((inbox) => inbox.markAllFromSenderRead(email.fromAddress)),
+        );
+      case EmailAction.markSubjectRead:
+        unawaited(_run((inbox) => inbox.markAllWithSubjectRead(email.subject)));
+      case EmailAction.markRead:
+        unawaited(_run((inbox) => inbox.markRead(email.id)));
+      case EmailAction.markUnread:
+        unawaited(_run((inbox) => inbox.markUnread(email)));
+      case EmailAction.flag || EmailAction.unflag:
+        unawaited(
+          _run(
+            (inbox) =>
+                inbox.setFlagged(email.id, flagged: action == EmailAction.flag),
+          ),
+        );
+      case EmailAction.starSender:
+        unawaited(_run((inbox) => inbox.star(email)));
+      case EmailAction.unstarSender:
+        unawaited(_run((inbox) => inbox.unstar(email.fromAddress)));
+      case EmailAction.archive:
+        onDisposed?.call();
+        unawaited(_run((inbox) => inbox.archiveEmail(email)));
+      case EmailAction.delete:
+        onDisposed?.call();
+        unawaited(_run((inbox) => inbox.deleteEmail(email)));
+      case EmailAction.move:
+        unawaited(moveEmail(context, email, onMoved: onDisposed));
+      case EmailAction.cancelReminder:
+        unawaited(_run((inbox) => inbox.cancelReminder(email.id)));
+    }
+  }
+
+  Future<void> moveEmail(
+    BuildContext context,
+    Email email, {
+    VoidCallback? onMoved,
+  }) async {
+    final folder = await showMoveToFolderDialog(
+      context,
+      loadFolders: () => controller.guard((inbox) => inbox.mailFolders()),
+    );
+    if (folder == null) return;
+    onMoved?.call();
+    await _run((inbox) => inbox.moveEmail(email, folder));
+  }
+
+  void remind(Email email, DateTime at) =>
+      unawaited(_run((inbox) => inbox.remind(email, at)));
+
+  Future<void> _browseEmailAction(
+    BuildContext context,
+    Email email,
+    EmailAction action,
+  ) => switch (action) {
+    EmailAction.markRead || EmailAction.markUnread => controller.guard(
+      (inbox) => inbox.setEmailReadFromBrowse(
+        email.id,
+        isRead: action == EmailAction.markRead,
+        wasUnread: !email.isRead,
+      ),
+    ),
+    EmailAction.flag || EmailAction.unflag => controller.guard(
+      (inbox) => inbox.setEmailFlaggedFromBrowse(
+        email.id,
+        flagged: action == EmailAction.flag,
+      ),
+    ),
+    EmailAction.archive => controller.guard(
+      (inbox) => inbox.archiveEmail(email),
+    ),
+    EmailAction.delete => controller.guard((inbox) => inbox.deleteEmail(email)),
+    _ => Future.sync(() => emailAction(context, email, action)),
+  };
+
+  void bulkAction(BulkAction action) {
+    if (action == BulkAction.showAll || action == BulkAction.showCapped) {
+      controller.settings.showAllEmails = action == BulkAction.showAll;
+      return;
+    }
+    unawaited(
+      _run(
+        (inbox) => switch (action) {
+          BulkAction.markAllRead => inbox.markAllVisibleRead(),
+          BulkAction.markOtherRead => inbox.markOtherInboxRead(),
+          BulkAction.markMeetingNoticesRead => inbox.markMeetingNoticesRead(),
+          BulkAction.markMailingListsRead => inbox.markMailingListsRead(),
+          BulkAction.markExternalRead => inbox.markExternalSendersRead(),
+          BulkAction.flagAll => inbox.setFlaggedAllVisible(flagged: true),
+          BulkAction.unflagAll => inbox.setFlaggedAllVisible(flagged: false),
+          BulkAction.markTodayUnread => inbox.markTodayUnread(),
+          BulkAction.markFlaggedUnread => inbox.markFlaggedUnread(),
+          BulkAction.showAll || BulkAction.showCapped => Future.value(),
+        },
+      ),
+    );
+  }
+
+  void markTodaysChatsUnread() =>
+      unawaited(_run((inbox) => inbox.markTodayChatsUnread()));
+
+  void markTodaysEmailsUnread() =>
+      unawaited(_run((inbox) => inbox.markTodayUnread()));
+
+  /// Fetches the body for the preview, and marks the message read once the
+  /// body is there, so a failed load leaves it unread.
+  Future<EmailContent> loadEmail(Email email) async {
+    final content = await controller.guard(
+      (inbox) => inbox.fetchEmailContent(email.id),
+    );
+    if (!email.isRead) unawaited(_run((inbox) => inbox.markRead(email.id)));
+    return content;
+  }
+
+  Future<void> openAttachment(Email email, Attachment attachment) async {
+    final bytes = await _attachmentBytes(email, attachment);
+    final directory = Directory(
+      '${(await getTemporaryDirectory()).path}/blick-attachments',
+    );
+    await directory.create(recursive: true);
+    final file = File('${directory.path}/${_fileName(attachment)}');
+    await file.writeAsBytes(bytes, flush: true);
+    await Process.start('xdg-open', [
+      file.path,
+    ], mode: ProcessStartMode.detached);
+  }
+
+  Future<void> saveAttachment(Email email, Attachment attachment) async {
+    final location = await getSaveLocation(
+      suggestedName: _fileName(attachment),
+    );
+    if (location == null) return;
+    final bytes = await _attachmentBytes(email, attachment);
+    await File(location.path).writeAsBytes(bytes, flush: true);
+  }
+
+  Future<List<int>> _attachmentBytes(Email email, Attachment attachment) {
+    final sourceId = attachment.sourceId;
+    if (sourceId == null) throw StateError('attachment has no source');
+    return controller.guard(
+      (inbox) => inbox.downloadAttachment(email.id, sourceId),
+    );
+  }
+
+  String _fileName(Attachment attachment) {
+    final name = (attachment.filename ?? '').replaceAll(
+      RegExp(r'[/\\\x00]'),
+      '_',
+    );
+    return name.trim().isEmpty ? 'attachment' : name;
+  }
+
+  // Chats
+
+  void chatAction(BuildContext context, ChatMessage chat, ChatAction action) {
+    switch (action) {
+      case ChatAction.reply:
+        replyToChat(context, chat);
+      case ChatAction.markRead:
+        unawaited(_run((inbox) => inbox.markChatRead(chat)));
+      case ChatAction.markUnread:
+        unawaited(_run((inbox) => inbox.markChatUnread(chat)));
+      case ChatAction.openInTeams:
+        openInTeams(chat);
+      case ChatAction.copyLink:
+        _copy(chat.webUrl);
+    }
+  }
+
+  Future<void> _browseChatAction(
+    BuildContext context,
+    ChatMessage chat,
+    ChatAction action,
+  ) => switch (action) {
+    ChatAction.markRead || ChatAction.markUnread => controller.guard(
+      (inbox) => inbox.setChatReadFromBrowse(
+        chat,
+        isRead: action == ChatAction.markRead,
+      ),
+    ),
+    _ => Future.sync(() => chatAction(context, chat, action)),
+  };
+
+  Future<ChatThread> loadChat(ChatMessage chat) {
+    final chatId = chat.chatId;
+    if (chatId == null) throw StateError('chat has no id');
+    if (!chat.isRead) unawaited(_run((inbox) => inbox.markChatRead(chat)));
+    return controller.guard((inbox) => inbox.fetchChatThread(chatId));
+  }
+
+  void openInTeams(ChatMessage chat) {
+    final url = chat.webUrl;
+    if (url != null) openLink(Uri.parse(url));
+  }
+
+  // Shared
+
+  void openLink(Uri url) => unawaited(
+    launchUrl(url, mode: LaunchMode.externalApplication).catchError((_) {
+      controller.inbox?.showTransientMessage(
+        controller.l10n.actionFailed,
+        TransientKind.error,
+      );
+      return false;
+    }),
+  );
+
+  void _copy(String? text) {
+    if (text == null || text.isEmpty) return;
+    unawaited(Clipboard.setData(ClipboardData(text: text)));
+  }
+}
+
+class _AgendaScreen extends StatefulWidget {
+  const _AgendaScreen({required this.actions});
+
+  final SummaryActions actions;
+
+  @override
+  State<_AgendaScreen> createState() => _AgendaScreenState();
+}
+
+class _AgendaScreenState extends State<_AgendaScreen> {
+  bool _loading = true;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      await widget.actions.controller.guard((inbox) => inbox.refreshAgenda());
+    } on Object {
+      if (mounted) setState(() => _failed = true);
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = widget.actions;
+    final controller = actions.controller;
+    final meetings = controller.inbox!.agendaMeetings;
+    return AgendaView(
+      meetings: meetings,
+      now: controller.clock.value,
+      solarClock: controller.solarClock,
+      isLoading: _loading,
+      failed: _failed,
+      conflictIds: {
+        for (final meeting in meetings)
+          if (meeting.hasConflict) meeting.id,
+      },
+      onRespond: actions.respond,
+      onResolveConflict: (meeting) => actions.resolveConflict(context, meeting),
+      onMeetingAction: (meeting, action) =>
+          actions.meetingAction(context, meeting, action),
+      onOpenMeeting: actions.join,
+      onNewMeeting: () => actions.openNewMeeting(context),
+      onClose: () => Navigator.of(context).pop(),
+    );
+  }
+}

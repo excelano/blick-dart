@@ -59,9 +59,15 @@ class RsvpButton extends StatelessWidget {
                 Icon(icon, size: 16, color: context.strongTextColor),
                 if (label case final label?) ...[
                   const SizedBox(width: 4),
-                  Text(
-                    label,
-                    style: textStyle?.copyWith(color: context.strongTextColor),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textStyle?.copyWith(
+                        color: context.strongTextColor,
+                      ),
+                    ),
                   ),
                 ],
               ],

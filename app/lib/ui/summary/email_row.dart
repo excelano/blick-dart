@@ -178,28 +178,33 @@ class _EmailRowState extends State<EmailRow> {
     );
     return Row(
       children: [
-        Flexible(
-          child: Text(
-            email.from,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: text.bodyMedium?.copyWith(
-              fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
-              color: unread ? context.strongTextColor : muted,
-            ),
+        Expanded(
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  email.from,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodyMedium?.copyWith(
+                    fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
+                    color: unread ? context.strongTextColor : muted,
+                  ),
+                ),
+              ),
+              if (widget.isStarred)
+                badge(Icons.star, context.accentColor, l10n.starredSender),
+              if (email.isFlagged)
+                badge(Icons.flag, Brand.warning, l10n.flaggedEmail),
+              if (widget.reminder != null)
+                badge(
+                  Icons.notifications_active,
+                  context.accentColor,
+                  l10n.reminderSet,
+                ),
+            ],
           ),
         ),
-        if (widget.isStarred)
-          badge(Icons.star, context.accentColor, l10n.starredSender),
-        if (email.isFlagged)
-          badge(Icons.flag, Brand.warning, l10n.flaggedEmail),
-        if (widget.reminder != null)
-          badge(
-            Icons.notifications_active,
-            context.accentColor,
-            l10n.reminderSet,
-          ),
-        const Spacer(),
         if (_hovered) ...[
           ReminderMenuButton(
             now: widget.now,

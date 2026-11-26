@@ -294,6 +294,19 @@ void main() {
       expect(inbox.unreadEmailCount, 1);
     });
 
+    test('a message the app shows lasts the banner lifetime', () async {
+      final inbox = makeInbox();
+
+      inbox.showTransientMessage("Couldn't do that.", TransientKind.error);
+
+      expect(
+        inbox.transientMessage,
+        const TransientMessage("Couldn't do that.", TransientKind.error),
+      );
+      await delay.release(Inbox.transientLifetime);
+      expect(inbox.transientMessage, isNull);
+    });
+
     test('a refused move puts the row back with an error note', () async {
       final original = email('e1', received: at(9));
       graph.emails = [original];
