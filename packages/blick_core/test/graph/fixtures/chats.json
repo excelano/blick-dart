@@ -1,0 +1,64 @@
+{
+  "@odata.nextLink": "https://graph.microsoft.com/v1.0/me/chats?$skiptoken=abc",
+  "value": [
+    {
+      "id": "c1",
+      "topic": "Project",
+      "webUrl": "https://teams.microsoft.com/l/chat/c1",
+      "lastMessagePreview": {
+        "body": {"contentType": "html", "content": "<p>Hello &amp; welcome</p>"},
+        "from": {"user": {"id": "u-ann", "displayName": "Ann"}},
+        "createdDateTime": "2026-11-26T10:00:00Z",
+        "messageType": "message"
+      },
+      "members": [
+        {"userId": "u-me", "displayName": "Me"},
+        {"userId": "u-ann", "displayName": "Ann"},
+        {"userId": "u-bo", "displayName": "Bo"},
+        {"userId": "u-nameless", "displayName": ""}
+      ],
+      "viewpoint": {"isHidden": false, "lastMessageReadDateTime": "2026-11-26T09:00:00Z"}
+    },
+    {
+      "id": "c2",
+      "lastMessagePreview": {
+        "body": {"contentType": "html", "content": "read already"},
+        "from": {"user": {"id": "u-bo", "displayName": "Bo"}},
+        "createdDateTime": "2026-11-26T11:00:00Z",
+        "messageType": "message"
+      },
+      "viewpoint": {"isHidden": false, "lastMessageReadDateTime": "2026-11-26T11:30:00Z"}
+    },
+    {
+      "id": "c3",
+      "lastMessagePreview": {
+        "body": {"contentType": "html", "content": "hidden"},
+        "from": {"user": {"id": "u-bo", "displayName": "Bo"}},
+        "createdDateTime": "2026-11-26T12:00:00Z",
+        "messageType": "message"
+      },
+      "viewpoint": {"isHidden": true, "lastMessageReadDateTime": "0001-01-01T00:00:00Z"}
+    },
+    {
+      "id": "c4",
+      "lastMessagePreview": {
+        "body": {"contentType": "html", "content": "system event"},
+        "createdDateTime": "2026-11-26T12:30:00Z",
+        "messageType": "systemEventMessage"
+      },
+      "viewpoint": {"lastMessageReadDateTime": "0001-01-01T00:00:00Z"}
+    },
+    {
+      "id": "c5",
+      "topic": "Never opened",
+      "lastMessagePreview": {
+        "body": {"contentType": "html", "content": "first"},
+        "from": {"user": {"id": "u-cy", "displayName": "Cy"}},
+        "createdDateTime": "2020-01-01T00:00:00Z",
+        "messageType": "message"
+      },
+      "viewpoint": {"lastMessageReadDateTime": "0001-01-01T00:00:00Z"}
+    },
+    {"id": "c6", "viewpoint": {}}
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "value": [
+    {"id": "f-b", "displayName": "Beta", "childFolders": [
+      {"id": "f-b2", "displayName": "Zed"}, {"id": "f-b1", "displayName": "Alpha kid"}]},
+    {"id": "f-a", "displayName": "Alpha"},
+    {"id": "f-i", "displayName": "Inbox", "childFolders": []}
+  ]
+}

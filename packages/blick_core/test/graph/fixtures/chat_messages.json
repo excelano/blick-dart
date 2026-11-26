@@ -1,0 +1,32 @@
+{
+  "value": [
+    {
+      "id": "t3", "messageType": "message", "createdDateTime": "2026-11-26T12:03:00Z",
+      "from": {"user": {"id": "u-ann", "displayName": "Ann"}},
+      "body": {"contentType": "html", "content": "<p>Newest</p><img src=\"x\">"},
+      "attachments": []
+    },
+    {
+      "id": "t1", "messageType": "message", "createdDateTime": "2026-11-26T12:01:00Z",
+      "from": {"user": {"id": "u-me", "displayName": "Me"}},
+      "body": {"contentType": "html", "content": "My last"},
+      "attachments": []
+    },
+    {
+      "id": "t2", "messageType": "message", "createdDateTime": "2026-11-26T12:02:00Z",
+      "from": {"user": {"id": "u-ann", "displayName": "Ann"}},
+      "body": {"contentType": "html", "content": "See file"},
+      "attachments": [{"contentType": "reference", "name": "plan.pdf"}]
+    },
+    {
+      "id": "t0", "messageType": "message", "createdDateTime": "2026-11-26T11:00:00Z",
+      "from": {"user": {"id": "u-ann", "displayName": "Ann"}},
+      "body": {"contentType": "html", "content": "Older, behind my message"},
+      "attachments": []
+    },
+    {
+      "id": "ts", "messageType": "systemEventMessage", "createdDateTime": "2026-11-26T12:04:00Z",
+      "body": {"contentType": "html", "content": "joined"}
+    }
+  ]
+}
