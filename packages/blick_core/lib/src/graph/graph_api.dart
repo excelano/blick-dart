@@ -27,31 +27,25 @@ part 'chat_api.dart';
 part 'mail_api.dart';
 part 'presence_api.dart';
 
-/// Creates a periodic timer; `Timer.periodic` by default.
-typedef PeriodicTimerFactory =
-    Timer Function(Duration period, void Function(Timer) callback);
-
 /// Everything Blick reads from and writes to Microsoft Graph, one method per
 /// operation, over a [GraphHttp].
 class GraphApi extends _GraphApiBase
     with _CalendarApi, _ChatApi, _MailApi, _PresenceApi {
   /// [clientId] is the app registration's client ID, which Graph requires as
   /// the presence session id. [token] supplies the same access token
-  /// [GraphHttp] sends, which carries the tenant id. [now], [sleep] and
-  /// [timerFactory] are replaceable for tests.
+  /// [GraphHttp] sends, which carries the tenant id. [now] and [sleep]
+  /// are replaceable for tests.
   GraphApi(
     GraphHttp http, {
     required String clientId,
     required Future<String> Function() token,
     DateTime Function()? now,
     Future<void> Function(Duration)? sleep,
-    PeriodicTimerFactory? timerFactory,
   }) : _http = http,
        _clientId = clientId,
        _token = token,
        _now = now ?? DateTime.now,
-       _sleep = sleep ?? Future<void>.delayed,
-       _timerFactory = timerFactory ?? Timer.periodic;
+       _sleep = sleep ?? Future<void>.delayed;
 
   @override
   final GraphHttp _http;
@@ -61,8 +55,6 @@ class GraphApi extends _GraphApiBase
   final DateTime Function() _now;
   @override
   final Future<void> Function(Duration) _sleep;
-  @override
-  final PeriodicTimerFactory _timerFactory;
   final Future<String> Function() _token;
 
   @override
@@ -124,7 +116,6 @@ abstract class _GraphApiBase {
   String get _clientId;
   DateTime Function() get _now;
   Future<void> Function(Duration) get _sleep;
-  PeriodicTimerFactory get _timerFactory;
   String get _userId;
   String get _tenantId;
 }

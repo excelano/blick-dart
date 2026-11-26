@@ -225,70 +225,25 @@ void main() {
     });
   });
 
-  group('heartbeat', () {
-    late void Function(Timer) tick;
-    late Duration period;
-    late _FakeTimer timer;
-
-    PeriodicTimerFactory factory() => (interval, callback) {
-      period = interval;
-      tick = callback;
-      return timer = _FakeTimer();
-    };
-
-    test('renews the session on each tick until stopped', () async {
-      final api = apiFor(
-        _Presence().call,
-        log: log,
-        now: _now,
-        timerFactory: factory(),
-      );
-      api.startPresenceHeartbeat(store: store);
-      expect(period, const Duration(minutes: 30));
-      expect(log, isEmpty);
-
-      tick(timer);
-      await pumpEventQueue();
+  group('presence session', () {
+    test('renews the session at Available', () async {
+      final api = apiFor(_Presence().call, log: log, now: _now);
+      await api.refreshPresenceSession(store: store);
       expect(paths(), ['/setPresence']);
       expect(bodyOf(log.single)['availability'], 'Available');
-
-      api.stopPresenceHeartbeat();
-      expect(timer.cancelled, isTrue);
     });
 
     test('stays silent while pinned offline', () async {
       await store.pin(Presence.offline, now: _now);
-      final api = apiFor(
-        _Presence().call,
-        log: log,
-        now: _now,
-        timerFactory: factory(),
-      );
-      api.startPresenceHeartbeat(
-        store: store,
-        interval: const Duration(minutes: 5),
-      );
-      expect(period, const Duration(minutes: 5));
-      tick(timer);
-      await pumpEventQueue();
+      final api = apiFor(_Presence().call, log: log, now: _now);
+      await api.refreshPresenceSession(store: store);
       expect(log, isEmpty);
     });
 
     test('a failed renewal does not escape', () async {
       final fake = _Presence()..failSession = true;
-      final api = apiFor(fake.call, now: _now, timerFactory: factory());
-      api.startPresenceHeartbeat(store: store);
-      tick(timer);
-      await pumpEventQueue();
-    });
-
-    test('starting again cancels the running timer', () {
-      final api = apiFor(_Presence().call, timerFactory: factory());
-      api.startPresenceHeartbeat(store: store);
-      final first = timer;
-      api.startPresenceHeartbeat(store: store);
-      expect(first.cancelled, isTrue);
-      expect(timer.cancelled, isFalse);
+      final api = apiFor(fake.call, now: _now);
+      await api.refreshPresenceSession(store: store);
     });
   });
 
@@ -357,17 +312,4 @@ void main() {
       });
     });
   });
-}
-
-class _FakeTimer implements Timer {
-  var cancelled = false;
-
-  @override
-  void cancel() => cancelled = true;
-
-  @override
-  bool get isActive => !cancelled;
-
-  @override
-  int get tick => 0;
 }

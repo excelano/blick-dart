@@ -32,7 +32,6 @@ GraphApi apiFor(
   Future<http.Response> Function(http.Request request) handler, {
   List<http.Request>? log,
   DateTime? now,
-  PeriodicTimerFactory? timerFactory,
   Future<void> Function(Duration)? sleep,
   String token = 'tok',
 }) {
@@ -47,7 +46,6 @@ GraphApi apiFor(
     token: tokenSource,
     now: now == null ? null : () => now,
     sleep: sleep ?? (_) async {},
-    timerFactory: timerFactory,
   );
 }
 
