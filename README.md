@@ -1,0 +1,33 @@
+# Blick for the Linux desktop
+
+Blick is a Microsoft 365 status panel: the next meeting, the rest of the day's calendar, unread Outlook email, Teams chats with new activity and Teams presence in one window. From there you RSVP, reply, triage mail, schedule a meeting, and set presence and Out of Office without opening Outlook or Teams.
+
+It is the desktop sibling of [Blick for iPhone, iPad and Apple Watch](https://github.com/excelano/blick-ios), with the same features and the same Microsoft permissions. It talks only to Microsoft Graph and Microsoft identity, with your own account. There is no backend, no analytics and no telemetry, and nothing passes between the desktop and the phone except through your Microsoft 365 account.
+
+## Install
+
+On Debian and Ubuntu (amd64), from the Excelano apt repository:
+
+```
+curl -fsSL https://excelano.com/apt/setup.sh | sudo sh && sudo apt install blick-desktop
+```
+
+That installs the `blick-desktop` program and a launcher named Blick.
+
+## Signing in
+
+Blick signs in through your web browser with your work or school Microsoft account, and the browser hands the sign-in back to Blick on this computer. It asks for the same permissions as the iOS app, so an organization that has approved Blick for the phone has approved it here too; one that requires an administrator's approval first can follow the [IT approval guide](https://github.com/excelano/blick-ios/blob/main/IT-APPROVAL.md) in the iOS repository. Settings also takes the client ID and tenant ID of your own Azure app registration in place of the published one, and resets to the published one; your registration needs `http://localhost` as a redirect URI under Mobile and desktop applications.
+
+## Using it
+
+A wide window shows the summary beside the meeting, email or chat you open, and a narrow one opens each on its own page. Right-click a row for everything you can do with it. F5 or Ctrl+R refreshes, Ctrl+N starts a new email or chat, Ctrl+, opens Settings, and Escape closes what is open. The email preview shows cleaned text first and the original HTML on request, with remote images held back until you load them for that message.
+
+Blick keeps running and refreshing after its window closes, and posts desktop notifications for meeting reminders, new mail or chats, and the morning brief, each turned on in Settings. Where the desktop shows tray icons, the Blick icon offers the next meeting, the unread counts, presence and Out of Office; on GNOME that needs the AppIndicator extension, and without a tray closing the window minimizes it. Ctrl+Q, or Quit in Settings, ends Blick.
+
+## Building
+
+Blick is a Flutter app; install Flutter from [flutter.dev](https://flutter.dev), along with the Linux desktop build packages Flutter lists, and `libsecret-1-dev`. `flutter pub get` at the root fetches everything, `cd app && flutter run -d linux` builds and starts the app, and `BLICK_DEMO=1` in front of it shows a made-up workday in place of a Microsoft 365 account. The Microsoft 365 logic lives in `packages/blick_core`, pure Dart tested with `dart test` there; the app's tests run with `flutter test` in `app`. `packaging/debian/build-deb.sh` builds the Debian package into `dist/`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
