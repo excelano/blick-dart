@@ -1,7 +1,9 @@
 {
   "@@locale": "en",
   "appTagline": "Your workday at a glance.",
-  "@appTagline": {"description": "Line under the app name on the sign-in screen."},
+  "@appTagline": {
+    "description": "Line under the app name on the sign-in screen."
+  },
   "signInWithMicrosoft": "Sign in with Microsoft",
   "cancel": "Cancel",
   "waitingForBrowser": "Finish signing in in your browser.",
@@ -14,7 +16,13 @@
   "customRegistrationHelp": "Leave both blank to use Excelano's published registration. Leave the Directory (tenant) ID blank to sign in against any tenant. Your registration must accept http://localhost as a redirect URI under Mobile and desktop applications.",
   "registrationPublished": "Using the published registration.",
   "registrationCustom": "Using a custom registration: {clientId}",
-  "@registrationCustom": {"placeholders": {"clientId": {"type": "String"}}},
+  "@registrationCustom": {
+    "placeholders": {
+      "clientId": {
+        "type": "String"
+      }
+    }
+  },
   "problemTimedOut": "Sign-in took too long. Try again.",
   "problemAccessDenied": "Microsoft did not grant access. Your organization may need to approve Blick.",
   "problemSessionExpired": "Your session has ended. Sign in again.",
@@ -25,5 +33,170 @@
   "problemStorage": "The saved sign-in could not be read. Sign in again.",
   "problemOther": "Sign-in failed.",
   "signedIn": "Signed in",
-  "signOut": "Sign out"
+  "signOut": "Sign out",
+  "moreActions": "More actions",
+  "meetingWithOrganizer": "with {organizer}",
+  "@meetingWithOrganizer": {
+    "placeholders": {
+      "organizer": {
+        "type": "String"
+      }
+    }
+  },
+  "overlapsAnotherMeeting": "Overlaps another meeting",
+  "nextMeeting": "Next meeting",
+  "currentMeeting": "Current meeting",
+  "needsReply": "Needs reply",
+  "removed": "Removed",
+  "responseAccepted": "Accepted",
+  "responseTentative": "Tentative",
+  "responseDeclined": "Declined",
+  "rsvpAccept": "Accept",
+  "rsvpMaybe": "Maybe",
+  "rsvpDecline": "Decline",
+  "meetingResolveConflict": "Resolve conflict",
+  "meetingTentative": "Tentative",
+  "meetingCopyJoinLink": "Copy join link",
+  "meetingCopyOrganizerEmail": "Copy organizer email",
+  "meetingDelete": "Delete",
+  "meetingInvitation": "Meeting invitation",
+  "flaggedEmail": "Flagged",
+  "starredSender": "Starred sender",
+  "reminderSet": "Reminder set",
+  "emailMarkRead": "Mark read",
+  "emailMarkUnread": "Mark unread",
+  "emailFlag": "Flag",
+  "emailUnflag": "Unflag",
+  "emailStarSender": "Star sender",
+  "emailUnstarSender": "Unstar sender",
+  "emailArchive": "Archive",
+  "emailMoveTo": "Move to…",
+  "emailDelete": "Delete",
+  "remindMe": "Remind me",
+  "reminderAt": "Reminder {when}",
+  "@reminderAt": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "cancelReminder": "Cancel reminder",
+  "reminderInOneHour": "In 1 hour",
+  "reminderThisEvening": "This evening",
+  "reminderTomorrowMorning": "Tomorrow morning",
+  "reminderNextWeek": "Next week",
+  "chatWithParticipants": "with {names}",
+  "@chatWithParticipants": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "chatWithParticipantsMore": "with {names} +{count}",
+  "@chatWithParticipantsMore": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "presenceAvailable": "Available",
+  "presenceBusy": "Busy",
+  "presenceDoNotDisturb": "Do not disturb",
+  "presenceBeRightBack": "Be right back",
+  "presenceAway": "Away",
+  "presenceOffline": "Offline",
+  "presenceUnknown": "Unknown",
+  "outOfOffice": "Out of office",
+  "resetToAuto": "Reset to auto",
+  "presenceTooltip": "Presence: {name}",
+  "@presenceTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "customMessageTitle": "Custom message",
+  "customMessageLabel": "Message",
+  "customMessageHelp": "Shown under your name in Teams.",
+  "save": "Save",
+  "clear": "Clear",
+  "undo": "Undo",
+  "dismissError": "Dismiss error",
+  "dismissMessage": "Dismiss message",
+  "dismissUndo": "Dismiss undo",
+  "bulkActions": "Bulk email actions",
+  "bulkMarkReadVisible": "Mark read: {count} visible",
+  "@bulkMarkReadVisible": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkMarkReadOther": "Mark read: {count} in Other inbox",
+  "@bulkMarkReadOther": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkMarkReadMeetingNotices": "Mark read: {count, plural, =1{1 meeting notice} other{{count} meeting notices}}",
+  "@bulkMarkReadMeetingNotices": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkMarkReadMailingLists": "Mark read: {count, plural, =1{1 mailing list} other{{count} mailing lists}}",
+  "@bulkMarkReadMailingLists": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkMarkReadExternal": "Mark read: {count, plural, =1{1 external sender} other{{count} external senders}}",
+  "@bulkMarkReadExternal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkFlag": "Flag {count}",
+  "@bulkFlag": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkUnflag": "Unflag {count}",
+  "@bulkUnflag": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkShowAll": "Show all {count}",
+  "@bulkShowAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkShowTop": "Show top 20",
+  "bulkMarkUnreadToday": "Mark unread: today's emails",
+  "bulkMarkUnreadFlagged": "Mark unread: flagged emails"
 }
