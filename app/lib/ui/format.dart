@@ -56,7 +56,8 @@ String spokenMeetingCountdown(
 String meetingWhenText(DateTime start, DateTime end, {required DateTime now}) =>
     formatMeetingTimeRange(start, end, now: now);
 
-String reminderTimeText(DateTime date) => DateFormat.E().add_jm().format(date);
+String reminderTimeText(DateTime date) =>
+    DateFormat.E().add_jm().format(wallClock(date));
 
 String? responseLabel(AppLocalizations l10n, MeetingResponse response) =>
     switch (response) {

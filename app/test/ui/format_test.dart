@@ -40,4 +40,10 @@ void main() {
     );
     expect(hidden.secondary, isNull);
   });
+
+  test('a reminder time reads on the local wall clock', () {
+    final local = DateTime(2026, 11, 26, 21, 30);
+    expect(reminderTimeText(local.toUtc()), reminderTimeText(local));
+    expect(reminderTimeText(local.toUtc()), matches(RegExp(r'^Thu 9:30\sPM$')));
+  });
 }
