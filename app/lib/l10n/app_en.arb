@@ -444,5 +444,126 @@
         "type": "String"
       }
     }
+  },
+  "close": "Close",
+  "done": "Done",
+  "add": "Add",
+  "send": "Send",
+  "notes": "Notes",
+  "you": "You",
+  "couldNotLoadTryAgain": "Couldn't load. Try again",
+  "showOlder": "Show older",
+  "today": "Today",
+  "tomorrow": "Tomorrow",
+  "agenda": "Agenda",
+  "newMeeting": "New meeting",
+  "agendaLoadFailed": "Couldn't load your calendar. Check your connection and try again.",
+  "agendaEmpty": "Nothing scheduled in the next {count} days.",
+  "@agendaEmpty": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "meetingTitle": "Title",
+  "attendees": "Attendees",
+  "addPeopleByEmail": "Add people by email",
+  "notAnEmailAddress": "Not an email address: {addresses}",
+  "@notAnEmailAddress": {
+    "placeholders": {
+      "addresses": {
+        "type": "String"
+      }
+    }
+  },
+  "noAttendeesHint": "With no attendees the meeting goes on your calendar only.",
+  "attendeesInviteHint": "Each attendee gets an invitation when you send. The meeting includes a Teams link.",
+  "timeRangeTo": "to",
+  "endBeforeStart": "The meeting must end after it starts.",
+  "availability": "Availability",
+  "availabilityFooter": "From each calendar's free/busy for the chosen time. People outside your organization often show no information.",
+  "availabilityLoadFailed": "Couldn't load availability.",
+  "availabilityFree": "Free",
+  "availabilityTentative": "Tentative",
+  "availabilityBusy": "Busy",
+  "availabilityAway": "Away",
+  "availabilityWorkingElsewhere": "Working elsewhere",
+  "availabilityNoInformation": "No information",
+  "findCommonTime": "Find a time everyone is free",
+  "noCommonOpening": "No common opening in working hours over the next 14 days.",
+  "meetingCreateFailed": "Couldn't create the meeting. Check your connection and try again.",
+  "overlappingMeetings": "Overlapping meetings",
+  "overlapExplanation": "These meetings overlap. Adjust your response on one or both.",
+  "moveTo": "Move to",
+  "foldersLoadFailed": "Couldn't load your folders. Check your connection and try again.",
+  "noFolders": "No folders to move to.",
+  "starredSendersOnly": "Starred senders only",
+  "email": "Email",
+  "searchAllMail": "Search all mail",
+  "searchFailed": "Couldn't search. Check your connection and try again.",
+  "noMessagesFound": "No messages found.",
+  "noStarredMessagesFound": "No messages from starred senders found.",
+  "inboxLoadFailed": "Couldn't load your inbox. Check your connection and try again.",
+  "inboxEmpty": "Your inbox is empty.",
+  "noRecentStarredMail": "No recent mail from starred senders.",
+  "chats": "Chats",
+  "chatsLoadFailed": "Couldn't load chats. Check your connection and try again.",
+  "noChats": "No chats.",
+  "noStarredChats": "No recent chats from starred senders.",
+  "notifications": "Notifications",
+  "notificationsFooter": "Meeting reminders arrive 1 minute before each meeting. New-message alerts arrive on each refresh while Blick is running.",
+  "meetingReminders": "Meeting reminders",
+  "newEmailNudge": "New email",
+  "newChatNudge": "New chats",
+  "nudgeOff": "Off",
+  "nudgeStarred": "Starred senders",
+  "nudgeEveryone": "Everyone",
+  "morningBrief": "Morning brief",
+  "morningBriefTime": "Time",
+  "weekdaysOnly": "Weekdays only",
+  "morningBriefFooter": "One notification a day with your first meeting, how many meetings the day holds, and your unread email and chat counts. It is written at Blick's last refresh before that time.",
+  "starredSenders": "Starred senders",
+  "starredSendersFooter": "The people whose mail you never want to miss. Star a sender from a message's menu, or add someone here. New-message notifications can be limited to starred senders.",
+  "senderName": "Name",
+  "senderAddress": "Email address",
+  "invalidAddress": "Not an email address",
+  "noStarredSenders": "No starred senders yet. Star a sender from a message's menu, or add someone above.",
+  "unstarSenderNamed": "Unstar {name}",
+  "@unstarSenderNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "combinedInbox": "Mail and chats in one list",
+  "combinedInboxFooter": "Shows unread email and chats together, newest first, in a single Inbox section in place of the separate Chats and Email sections.",
+  "showAllUnreadEmail": "Show all unread email",
+  "offlineOutsideWorkingHours": "Offline outside working hours",
+  "workingHoursSummary": "Your Outlook working hours: {hours}.",
+  "@workingHoursSummary": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "workingHoursFooter": "Blick shows you Offline outside them and releases it when they start, checking on each refresh. A status you pick yourself and a Focus both take precedence. Outlook reports its default hours for a mailbox that never set any, so check them in Outlook's calendar settings.",
+  "bogenzeit": "Bogenzeit",
+  "useBogenzeit": "Use Bogenzeit",
+  "latitude": "Latitude",
+  "longitude": "Longitude",
+  "latitudeRange": "Between -90 and 90",
+  "longitudeRange": "Between -180 and 180",
+  "bogenzeitFooter": "Shows meeting times as Bogenzeit, solar time read from the Sun's arc: spans or kiloseconds before or after solar noon or solar midnight where you are. Enter your latitude and longitude; they stay on this computer.",
+  "signOutConfirmTitle": "Sign out of Blick?",
+  "versionLabel": "Version {version}",
+  "@versionLabel": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
   }
 }
