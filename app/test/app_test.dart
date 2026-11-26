@@ -7,9 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('the app shows its home in English', (tester) async {
-    await tester.pumpWidget(
-      const BlickApp(home: Scaffold(body: Text('home'))),
-    );
+    await tester.pumpWidget(const BlickApp(home: Scaffold(body: Text('home'))));
     expect(find.text('home'), findsOneWidget);
   });
 }
