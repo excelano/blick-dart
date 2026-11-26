@@ -261,7 +261,7 @@ class DbusMenu extends DBusObject {
 class StatusNotifierItem extends DBusObject {
   final String title;
   final void Function() onActivate;
-  TrayPixmap icon;
+  final TrayPixmap icon;
   var _tooltip = '';
 
   StatusNotifierItem({
@@ -269,11 +269,6 @@ class StatusNotifierItem extends DBusObject {
     required this.icon,
     required this.onActivate,
   }) : super(DBusObjectPath('/StatusNotifierItem'));
-
-  Future<void> setIcon(TrayPixmap newIcon) {
-    icon = newIcon;
-    return emitSignal(_itemInterface, 'NewIcon');
-  }
 
   Future<void> setTooltip(String text) {
     _tooltip = text;
@@ -467,8 +462,6 @@ class StatusItem {
   Future<void> setMenu(List<TrayMenuItem> items) => _menu.setItems(items);
 
   Future<void> setTooltip(String text) => _item.setTooltip(text);
-
-  Future<void> setIcon(TrayPixmap icon) => _item.setIcon(icon);
 
   Future<void> close() async {
     await _watcherChanges.cancel();
