@@ -194,6 +194,7 @@ class SummaryActions {
           onUnstar: (address) =>
               unawaited(_run((inbox) => inbox.unstar(address))),
           onSignOut: () => unawaited(controller.signOut()),
+          onQuit: controller.onQuit,
           onClose: () => Navigator.of(context).pop(),
         ),
       ),

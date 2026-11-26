@@ -588,6 +588,8 @@
   "couldNotLoadDay": "Couldn't load your day. Press F5 to retry.",
   "selectMessage": "Select a message to read it here",
   "actionFailed": "Something went wrong. Try again.",
+  "signOutFailed": "Couldn't sign out. Try again.",
+  "quitBlick": "Quit Blick",
   "joinMeeting": "Join in Teams",
   "organizerLabel": "Organizer: {name}",
   "@organizerLabel": {
