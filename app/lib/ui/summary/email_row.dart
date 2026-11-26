@@ -34,6 +34,8 @@ class EmailRow extends StatefulWidget {
     this.isStarred = false,
     this.reminder,
     this.matchingMeeting,
+    this.senderUnreadCount = 1,
+    this.subjectUnreadCount = 1,
   });
 
   final Email email;
@@ -42,6 +44,11 @@ class EmailRow extends StatefulWidget {
   final bool isStarred;
   final DateTime? reminder;
   final Meeting? matchingMeeting;
+
+  /// Unread messages in the summary from this sender, and with this
+  /// normalized subject; the bulk entries appear when a count exceeds one.
+  final int senderUnreadCount;
+  final int subjectUnreadCount;
   final VoidCallback onTap;
   final ValueChanged<MeetingResponse> onRsvp;
   final VoidCallback onConflictTap;
@@ -101,7 +108,6 @@ class _EmailRowState extends State<EmailRow> {
             Semantics(
               button: true,
               label: semanticLabel,
-              excludeSemantics: true,
               child: InkWell(
                 onTap: widget.onTap,
                 child: Padding(
@@ -121,7 +127,7 @@ class _EmailRowState extends State<EmailRow> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _header(context, l10n, text),
+                            _header(context, l10n, text, entries),
                             _subjectLine(context, l10n, meeting),
                             if (email.preview.isNotEmpty)
                               Text(
@@ -154,7 +160,12 @@ class _EmailRowState extends State<EmailRow> {
     );
   }
 
-  Widget _header(BuildContext context, AppLocalizations l10n, TextTheme text) {
+  Widget _header(
+    BuildContext context,
+    AppLocalizations l10n,
+    TextTheme text,
+    List<MenuEntry<Object>> entries,
+  ) {
     final email = widget.email;
     final muted = context.mutedColor;
     final unread = !email.isRead;
@@ -215,7 +226,7 @@ class _EmailRowState extends State<EmailRow> {
         ),
         MoreMenuButton<Object>(
           tooltip: l10n.moreActions,
-          entries: _menuEntries(l10n),
+          entries: entries,
           onSelected: _choose,
         ),
       ],
@@ -229,7 +240,11 @@ class _EmailRowState extends State<EmailRow> {
         widget.email,
         isStarred: widget.isStarred,
         hasReminder: widget.reminder != null,
+        senderUnreadCount: widget.senderUnreadCount,
+        subjectUnreadCount: widget.subjectUnreadCount,
       ),
+      senderUnreadCount: widget.senderUnreadCount,
+      subjectUnreadCount: widget.subjectUnreadCount,
     ),
     const MenuSeparator<Object>(),
     ...reminderMenuEntries(

@@ -198,5 +198,37 @@
   },
   "bulkShowTop": "Show top 20",
   "bulkMarkUnreadToday": "Mark unread: today's emails",
-  "bulkMarkUnreadFlagged": "Mark unread: flagged emails"
+  "bulkMarkUnreadFlagged": "Mark unread: flagged emails",
+  "emailReply": "Reply",
+  "emailForward": "Forward",
+  "emailCopySenderAddress": "Copy sender address",
+  "emailMarkReadFromSender": "Mark read: {count} from this sender",
+  "@emailMarkReadFromSender": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "emailMarkReadWithSubject": "Mark read: {count} with this subject",
+  "@emailMarkReadWithSubject": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatReply": "Reply",
+  "chatMarkRead": "Mark read",
+  "chatMarkUnread": "Mark unread",
+  "chatOpenInTeams": "Open in Teams",
+  "chatCopyLink": "Copy chat link",
+  "teamsChatFrom": "Teams chat from {name}",
+  "@teamsChatFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

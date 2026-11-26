@@ -71,7 +71,6 @@ class MeetingCard extends StatelessWidget {
             Semantics(
               button: true,
               label: semanticLabel,
-              excludeSemantics: true,
               child: InkWell(
                 onTap: onJoin,
                 child: Padding(

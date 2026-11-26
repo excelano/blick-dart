@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../format.dart';
+import 'chat_menu.dart';
+import 'menu_support.dart';
 import 'summary_theme.dart';
 
 /// One Teams chat: sender, participants, and the topic or last message. The
@@ -16,7 +18,7 @@ class ChatRow extends StatefulWidget {
     required this.chat,
     required this.now,
     required this.onTap,
-    required this.onToggleRead,
+    required this.onAction,
     this.solarClock,
     this.isStarred = false,
   });
@@ -26,7 +28,7 @@ class ChatRow extends StatefulWidget {
   final SolarClock? solarClock;
   final bool isStarred;
   final VoidCallback onTap;
-  final VoidCallback onToggleRead;
+  final ValueChanged<ChatAction> onAction;
 
   @override
   State<ChatRow> createState() => _ChatRowState();
@@ -57,109 +59,126 @@ class _ChatRowState extends State<ChatRow> {
     final chat = widget.chat;
     final muted = context.mutedColor;
     final participants = _participantsLine(l10n);
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: InkWell(
-        onTap: widget.onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 2, right: 10),
-                child: Icon(
-                  chat.isRead
-                      ? Icons.chat_bubble_outline
-                      : Icons.forum_outlined,
-                  size: 18,
-                  color: chat.isRead ? muted : context.accentColor,
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+    final actions = chatActionsFor(chat);
+    return ContextMenuRegion<ChatAction>(
+      entries: chatMenuEntries(l10n, actions),
+      onSelected: widget.onAction,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: Semantics(
+          button: true,
+          label: l10n.teamsChatFrom(chat.from),
+          child: InkWell(
+            onTap: widget.onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2, right: 10),
+                    child: Icon(
+                      chat.isRead
+                          ? Icons.chat_bubble_outline
+                          : Icons.forum_outlined,
+                      size: 18,
+                      color: chat.isRead ? muted : context.accentColor,
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Flexible(
-                          child: Text(
-                            chat.from,
-                            maxLines: 1,
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                chat.from,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.bodyMedium?.copyWith(
+                                  fontWeight: chat.isRead
+                                      ? FontWeight.w400
+                                      : FontWeight.w600,
+                                  color: chat.isRead
+                                      ? muted
+                                      : context.strongTextColor,
+                                ),
+                              ),
+                            ),
+                            if (widget.isStarred) ...[
+                              const SizedBox(width: 6),
+                              Tooltip(
+                                message: l10n.starredSender,
+                                child: Icon(
+                                  Icons.star,
+                                  size: 14,
+                                  color: context.accentColor,
+                                ),
+                              ),
+                            ],
+                            const Spacer(),
+                            if (_hovered)
+                              IconButton(
+                                tooltip: chat.isRead
+                                    ? l10n.emailMarkUnread
+                                    : l10n.emailMarkRead,
+                                iconSize: 16,
+                                visualDensity: VisualDensity.compact,
+                                color: muted,
+                                onPressed: () => widget.onAction(
+                                  chat.isRead
+                                      ? ChatAction.markUnread
+                                      : ChatAction.markRead,
+                                ),
+                                icon: Icon(
+                                  chat.isRead
+                                      ? Icons.mark_chat_unread_outlined
+                                      : Icons.mark_chat_read_outlined,
+                                ),
+                              ),
+                            Text(
+                              agoText(
+                                chat.sent,
+                                now: widget.now,
+                                clock: widget.solarClock,
+                              ),
+                              style: text.bodySmall?.copyWith(color: muted),
+                            ),
+                            ChatMenuButton(
+                              actions: actions,
+                              onSelected: widget.onAction,
+                            ),
+                          ],
+                        ),
+                        if (participants != null)
+                          Text(
+                            participants,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: text.bodyMedium?.copyWith(
-                              fontWeight: chat.isRead
-                                  ? FontWeight.w400
-                                  : FontWeight.w600,
-                              color: chat.isRead
-                                  ? muted
-                                  : context.strongTextColor,
-                            ),
+                            style: text.bodySmall?.copyWith(color: muted),
                           ),
-                        ),
-                        if (widget.isStarred) ...[
-                          const SizedBox(width: 6),
-                          Tooltip(
-                            message: l10n.starredSender,
-                            child: Icon(
-                              Icons.star,
-                              size: 14,
-                              color: context.accentColor,
-                            ),
+                        if (chat.topic.isNotEmpty)
+                          Text(
+                            chat.topic,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: context.strongTextColor),
+                          )
+                        else
+                          Text(
+                            truncate(chat.preview, maxLength: 200),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: muted),
                           ),
-                        ],
-                        const Spacer(),
-                        if (_hovered)
-                          IconButton(
-                            tooltip: chat.isRead
-                                ? l10n.emailMarkUnread
-                                : l10n.emailMarkRead,
-                            iconSize: 16,
-                            visualDensity: VisualDensity.compact,
-                            color: muted,
-                            onPressed: widget.onToggleRead,
-                            icon: Icon(
-                              chat.isRead
-                                  ? Icons.mark_chat_unread_outlined
-                                  : Icons.mark_chat_read_outlined,
-                            ),
-                          ),
-                        Text(
-                          agoText(
-                            chat.sent,
-                            now: widget.now,
-                            clock: widget.solarClock,
-                          ),
-                          style: text.bodySmall?.copyWith(color: muted),
-                        ),
                       ],
                     ),
-                    if (participants != null)
-                      Text(
-                        participants,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(color: muted),
-                      ),
-                    if (chat.topic.isNotEmpty)
-                      Text(
-                        chat.topic,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: context.strongTextColor),
-                      )
-                    else
-                      Text(
-                        truncate(chat.preview, maxLength: 200),
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: muted),
-                      ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

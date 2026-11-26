@@ -3,6 +3,7 @@
 
 import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/ui/summary/bulk_actions_menu.dart';
+import 'package:blick_desktop/ui/summary/chat_menu.dart';
 import 'package:blick_desktop/ui/summary/chat_row.dart';
 import 'package:blick_desktop/ui/summary/email_menu.dart';
 import 'package:blick_desktop/ui/summary/email_row.dart';
@@ -137,6 +138,67 @@ void main() {
       expect(chosen, [EmailAction.markRead, EmailAction.flag]);
     });
 
+    testWidgets('right-click offers reply, forward, copy and bulk entries', (
+      tester,
+    ) async {
+      final chosen = <EmailAction>[];
+      await pumpWidget(
+        tester,
+        EmailRow(
+          email: emailWith(),
+          now: testNow,
+          senderUnreadCount: 3,
+          subjectUnreadCount: 2,
+          onTap: () {},
+          onRsvp: (_) {},
+          onConflictTap: () {},
+          onAction: chosen.add,
+          onRemind: (_, _) {},
+        ),
+      );
+      await tester.tap(
+        find.text('Quarterly numbers'),
+        buttons: kSecondaryButton,
+      );
+      await tester.pumpAndSettle();
+      for (final entry in [
+        'Reply',
+        'Forward',
+        'Copy sender address',
+        'Mark read: 3 from this sender',
+        'Mark read: 2 with this subject',
+      ]) {
+        expect(find.text(entry), findsOneWidget, reason: entry);
+      }
+      await tester.tap(find.text('Mark read: 3 from this sender'));
+      await tester.pumpAndSettle();
+      expect(chosen, [EmailAction.markSenderRead]);
+    });
+
+    testWidgets('the bulk entries are hidden for a single message', (
+      tester,
+    ) async {
+      await pumpWidget(tester, row(emailWith()));
+      await tester.tap(
+        find.text('Quarterly numbers'),
+        buttons: kSecondaryButton,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Reply'), findsOneWidget);
+      expect(find.textContaining('from this sender'), findsNothing);
+      expect(find.textContaining('with this subject'), findsNothing);
+    });
+
+    testWidgets('the row buttons stay in the semantics tree', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpWidget(tester, row(emailWith()));
+      expect(
+        tester.getSemantics(find.byTooltip('More actions')).tooltip,
+        'More actions',
+      );
+      handle.dispose();
+    });
+
     testWidgets('an invitation with no matching event reads Removed', (
       tester,
     ) async {
@@ -185,18 +247,64 @@ void main() {
           preview: 'lunch?',
           sent: testNow.subtract(const Duration(hours: 2)),
           otherParticipants: others,
-          webUrl: null,
+          webUrl: 'https://teams.example/chat',
           isRead: isRead,
         );
 
     testWidgets('shows sender, age and preview', (tester) async {
       await pumpWidget(
         tester,
-        ChatRow(chat: chat(), now: testNow, onTap: () {}, onToggleRead: () {}),
+        ChatRow(chat: chat(), now: testNow, onTap: () {}, onAction: (_) {}),
       );
       expect(find.text('Linus'), findsOneWidget);
       expect(find.text('2 hours ago'), findsOneWidget);
       expect(find.text('lunch?'), findsOneWidget);
+    });
+
+    testWidgets('right-click opens the chat menu and reports a choice', (
+      tester,
+    ) async {
+      final chosen = <ChatAction>[];
+      await pumpWidget(
+        tester,
+        ChatRow(chat: chat(), now: testNow, onTap: () {}, onAction: chosen.add),
+      );
+      await tester.tap(find.text('lunch?'), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      for (final entry in [
+        'Reply',
+        'Mark read',
+        'Open in Teams',
+        'Copy chat link',
+      ]) {
+        expect(find.text(entry), findsOneWidget, reason: entry);
+      }
+      await tester.tap(find.text('Open in Teams'));
+      await tester.pumpAndSettle();
+      expect(chosen, [ChatAction.openInTeams]);
+    });
+
+    testWidgets('the more button carries the chat menu', (tester) async {
+      await pumpWidget(
+        tester,
+        ChatRow(chat: chat(), now: testNow, onTap: () {}, onAction: (_) {}),
+      );
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Copy chat link'), findsOneWidget);
+    });
+
+    test('a legacy chat has no reply or Teams entries', () {
+      final legacy = ChatMessage(
+        chatId: null,
+        topic: '',
+        from: 'Linus',
+        preview: 'x',
+        sent: testNow,
+        otherParticipants: const [],
+        webUrl: null,
+      );
+      expect(chatActionsFor(legacy), {ChatAction.markRead});
     });
 
     testWidgets('lists participants of a group chat', (tester) async {
@@ -206,7 +314,7 @@ void main() {
           chat: chat(others: ['Ann', 'Bo']),
           now: testNow,
           onTap: () {},
-          onToggleRead: () {},
+          onAction: (_) {},
         ),
       );
       expect(find.text('with Ann, Bo'), findsOneWidget);
