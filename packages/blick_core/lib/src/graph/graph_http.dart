@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -49,7 +50,7 @@ class BatchResult {
 
 /// Authenticated access to Microsoft Graph. A 429 or 503 is retried once,
 /// after the `Retry-After` delay when Graph gives one; dropped connections
-/// are retried once for every method except POST, which may not be idempotent.
+/// (client, socket and timeout errors) are retried once for every method except POST, which may not be idempotent.
 class GraphHttp {
   GraphHttp(
     this._token, {
@@ -157,7 +158,12 @@ class GraphHttp {
       final http.Response response;
       try {
         response = await http.Response.fromStream(await _client.send(request));
-      } on http.ClientException {
+      } on Object catch (error) {
+        if (error is! http.ClientException &&
+            error is! SocketException &&
+            error is! TimeoutException) {
+          rethrow;
+        }
         if (retried || !retryDroppedConnection) rethrow;
         retried = true;
         await _sleep(_defaultRetryDelay);

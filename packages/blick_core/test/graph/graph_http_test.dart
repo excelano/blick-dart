@@ -1,7 +1,9 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:blick_core/blick_core.dart';
 import 'package:http/http.dart' as http;
@@ -124,6 +126,24 @@ void main() {
     );
     expect(calls, 1);
   });
+
+  for (final failure in <Object>[
+    const SocketException('unreachable'),
+    TimeoutException('timed out'),
+  ]) {
+    test('a ${failure.runtimeType} is retried once for GET', () async {
+      var calls = 0;
+      final client = MockClient((request) async {
+        calls++;
+        if (calls <= 2) throw failure;
+        return http.Response('{}', 200);
+      });
+      await expectLater(graph(client).get('/me'), throwsA(failure));
+      expect(calls, 2);
+      await graph(client).get('/me');
+      expect(calls, 3);
+    });
+  }
 
   test(
     'post sends a JSON body and returns null for an empty response',
