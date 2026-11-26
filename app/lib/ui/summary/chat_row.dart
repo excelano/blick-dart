@@ -5,7 +5,6 @@ import 'package:blick_core/blick_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../format.dart';
 import 'chat_menu.dart';
 import 'menu_support.dart';
 import 'summary_theme.dart';
@@ -144,7 +143,7 @@ class _ChatRowState extends State<ChatRow> {
                                 ),
                               ),
                             Text(
-                              agoText(
+                              relativeTime(
                                 chat.sent,
                                 now: widget.now,
                                 clock: widget.solarClock,

@@ -29,6 +29,7 @@ void main() {
     ValueChanged<StarredSender>? onStar,
     ValueChanged<String>? onUnstar,
     VoidCallback? onSignOut,
+    VoidCallback? onQuit,
   }) => SettingsScreen(
     settings: settings,
     session: session,
@@ -36,6 +37,7 @@ void main() {
     onStar: onStar ?? (_) {},
     onUnstar: onUnstar ?? (_) {},
     onSignOut: onSignOut ?? () {},
+    onQuit: onQuit,
     onClose: () {},
   );
 
@@ -80,6 +82,20 @@ void main() {
     await tester.tap(find.text('Sign out').last);
     await tester.pumpAndSettle();
     expect(signedOut, isTrue);
+  });
+
+  testWidgets('Quit is offered when the app can quit', (tester) async {
+    var quits = 0;
+    await pumpScreen(tester, screen(onQuit: () => quits++));
+    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Quit Blick'));
+    expect(quits, 1);
+
+    await pumpScreen(tester, screen());
+    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(find.text('Quit Blick'), findsNothing);
   });
 
   testWidgets('the starred senders page adds and removes', (tester) async {

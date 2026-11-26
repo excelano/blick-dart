@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../brand.dart';
-import '../format.dart';
 import 'meeting_menu.dart';
 import 'meeting_time_label.dart';
 import 'menu_support.dart';
@@ -46,7 +45,7 @@ class LaterMeetingRow extends StatelessWidget {
         !isPast && meeting.responseStatus == MeetingResponse.notResponded;
     final actions = meetingActionsFor(meeting);
     final semanticLabel = [
-      spokenMeetingTime(meeting.start, meeting.end, clock: solarClock),
+      meetingTimeSpeech(meeting.start, meeting.end, clock: solarClock),
       meeting.subject,
       if (needsReply) l10n.needsReply,
     ].join(', ');

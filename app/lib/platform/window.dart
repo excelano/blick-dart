@@ -16,7 +16,9 @@ import 'tray.dart';
 /// while a tray icon can bring it back, and minimizes it otherwise, so Blick
 /// keeps refreshing and notifying either way; Quit exits.
 class DesktopShell with WindowListener {
-  DesktopShell(this._controller);
+  DesktopShell(this._controller) {
+    _controller.onQuit = () => unawaited(quit());
+  }
 
   final AppController _controller;
   Tray? _tray;
@@ -49,9 +51,12 @@ class DesktopShell with WindowListener {
 
   Future<void> quit() async {
     _trayUpdate?.cancel();
-    await _tray?.close();
-    await windowManager.setPreventClose(false);
-    await windowManager.destroy();
+    try {
+      await _tray?.close();
+    } finally {
+      await windowManager.setPreventClose(false);
+      await windowManager.destroy();
+    }
   }
 
   @override
@@ -70,8 +75,12 @@ class DesktopShell with WindowListener {
     _trayUpdate = Timer(const Duration(milliseconds: 300), () async {
       final tray = _tray;
       if (tray == null) return;
-      await tray.setMenu(_menu());
-      await tray.setTooltip(trayTooltip(_controller.l10n, _controller.inbox));
+      try {
+        await tray.setMenu(_menu());
+        await tray.setTooltip(trayTooltip(_controller.l10n, _controller.inbox));
+      } on Object {
+        return;
+      }
     });
   }
 

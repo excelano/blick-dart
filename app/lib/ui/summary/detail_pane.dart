@@ -213,7 +213,7 @@ class _MeetingDetail extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          meetingWhenText(meeting.start, meeting.end, now: now),
+          formatMeetingTimeRange(meeting.start, meeting.end, now: now),
           style: text.bodyMedium,
         ),
         if (meeting.organizerEmail case final organizer?

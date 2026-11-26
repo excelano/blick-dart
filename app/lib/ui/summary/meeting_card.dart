@@ -53,7 +53,7 @@ class MeetingCard extends StatelessWidget {
     final semanticLabel = [
       lead,
       meeting.subject,
-      spokenMeetingCountdown(meeting.start, now: now, clock: solarClock),
+      spokenCountdown(meeting.start, referenceDate: now, clock: solarClock),
       if (meeting.organizer.isNotEmpty)
         l10n.meetingWithOrganizer(meeting.organizer),
     ].join(', ');
@@ -111,9 +111,9 @@ class MeetingCard extends StatelessWidget {
                               spacing: 12,
                               children: [
                                 Text(
-                                  countdownText(
+                                  meetingCountdown(
                                     meeting.start,
-                                    now: now,
+                                    referenceDate: now,
                                     clock: solarClock,
                                   ),
                                   style: text.bodyMedium?.copyWith(

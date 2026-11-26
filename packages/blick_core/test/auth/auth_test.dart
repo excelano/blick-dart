@@ -1,6 +1,7 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -312,6 +313,58 @@ void main() {
       expect(await session.isSignedIn, isTrue);
       await session.signOut();
       expect(await session.isSignedIn, isFalse);
+    });
+
+    test('a sign-out during a refresh is not undone by it', () async {
+      final store = MemoryTokenStore(tokens(_now));
+      final response = Completer<http.Response>();
+      final session = AuthSession(
+        Registration.published,
+        store,
+        now: () => _now,
+        client: MockClient((_) => response.future),
+      );
+
+      final pending = session.accessToken();
+      await pumpEventQueue();
+      await session.signOut();
+      response.complete(
+        http.Response(
+          jsonEncode({'access_token': 'access-new', 'expires_in': 3600}),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      await expectLater(pending, throwsA(isA<SignInRequired>()));
+      expect(await store.read(), isNull);
+    });
+
+    test('a refresh refused after sign-out leaves a new sign-in', () async {
+      final store = MemoryTokenStore(tokens(_now));
+      final response = Completer<http.Response>();
+      final session = AuthSession(
+        Registration.published,
+        store,
+        now: () => _now,
+        client: MockClient((_) => response.future),
+      );
+
+      final pending = session.accessToken();
+      await pumpEventQueue();
+      await session.signOut();
+      final next = tokens(_now.add(const Duration(hours: 1)));
+      await store.write(next);
+      response.complete(
+        http.Response(
+          jsonEncode({'error': 'invalid_grant'}),
+          400,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+
+      await expectLater(pending, throwsA(isA<SignInRequired>()));
+      expect(await store.read(), same(next));
     });
 
     test('tokens round-trip through JSON', () {

@@ -493,15 +493,6 @@ class DemoGraphApi implements GraphApi {
   }) async {}
 
   @override
-  void startPresenceHeartbeat({
-    required PreferredPresenceStore store,
-    Duration interval = const Duration(minutes: 30),
-  }) {}
-
-  @override
-  void stopPresenceHeartbeat() {}
-
-  @override
   Future<bool> fetchOutOfOfficeEnabled() async => _outOfOffice;
 
   @override

@@ -23,6 +23,7 @@ class SettingsScreen extends StatefulWidget {
     required this.onUnstar,
     required this.onSignOut,
     required this.onClose,
+    this.onQuit,
     this.workingHoursSummary,
     this.version,
   });
@@ -34,6 +35,9 @@ class SettingsScreen extends StatefulWidget {
   final ValueChanged<String> onUnstar;
   final VoidCallback onSignOut;
   final VoidCallback onClose;
+
+  /// Exits the app; null hides Quit.
+  final VoidCallback? onQuit;
 
   /// The user's Outlook working hours as text, for the working-hours footer.
   final String? workingHoursSummary;
@@ -257,6 +261,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                           onTap: _confirmSignOut,
+                        ),
+                      ],
+                    ),
+                  if (widget.onQuit case final quit?)
+                    _Section(
+                      children: [
+                        ListTile(
+                          title: Center(child: Text(l10n.quitBlick)),
+                          onTap: quit,
                         ),
                       ],
                     ),

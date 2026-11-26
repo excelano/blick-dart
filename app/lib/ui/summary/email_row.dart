@@ -226,7 +226,11 @@ class _EmailRowState extends State<EmailRow> {
           ),
         ],
         Text(
-          agoText(email.received, now: widget.now, clock: widget.solarClock),
+          relativeTime(
+            email.received,
+            now: widget.now,
+            clock: widget.solarClock,
+          ),
           style: text.bodySmall?.copyWith(color: muted),
         ),
         MoreMenuButton<Object>(
@@ -310,7 +314,7 @@ class _EmailRowState extends State<EmailRow> {
         const SizedBox(width: 6),
         Expanded(
           child: Text(
-            meetingWhenText(
+            formatMeetingTimeRange(
               widget.email.meetingStart!,
               widget.email.meetingEnd!,
               now: widget.now,

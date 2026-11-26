@@ -46,7 +46,8 @@ class LinuxNotificationPlugin implements NotificationPlugin {
 
 /// The core's notifications on the Linux desktop. The notification daemon
 /// keeps nothing for later, so a notification due in the future waits on a
-/// timer here; scheduling an id again replaces its timer. Without a working
+/// timer here; scheduling an id again replaces its timer. Replacing or
+/// clearing a group withdraws only what has not shown yet. Without a working
 /// daemon every call does nothing.
 class DesktopNotifier implements Notifier {
   DesktopNotifier(
@@ -59,7 +60,7 @@ class DesktopNotifier implements Notifier {
   final NotificationPlugin _plugin;
   final DateTime Function() _now;
   final TimerFactory _startTimer;
-  final Map<int, Timer> _timers = {};
+  final Map<int, (LocalNotification, Timer)> _pending = {};
   final Map<int, String> _groups = {};
   bool _enabled = false;
 
@@ -124,6 +125,17 @@ class DesktopNotifier implements Notifier {
   Future<void> cancelEmailReminder(String id) => _cancel(numericId(id));
 
   @override
+  Future<void> rearm() async {
+    for (final MapEntry(key: id, value: (notification, timer)) in [
+      ..._pending.entries,
+    ]) {
+      timer.cancel();
+      _pending.remove(id);
+      await _arm(id, notification);
+    }
+  }
+
+  @override
   Future<void> cancelAll() async {
     for (final id in [..._groups.keys]) {
       await _cancel(id);
@@ -133,18 +145,32 @@ class DesktopNotifier implements Notifier {
   Future<void> _schedule(LocalNotification notification) async {
     if (!_enabled) return;
     final id = numericId(notification.id);
-    _timers.remove(id)?.cancel();
+    _pending.remove(id)?.$2.cancel();
     _groups[id] = notification.group;
-    final fireAt = notification.fireAt;
-    final wait = fireAt?.difference(_now());
-    if (wait == null || wait <= Duration.zero) {
-      await _show(id, notification);
+    await _arm(id, notification);
+  }
+
+  /// Waits for [notification]'s time on the wall clock, or shows it now when
+  /// that has passed and it has not expired.
+  Future<void> _arm(int id, LocalNotification notification) async {
+    final now = _now();
+    final wait = notification.fireAt?.difference(now);
+    if (wait != null && wait > Duration.zero) {
+      _pending[id] = (
+        notification,
+        _startTimer(wait, () {
+          _pending.remove(id);
+          unawaited(_arm(id, notification));
+        }),
+      );
       return;
     }
-    _timers[id] = _startTimer(wait, () {
-      _timers.remove(id);
-      unawaited(_show(id, notification));
-    });
+    final expiresAt = notification.expiresAt;
+    if (expiresAt != null && !now.isBefore(expiresAt)) {
+      _groups.remove(id);
+      return;
+    }
+    await _show(id, notification);
   }
 
   Future<void> _show(int id, LocalNotification notification) async {
@@ -165,8 +191,9 @@ class DesktopNotifier implements Notifier {
 
   Future<void> _cancelGroup(String group) async {
     final ids = [
-      for (final entry in _groups.entries)
-        if (entry.value == group) entry.key,
+      for (final MapEntry(key: id, value: (notification, _))
+          in _pending.entries)
+        if (notification.group == group) id,
     ];
     for (final id in ids) {
       await _cancel(id);
@@ -174,7 +201,7 @@ class DesktopNotifier implements Notifier {
   }
 
   Future<void> _cancel(int id) async {
-    _timers.remove(id)?.cancel();
+    _pending.remove(id)?.$2.cancel();
     _groups.remove(id);
     if (!_enabled) return;
     try {

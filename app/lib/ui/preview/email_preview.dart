@@ -232,7 +232,7 @@ class _EmailPreviewState extends State<EmailPreview> {
               ),
             ),
             Text(
-              agoText(
+              relativeTime(
                 email.received,
                 now: widget.now,
                 clock: widget.solarClock,
@@ -311,7 +311,7 @@ class _EmailPreviewState extends State<EmailPreview> {
             Icon(Icons.calendar_today, size: 14, color: context.mutedColor),
             const SizedBox(width: 6),
             Text(
-              meetingWhenText(
+              formatMeetingTimeRange(
                 widget.email.meetingStart!,
                 widget.email.meetingEnd!,
                 now: widget.now,

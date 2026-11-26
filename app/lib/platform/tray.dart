@@ -63,7 +63,5 @@ class Tray {
 
   Future<void> setTooltip(String text) => _item.setTooltip(text);
 
-  Future<void> setIcon(TrayPixmap icon) => _item.setIcon(icon);
-
   Future<void> close() => _item.close();
 }

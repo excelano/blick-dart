@@ -17,7 +17,8 @@ final class SignInRequired implements Exception {
 }
 
 /// Hands out a valid access token for the stored account, refreshing it when
-/// fewer than five minutes remain; concurrent callers share one refresh.
+/// fewer than five minutes remain; concurrent callers share one refresh. A
+/// refresh that finishes after [signOut] leaves the store alone.
 class AuthSession {
   AuthSession(
     this._registration,
@@ -32,6 +33,7 @@ class AuthSession {
   final http.Client? _client;
   final DateTime Function() _now;
   Future<TokenSet>? _refreshing;
+  int _generation = 0;
 
   Future<bool> get isSignedIn async => await _store.read() != null;
 
@@ -39,23 +41,33 @@ class AuthSession {
     final tokens = await _store.read() ?? (throw const SignInRequired());
     final renewAfter = tokens.expiresAt.subtract(const Duration(minutes: 5));
     if (_now().toUtc().isBefore(renewAfter)) return tokens.accessToken;
-    _refreshing ??= _refresh(tokens).whenComplete(() => _refreshing = null);
-    return (await _refreshing!).accessToken;
+    final refreshing = _refreshing ??= _refresh(tokens);
+    try {
+      return (await refreshing).accessToken;
+    } finally {
+      if (identical(_refreshing, refreshing)) _refreshing = null;
+    }
   }
 
-  Future<void> signOut() => _store.clear();
+  Future<void> signOut() {
+    _generation++;
+    _refreshing = null;
+    return _store.clear();
+  }
 
   Future<TokenSet> _refresh(TokenSet tokens) async {
+    final generation = _generation;
     try {
       final fresh = await requestTokens(_registration, _client, _now, {
         'grant_type': 'refresh_token',
         'refresh_token': tokens.refreshToken,
       }, previousRefreshToken: tokens.refreshToken);
+      if (generation != _generation) throw const SignInRequired();
       await _store.write(fresh);
       return fresh;
     } on OAuthException catch (e) {
       if (e.code != 'invalid_grant') rethrow;
-      await _store.clear();
+      if (generation == _generation) await _store.clear();
       throw const SignInRequired();
     }
   }

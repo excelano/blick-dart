@@ -20,6 +20,7 @@ void main() {
   late FakeDelay delay;
   late MemoryKeyValueStore store;
   late bool focused;
+  late bool present;
 
   setUpAll(() {
     initializeTimeZones();
@@ -33,6 +34,7 @@ void main() {
     delay = FakeDelay();
     store = MemoryKeyValueStore();
     focused = false;
+    present = true;
   });
 
   DateTime at(int hour, [int minute = 0]) =>
@@ -45,6 +47,7 @@ void main() {
     now: () => now,
     delay: delay.call,
     isWindowFocused: () => focused,
+    isUserPresent: () => present,
   );
 
   List<String> ids(Inbox inbox) => [
@@ -141,6 +144,46 @@ void main() {
       now = now.add(const Duration(seconds: 30));
       await inbox.refreshIfStale();
       expect(graph.calls.where((c) => c == 'unreadEmails').length, before + 1);
+    });
+
+    test('concurrent refreshes share one', () async {
+      final gate = graph.gates['unreadEmails'] = Completer<void>();
+      final inbox = makeInbox();
+
+      final first = inbox.refresh();
+      final second = inbox.refresh();
+      final stale = inbox.refreshIfStale();
+      gate.complete();
+      await Future.wait([first, second, stale]);
+
+      expect(graph.calls.where((c) => c == 'unreadEmails').length, 1);
+      await inbox.refresh();
+      expect(graph.calls.where((c) => c == 'unreadEmails').length, 2);
+    });
+
+    test('a refresh in flight at reset schedules nothing', () async {
+      graph
+        ..later = [meeting('m1', start: at(11), end: at(12))]
+        ..emails = [email('e1', received: at(9))];
+      final inbox = makeInbox();
+      await inbox.applyPreferences(
+        const InboxPreferences(
+          meetingReminders: true,
+          morningBrief: true,
+          newEmailNudge: NudgeScope.everyone,
+        ),
+      );
+      final gate = graph.gates['unreadEmails'] = Completer<void>();
+
+      final refresh = inbox.refresh();
+      await pumpEventQueue();
+      await inbox.reset();
+      gate.complete();
+      await refresh;
+
+      expect(notifier.meetingReminders, isNull);
+      expect(notifier.brief, isNull);
+      expect(notifier.shown, isEmpty);
     });
 
     test('showing all emails is persisted and lifts the cap', () async {
@@ -552,6 +595,32 @@ void main() {
       expect(graph.calls, isNot(contains('workingHours')));
     });
 
+    test(
+      'the presence session is renewed only while the user is present',
+      () async {
+        final inbox = makeInbox();
+        await inbox.refresh();
+        expect(graph.calls, contains('refreshPresenceSession'));
+
+        graph.calls.clear();
+        present = false;
+        await inbox.refresh();
+        expect(graph.calls, isNot(contains('refreshPresenceSession')));
+
+        await inbox.setPresence(Presence.busy);
+        expect(graph.trace, contains('applyPreferredPresence(Presence.busy)'));
+      },
+    );
+
+    test('ending the presence session is best effort', () async {
+      final inbox = makeInbox();
+      await inbox.endPresenceSession();
+      expect(graph.calls, contains('clearSessionPresence'));
+
+      graph.failures['clearSessionPresence'] = const SignInRequired();
+      await inbox.endPresenceSession();
+    });
+
     test('picking a status turns Out of Office off first', () async {
       graph.outOfOffice = true;
       final inbox = makeInbox();
@@ -677,6 +746,7 @@ void main() {
       expect(reminder.title, 'Review');
       expect(reminder.body, 'Starts in 1 minute');
       expect(reminder.fireAt, at(10, 59));
+      expect(reminder.expiresAt, at(11));
       expect(reminder.payload['joinUrl'], isNotNull);
 
       await inbox.applyPreferences(const InboxPreferences());
@@ -703,6 +773,7 @@ void main() {
 
       final brief = notifier.brief!;
       expect(brief.fireAt, friday);
+      expect(brief.expiresAt, tz.TZDateTime(chicago, 2026, 11, 28));
       expect(brief.title, 'First up: Planning at 9:30 AM');
       expect(brief.body, '1 unread email, 1 unread chat.');
     });
@@ -712,6 +783,8 @@ void main() {
       final inbox = makeInbox();
       await inbox.refresh();
       await inbox.remind(inbox.summary!.emails.single, at(15));
+      await inbox.setPresence(Presence.busy);
+      await AutomaticPresenceStore(store).setAutomaticExpiry(at(20));
 
       await inbox.reset();
 
@@ -719,6 +792,8 @@ void main() {
       expect(inbox.reminders, isEmpty);
       expect(notifier.cancelAllCount, 1);
       expect(graph.currentUserId, '');
+      expect(PreferredPresenceStore(store).current(now: now), isNull);
+      expect(AutomaticPresenceStore(store).automaticExpiry, isNull);
     });
 
     test('a failing notifier never escapes refresh nor stops it', () async {

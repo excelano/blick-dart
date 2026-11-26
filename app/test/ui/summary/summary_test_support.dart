@@ -78,5 +78,7 @@ class QuietNotifier implements Notifier {
   @override
   Future<void> cancelEmailReminder(String id) async {}
   @override
+  Future<void> rearm() async {}
+  @override
   Future<void> cancelAll() async {}
 }

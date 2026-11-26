@@ -48,6 +48,7 @@ export 'src/logic/reminder_preset.dart';
 export 'src/logic/solar_clock.dart';
 export 'src/logic/starred_sender_store.dart';
 export 'src/logic/subject_normalizer.dart';
+export 'src/logic/wall_clock.dart';
 export 'src/logic/working_hours.dart';
 export 'src/model/chat.dart';
 export 'src/model/email.dart';

@@ -22,8 +22,6 @@ class PresenceApplyResult {
 }
 
 mixin _PresenceApi on _GraphApiBase {
-  Timer? _heartbeat;
-
   /// Current presence and the Teams status message, empty when none is set.
   Future<({Presence presence, String statusMessage})> fetchPresence() async {
     final data = await _http.get('/me/presence');
@@ -154,24 +152,6 @@ mixin _PresenceApi on _GraphApiBase {
   }) async {
     if (store.current(now: _now())?.presence == Presence.offline) return;
     await _renewSession();
-  }
-
-  /// Renews the presence session every [interval] until [stopPresenceHeartbeat].
-  /// Starting again replaces the running heartbeat.
-  void startPresenceHeartbeat({
-    required PreferredPresenceStore store,
-    Duration interval = const Duration(minutes: 30),
-  }) {
-    stopPresenceHeartbeat();
-    _heartbeat = _timerFactory(
-      interval,
-      (_) => unawaited(refreshPresenceSession(store: store)),
-    );
-  }
-
-  void stopPresenceHeartbeat() {
-    _heartbeat?.cancel();
-    _heartbeat = null;
   }
 
   /// Whether Outlook automatic replies are on, in any mode other than
