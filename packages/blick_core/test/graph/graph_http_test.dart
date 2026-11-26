@@ -50,6 +50,19 @@ void main() {
     expect(result['ok'], true);
   });
 
+  test('a long Retry-After is capped', () async {
+    var calls = 0;
+    await graph(
+      MockClient((request) async {
+        calls++;
+        return calls == 1
+            ? http.Response('', 429, headers: {'retry-after': '300'})
+            : http.Response('{}', 200);
+      }),
+    ).get('/me');
+    expect(sleeps, [const Duration(seconds: 30)]);
+  });
+
   test('503 retries once', () async {
     var calls = 0;
     await graph(

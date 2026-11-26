@@ -11,6 +11,7 @@ import 'graph_error.dart';
 const _baseUrl = 'https://graph.microsoft.com/v1.0';
 const _batchSize = 20;
 const _defaultRetryDelay = Duration(milliseconds: 250);
+const _maxRetryDelay = Duration(seconds: 30);
 
 /// One sub-request of a Graph `/$batch` call.
 class BatchRequest {
@@ -175,7 +176,9 @@ class GraphHttp {
 
   Duration _retryDelay(http.Response response) {
     final seconds = int.tryParse(response.headers['retry-after'] ?? '');
-    return seconds == null ? _defaultRetryDelay : Duration(seconds: seconds);
+    if (seconds == null) return _defaultRetryDelay;
+    final delay = Duration(seconds: seconds);
+    return delay > _maxRetryDelay ? _maxRetryDelay : delay;
   }
 
   GraphError _error(String method, Uri url, http.Response response) {

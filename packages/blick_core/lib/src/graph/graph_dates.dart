@@ -27,11 +27,11 @@ DateTime? parseIso8601(String value) {
 }
 
 /// Parses Graph's naive event datetime plus its separate zone name (Windows or
-/// IANA) as a UTC instant. An unknown zone is read as UTC; a malformed string
-/// yields the current time.
-DateTime parseGraphDate(String dateTime, String timeZone) {
+/// IANA) as a UTC instant. An unknown zone is read as UTC; null when the
+/// string is not a timestamp.
+DateTime? parseGraphDate(String dateTime, String timeZone) {
   final match = _iso8601.firstMatch(dateTime);
-  if (match == null) return DateTime.now().toUtc();
+  if (match == null) return null;
   final wallClock = _wallClock(match);
   final location = _location(timeZone);
   if (location == null) return wallClock;
