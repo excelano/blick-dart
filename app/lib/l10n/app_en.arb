@@ -230,5 +230,219 @@
         "type": "String"
       }
     }
+  },
+  "previewModeText": "Text",
+  "previewModeWebView": "Web View",
+  "previewLoadImages": "Load images",
+  "previewImagesLoaded": "Images loaded",
+  "previewShowQuoted": "Show quoted text",
+  "previewHideQuoted": "Hide quoted text",
+  "previewNoBody": "(no message body)",
+  "previewBodyFailed": "Couldn't load the message body.",
+  "previewAlsoTo": "also to: {names}",
+  "@previewAlsoTo": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "previewAlsoToMore": "also to: {names} +{count}",
+  "@previewAlsoToMore": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "previewRecipientsTo": "to: {names}",
+  "@previewRecipientsTo": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "previewRecipientsCc": "cc: {names}",
+  "@previewRecipientsCc": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "previewShowRecipients": "Show recipients",
+  "previewHideRecipients": "Hide recipients",
+  "attachmentUnnamed": "Attachment",
+  "attachmentOpenLabel": "Attachment, {name}",
+  "@attachmentOpenLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "attachmentSave": "Save attachment",
+  "attachmentOpenFailed": "Couldn't open {name}.",
+  "@attachmentOpenFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatEarlierInTeams": "Earlier messages are in Teams",
+  "chatLoadingEarlier": "Loading earlier messages…",
+  "chatNoText": "(no message text)",
+  "chatYou": "You",
+  "chatImageNotShown": "Image not shown",
+  "chatAttachmentNotShown": "Attachment not shown",
+  "chatImageAndAttachmentNotShown": "Image and attachment not shown",
+  "composeTitleNewChat": "New Chat",
+  "composeTitleNewMessage": "New Message",
+  "composeSend": "Send",
+  "composeChannelChat": "Chat",
+  "composeChannelEmail": "Email",
+  "composeTo": "To",
+  "composeCc": "Cc",
+  "composeBcc": "Bcc",
+  "composeSubject": "Subject",
+  "composeBodyHint": "Message",
+  "composeShowCcBcc": "Show Cc and Bcc",
+  "composeHideCcBcc": "Hide Cc and Bcc",
+  "composeReplyingToEmail": "Replying to {name}{count, plural, =0{} one{ and 1 other} other{ and {count} others}}",
+  "@composeReplyingToEmail": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "composeReplyingInChat": "Replying in chat with {name}{count, plural, =0{} one{ and 1 other} other{ and {count} others}}",
+  "@composeReplyingInChat": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "composeNewChatWith": "New Teams chat with {name}",
+  "@composeNewChatWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "composeForwarding": "Forwarding: {subject}",
+  "@composeForwarding": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "composeNoSubject": "(no subject)",
+  "composeListTwo": "{first} and {second}",
+  "@composeListTwo": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "composeListMany": "{head}, and {last}",
+  "@composeListMany": {
+    "placeholders": {
+      "head": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "composeChatDropNotice": "{fields} won't be sent in a Teams chat.",
+  "@composeChatDropNotice": {
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
+  "composeOffOrgWarning": "{addresses} {count, plural, one{isn't} other{aren't}} in your organization and may not be reachable on Teams.",
+  "@composeOffOrgWarning": {
+    "placeholders": {
+      "addresses": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "composeErrorInvalidAddress": "Not a valid address: {addresses}",
+  "@composeErrorInvalidAddress": {
+    "placeholders": {
+      "addresses": {
+        "type": "String"
+      }
+    }
+  },
+  "composeErrorNoRecipient": "Add at least one recipient.",
+  "composeErrorNoMessage": "Add a message to send.",
+  "composeErrorSendFailed": "Couldn't send: {error}",
+  "@composeErrorSendFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "composeErrorChatFailed": "Couldn't start the chat. {addresses} may not be on Teams in your organization.",
+  "@composeErrorChatFailed": {
+    "placeholders": {
+      "addresses": {
+        "type": "String"
+      }
+    }
+  },
+  "composeAttach": "Attach",
+  "composeAttachRemove": "Remove {name}",
+  "@composeAttachRemove": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "composeAttachChatNotice": "Attachments go only by email; a Teams chat sends the text alone.",
+  "composeAttachTooBig": "Attachments can total at most {limit}.",
+  "@composeAttachTooBig": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "composeAttachReadFailed": "Couldn't read {name}.",
+  "@composeAttachReadFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }
