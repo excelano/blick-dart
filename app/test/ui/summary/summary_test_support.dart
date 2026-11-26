@@ -61,3 +61,22 @@ Future<void> pumpWidget(WidgetTester tester, Widget child) {
     ),
   );
 }
+
+class QuietNotifier implements Notifier {
+  @override
+  Future<void> scheduleMeetingReminders(List<LocalNotification> r) async {}
+  @override
+  Future<void> clearMeetingReminders() async {}
+  @override
+  Future<void> showNewMessages(List<LocalNotification> nudges) async {}
+  @override
+  Future<void> scheduleDailyBrief(LocalNotification brief) async {}
+  @override
+  Future<void> cancelDailyBrief() async {}
+  @override
+  Future<void> scheduleEmailReminder(LocalNotification reminder) async {}
+  @override
+  Future<void> cancelEmailReminder(String id) async {}
+  @override
+  Future<void> cancelAll() async {}
+}

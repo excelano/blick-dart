@@ -92,33 +92,38 @@ class _ChatRowState extends State<ChatRow> {
                       children: [
                         Row(
                           children: [
-                            Flexible(
-                              child: Text(
-                                chat.from,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.bodyMedium?.copyWith(
-                                  fontWeight: chat.isRead
-                                      ? FontWeight.w400
-                                      : FontWeight.w600,
-                                  color: chat.isRead
-                                      ? muted
-                                      : context.strongTextColor,
-                                ),
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      chat.from,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: text.bodyMedium?.copyWith(
+                                        fontWeight: chat.isRead
+                                            ? FontWeight.w400
+                                            : FontWeight.w600,
+                                        color: chat.isRead
+                                            ? muted
+                                            : context.strongTextColor,
+                                      ),
+                                    ),
+                                  ),
+                                  if (widget.isStarred) ...[
+                                    const SizedBox(width: 6),
+                                    Tooltip(
+                                      message: l10n.starredSender,
+                                      child: Icon(
+                                        Icons.star,
+                                        size: 14,
+                                        color: context.accentColor,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
-                            if (widget.isStarred) ...[
-                              const SizedBox(width: 6),
-                              Tooltip(
-                                message: l10n.starredSender,
-                                child: Icon(
-                                  Icons.star,
-                                  size: 14,
-                                  color: context.accentColor,
-                                ),
-                              ),
-                            ],
-                            const Spacer(),
                             if (_hovered)
                               IconButton(
                                 tooltip: chat.isRead

@@ -1,0 +1,89 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'package:blick_core/blick_core.dart';
+
+import '../l10n/app_localizations.dart';
+import '../platform/tray.dart';
+import '../ui/format.dart';
+
+class TrayActions {
+  const TrayActions({
+    required this.onJoin,
+    required this.onPresence,
+    required this.onOutOfOffice,
+    required this.onShow,
+    required this.onQuit,
+  });
+
+  final void Function(Uri joinUrl) onJoin;
+
+  /// [Presence.unknown] means back to automatic.
+  final void Function(Presence presence) onPresence;
+  final void Function() onOutOfOffice;
+  final void Function() onShow;
+  final void Function() onQuit;
+}
+
+String trayTooltip(AppLocalizations l10n, Inbox? inbox) => l10n.trayTooltip(
+  (inbox?.unreadEmailCount ?? 0) + (inbox?.unreadChatCount ?? 0),
+);
+
+List<TrayMenuItem> trayMenu(
+  AppLocalizations l10n, {
+  required Inbox? inbox,
+  required DateTime now,
+  required TrayActions actions,
+}) {
+  final meeting =
+      inbox?.currentMeeting(now) ?? inbox?.remainingLaterToday(now).firstOrNull;
+  final joinUrl = switch (meeting?.joinUrl) {
+    final url? => Uri.tryParse(url),
+    null => null,
+  };
+  final presence = inbox?.currentPresence ?? Presence.unknown;
+  final outOfOffice = inbox?.isOutOfOffice ?? false;
+  return [
+    if (meeting != null)
+      TrayMenuItem(
+        label: '${formatTimeOfDay(meeting.start)} ${meeting.subject}',
+        enabled: joinUrl != null,
+        onTap: joinUrl == null ? null : () => actions.onJoin(joinUrl),
+      )
+    else
+      TrayMenuItem(label: l10n.trayNoMeetings, enabled: false),
+    TrayMenuItem(
+      label: l10n.trayUnreadSummary(
+        inbox?.unreadEmailCount ?? 0,
+        inbox?.unreadChatCount ?? 0,
+      ),
+      enabled: false,
+    ),
+    const TrayMenuItem.separator(),
+    TrayMenuItem(
+      label: l10n.trayPresence,
+      enabled: inbox != null,
+      children: [
+        for (final state in Presence.settableStates)
+          TrayMenuItem(
+            label: presenceLabel(l10n, state),
+            checked: !outOfOffice && presence == state,
+            onTap: () => actions.onPresence(state),
+          ),
+        TrayMenuItem(
+          label: l10n.outOfOffice,
+          checked: outOfOffice,
+          onTap: actions.onOutOfOffice,
+        ),
+        const TrayMenuItem.separator(),
+        TrayMenuItem(
+          label: l10n.resetToAuto,
+          onTap: () => actions.onPresence(Presence.unknown),
+        ),
+      ],
+    ),
+    const TrayMenuItem.separator(),
+    TrayMenuItem(label: l10n.trayShow, onTap: actions.onShow),
+    TrayMenuItem(label: l10n.trayQuit, onTap: actions.onQuit),
+  ];
+}

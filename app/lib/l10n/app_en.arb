@@ -32,7 +32,6 @@
   "problemBrowserUnavailable": "No web browser could be opened.",
   "problemStorage": "The saved sign-in could not be read. Sign in again.",
   "problemOther": "Sign-in failed.",
-  "signedIn": "Signed in",
   "signOut": "Sign out",
   "moreActions": "More actions",
   "meetingWithOrganizer": "with {organizer}",
@@ -565,5 +564,62 @@
         "type": "String"
       }
     }
-  }
+  },
+  "laterToday": "Later today",
+  "nothingElseToday": "Nothing else today — see the week",
+  "markTodaysChatsUnread": "Mark unread: today's chats",
+  "inbox": "Inbox",
+  "allEmail": "All email",
+  "allChats": "All chats",
+  "openFullList": "Open the full list",
+  "moreUnread": "+ {count} more unread",
+  "@moreUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "newMessage": "New message",
+  "refresh": "Refresh",
+  "setStatusMessage": "Set message…",
+  "refreshFailed": "Couldn't reach Microsoft. Press F5 to retry.",
+  "loadingYourDay": "Loading your day…",
+  "couldNotLoadDay": "Couldn't load your day. Press F5 to retry.",
+  "selectMessage": "Select a message to read it here",
+  "actionFailed": "Something went wrong. Try again.",
+  "joinMeeting": "Join in Teams",
+  "organizerLabel": "Organizer: {name}",
+  "@organizerLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noOverlaps": "Nothing else overlaps this meeting.",
+  "trayTooltip": "Blick — {count} unread",
+  "@trayTooltip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trayUnreadSummary": "{emails, plural, one{1 unread email} other{{emails} unread emails}} · {chats, plural, one{1 chat} other{{chats} chats}}",
+  "@trayUnreadSummary": {
+    "placeholders": {
+      "emails": {
+        "type": "int"
+      },
+      "chats": {
+        "type": "int"
+      }
+    }
+  },
+  "trayNoMeetings": "No more meetings today",
+  "trayPresence": "Presence",
+  "trayShow": "Show Blick",
+  "trayQuit": "Quit",
+  "notificationOpen": "Open"
 }
