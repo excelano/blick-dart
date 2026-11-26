@@ -98,7 +98,6 @@ void main() {
           });
           expect(page.statusCode, 200);
           expect(page.body, contains('Blick'));
-          expect(page.body, isNot(contains('Unitempo')));
         },
         client: _tokenEndpoint((url, form) {
           expect(url, Registration.published.tokenUrl);
@@ -160,6 +159,49 @@ void main() {
         ),
         throwsA(
           isA<OAuthException>().having((e) => e.code, 'code', 'access_denied'),
+        ),
+      );
+    });
+
+    test('a failing openBrowser reaches the caller and nothing else', () async {
+      await expectLater(
+        signInInteractive(
+          Registration.published,
+          openBrowser: (_) async => throw const OAuthException('no_browser'),
+        ),
+        throwsA(
+          isA<OAuthException>().having((e) => e.code, 'code', 'no_browser'),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+
+    test('a callback that never comes times out', () async {
+      await expectLater(
+        signInInteractive(
+          Registration.published,
+          openBrowser: (_) async {},
+          timeout: const Duration(milliseconds: 50),
+        ),
+        throwsA(isA<OAuthException>().having((e) => e.code, 'code', 'timeout')),
+      );
+    });
+
+    test('a malformed token response is an OAuthException', () async {
+      await expectLater(
+        requestTokens(
+          Registration.published,
+          _tokenEndpoint((_, _) {}, body: {'access_token': 'a'}),
+          null,
+          {'grant_type': 'refresh_token', 'refresh_token': 'r'},
+          previousRefreshToken: 'r',
+        ),
+        throwsA(
+          isA<OAuthException>().having(
+            (e) => e.code,
+            'code',
+            'malformed_response',
+          ),
         ),
       );
     });

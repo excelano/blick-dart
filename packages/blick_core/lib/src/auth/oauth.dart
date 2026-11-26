@@ -11,6 +11,9 @@ import 'pkce.dart';
 import 'registration.dart';
 import 'token_store.dart';
 
+/// A sign-in or token request failure; [code] is Microsoft's error code or
+/// one of `cancelled`, `timeout`, `state_mismatch`, `no_code`,
+/// `no_refresh_token`, `malformed_response` and `transportNNN`.
 final class OAuthException implements Exception {
   const OAuthException(this.code, [this.description]);
 
@@ -22,9 +25,9 @@ final class OAuthException implements Exception {
       'OAuthException: $code${description == null ? '' : ' ($description)'}';
 }
 
-const _successPage =
+String _page(String message) =>
     '<!doctype html><meta charset="utf-8"><title>Blick</title>'
-    '<p>Signed in to Blick. You can close this tab.</p>';
+    '<p>$message</p>';
 
 /// Signs in through the system browser: PKCE, and a redirect to a free port
 /// on localhost that this function listens on at 127.0.0.1. [openBrowser]
@@ -55,7 +58,10 @@ Future<TokenSet> signInInteractive(
       },
     );
 
-    final callback = _awaitCallback(server).timeout(timeout);
+    final callback = _awaitCallback(server).timeout(
+      timeout,
+      onTimeout: () => throw const OAuthException('timeout'),
+    )..ignore();
     await openBrowser(url);
     final params = await Future.any([
       callback,
@@ -109,17 +115,20 @@ Future<TokenSet> requestTokens(
         body?['error_description'] as String?,
       );
     }
+    final accessToken = body['access_token'];
+    final expiresIn = body['expires_in'];
+    if (accessToken is! String || expiresIn is! num) {
+      throw const OAuthException('malformed_response');
+    }
     final refresh =
         body['refresh_token'] as String? ??
         previousRefreshToken ??
         (throw const OAuthException('no_refresh_token'));
     final issued = (now ?? DateTime.now)().toUtc();
     return TokenSet(
-      accessToken: body['access_token']! as String,
+      accessToken: accessToken,
       refreshToken: refresh,
-      expiresAt: issued.add(
-        Duration(seconds: (body['expires_in']! as num).toInt()),
-      ),
+      expiresAt: issued.add(Duration(seconds: expiresIn.toInt())),
       idToken: body['id_token'] as String?,
     );
   } finally {
@@ -150,7 +159,13 @@ Future<Map<String, String>> _awaitCallback(HttpServer server) async {
     request.response
       ..statusCode = HttpStatus.ok
       ..headers.contentType = ContentType.html
-      ..write(_successPage);
+      ..write(
+        _page(
+          params.containsKey('error')
+              ? 'Sign-in failed. Return to Blick for details.'
+              : 'Signed in to Blick. You can close this tab.',
+        ),
+      );
     await request.response.close();
     return params;
   }
