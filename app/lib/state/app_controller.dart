@@ -52,6 +52,24 @@ class AppController extends ChangeNotifier {
   /// does.
   bool windowFocused = true;
 
+  /// Exits the app; the desktop shell supplies it.
+  VoidCallback? onQuit;
+
+  /// How long after the window last had focus, or the user last acted, they
+  /// still count as present.
+  static const presenceWindow = Duration(minutes: 15);
+
+  DateTime? _lastSeen;
+
+  /// Whether the user is at the desk, as far as Blick can tell: the window
+  /// has focus, or had it or saw an action within [presenceWindow]. Only then
+  /// does a refresh renew the presence session that shows them Available.
+  bool get userPresent {
+    if (windowFocused) return true;
+    final lastSeen = _lastSeen;
+    return lastSeen != null && _now().difference(lastSeen) < presenceWindow;
+  }
+
   Inbox? _inbox;
   Inbox? get inbox => _inbox;
 
@@ -76,9 +94,15 @@ class AppController extends ChangeNotifier {
     super.dispose();
   }
 
-  /// Runs an inbox action. A [SignInRequired] goes back to sign-in; any other
-  /// failure shows the transient banner. Returns null when it did not finish.
-  Future<T?> run<T>(Future<T> Function(Inbox inbox) action) async {
+  /// Runs an inbox action the user asked for. A [SignInRequired] goes back to
+  /// sign-in; any other failure shows the transient banner. Returns null when
+  /// it did not finish.
+  Future<T?> run<T>(Future<T> Function(Inbox inbox) action) {
+    _userActed();
+    return _attempt(action);
+  }
+
+  Future<T?> _attempt<T>(Future<T> Function(Inbox inbox) action) async {
     final inbox = _inbox;
     if (inbox == null) return null;
     try {
@@ -96,6 +120,7 @@ class AppController extends ChangeNotifier {
   /// Like [run] for a caller that shows its own failure: the error is
   /// rethrown after a [SignInRequired] has been handled.
   Future<T> guard<T>(Future<T> Function(Inbox inbox) action) async {
+    _userActed();
     final inbox = _inbox;
     if (inbox == null) throw const SignInRequired();
     try {
@@ -110,12 +135,29 @@ class AppController extends ChangeNotifier {
 
   void windowFocusGained() {
     windowFocused = true;
-    unawaited(run((inbox) => inbox.refreshIfStale()));
+    unawaited(_attempt((inbox) => inbox.refreshIfStale()));
   }
 
-  void windowFocusLost() => windowFocused = false;
+  void windowFocusLost() {
+    windowFocused = false;
+    _userActed();
+  }
 
-  Future<void> signOut() => session.signOut();
+  /// Ends Blick's presence session while the tokens still work, then signs
+  /// out; a sign-out the keyring refuses shows the banner.
+  Future<void> signOut() async {
+    final inbox = _inbox;
+    await inbox?.endPresenceSession();
+    try {
+      await session.signOut();
+    } on Object {
+      if (identical(inbox, _inbox)) {
+        inbox?.showTransientMessage(l10n.signOutFailed, TransientKind.error);
+      }
+    }
+  }
+
+  void _userActed() => _lastSeen = _now();
 
   bool get _signedIn => demo || session.state == SessionState.signedIn;
 
@@ -136,17 +178,37 @@ class AppController extends ChangeNotifier {
       store: _store,
       now: _now,
       isWindowFocused: () => windowFocused,
+      isUserPresent: () => userPresent,
     );
     inbox.addListener(notifyListeners);
-    _refreshTimer = Timer.periodic(_refreshInterval, (_) => refresh());
-    _tickTimer = Timer.periodic(_tickInterval, (_) => clock.value = _now());
+    clock.value = _now();
+    _refreshTimer = Timer.periodic(
+      _refreshInterval,
+      (_) => unawaited(_attempt((inbox) => inbox.refresh())),
+    );
+    _tickTimer = Timer.periodic(_tickInterval, (_) => _tick());
     notifyListeners();
     unawaited(_firstLoad(inbox));
   }
 
   Future<void> _firstLoad(Inbox inbox) async {
     await _applySettings(inbox);
-    await run((inbox) => inbox.refresh());
+    await _attempt((inbox) => inbox.refresh());
+  }
+
+  /// Advances the countdowns. Timers do not run while the machine sleeps, so
+  /// a tick far later on the wall clock than its interval follows a resume:
+  /// the notifications are timed again and the workday reloaded.
+  void _tick() {
+    final now = _now();
+    final resumed = now.difference(clock.value) > _tickInterval * 4;
+    clock.value = now;
+    if (resumed) unawaited(_resumed());
+  }
+
+  Future<void> _resumed() async {
+    await _notifier.rearm().catchError((Object _) {});
+    await _attempt((inbox) => inbox.refresh());
   }
 
   void _close() {
@@ -200,12 +262,14 @@ class AppController extends ChangeNotifier {
     final offlineChanged =
         next.offlineOutsideWorkingHours !=
         inbox.preferences.offlineOutsideWorkingHours;
-    await run((inbox) => inbox.applyPreferences(next));
+    await _attempt((inbox) => inbox.applyPreferences(next));
     if (offlineChanged && inbox.summary != null) {
-      await run((inbox) => inbox.reconcileAutomaticPresence());
+      await _attempt((inbox) => inbox.reconcileAutomaticPresence());
     }
     if (inbox.showingAllEmails != settings.showAllEmails) {
-      await run((inbox) => inbox.setShowingAllEmails(settings.showAllEmails));
+      await _attempt(
+        (inbox) => inbox.setShowingAllEmails(settings.showAllEmails),
+      );
     }
   }
 }

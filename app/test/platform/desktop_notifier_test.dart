@@ -55,11 +55,13 @@ void main() {
   late FakePlugin plugin;
   late List<FakeTimer> timers;
   late DesktopNotifier notifier;
+  late DateTime clock;
 
   LocalNotification note(
     String id, {
     String group = 'blick.reminder',
     DateTime? fireAt,
+    DateTime? expiresAt,
     String title = 'Grace Hopper',
     Map<String, String> payload = const {},
   }) => LocalNotification(
@@ -69,13 +71,14 @@ void main() {
     body: 'Please review.',
     group: group,
     fireAt: fireAt,
+    expiresAt: expiresAt,
     payload: payload,
   );
 
   Future<DesktopNotifier> started(FakePlugin p) async {
     final n = DesktopNotifier(
       p,
-      now: () => now,
+      now: () => clock,
       startTimer: (delay, fire) {
         final timer = FakeTimer(delay, fire);
         timers.add(timer);
@@ -87,6 +90,7 @@ void main() {
   }
 
   setUp(() async {
+    clock = now;
     plugin = FakePlugin();
     timers = [];
     notifier = await started(plugin);
@@ -120,6 +124,7 @@ void main() {
 
     expect(plugin.shown, isEmpty);
     expect(timers.single.delay, const Duration(minutes: 5));
+    clock = now.add(const Duration(minutes: 5));
     timers.single.fire();
     await pumpEventQueue();
     expect(
@@ -170,6 +175,89 @@ void main() {
 
     await notifier.clearMeetingReminders();
     expect([for (final t in timers) t.cancelled], [true, true, false, true]);
+  });
+
+  test('rearm times pending notifications again from the wall clock', () async {
+    await notifier.scheduleEmailReminder(
+      note('blick.reminder.e1', fireAt: now.add(const Duration(minutes: 25))),
+    );
+
+    clock = now.add(const Duration(minutes: 17));
+    await notifier.rearm();
+
+    expect(timers.first.cancelled, isTrue);
+    expect(timers.last.cancelled, isFalse);
+    expect(timers.last.delay, const Duration(minutes: 8));
+    expect(plugin.shown, isEmpty);
+  });
+
+  test('rearm shows what fell due while it is still relevant', () async {
+    await notifier.scheduleMeetingReminders([
+      note(
+        'blick.meeting.m1',
+        group: 'blick.meeting',
+        fireAt: now.add(const Duration(minutes: 5)),
+        expiresAt: now.add(const Duration(minutes: 6)),
+      ),
+      note(
+        'blick.meeting.m2',
+        group: 'blick.meeting',
+        fireAt: now.add(const Duration(minutes: 2)),
+        expiresAt: now.add(const Duration(minutes: 3)),
+      ),
+    ]);
+    await notifier.scheduleEmailReminder(
+      note('blick.reminder.e1', fireAt: now.add(const Duration(minutes: 4))),
+    );
+
+    clock = now.add(const Duration(minutes: 5, seconds: 30));
+    await notifier.rearm();
+
+    expect(
+      [for (final s in plugin.shown) s.$1],
+      [
+        DesktopNotifier.numericId('blick.meeting.m1'),
+        DesktopNotifier.numericId('blick.reminder.e1'),
+      ],
+    );
+    expect(timers.where((t) => !t.cancelled), isEmpty);
+  });
+
+  test('a timer that fires late drops an expired notification', () async {
+    await notifier.scheduleMeetingReminders([
+      note(
+        'blick.meeting.m1',
+        group: 'blick.meeting',
+        fireAt: now.add(const Duration(minutes: 1)),
+        expiresAt: now.add(const Duration(minutes: 2)),
+      ),
+    ]);
+
+    clock = now.add(const Duration(minutes: 20));
+    timers.single.fire();
+    await pumpEventQueue();
+
+    expect(plugin.shown, isEmpty);
+  });
+
+  test('replacing reminders leaves one already on screen', () async {
+    await notifier.scheduleMeetingReminders([
+      note(
+        'blick.meeting.m1',
+        group: 'blick.meeting',
+        fireAt: now.add(const Duration(minutes: 1)),
+      ),
+    ]);
+    clock = now.add(const Duration(minutes: 1));
+    timers.single.fire();
+    await pumpEventQueue();
+
+    await notifier.scheduleMeetingReminders([]);
+    await notifier.cancelDailyBrief();
+    expect(plugin.cancelled, isEmpty);
+
+    await notifier.cancelAll();
+    expect(plugin.cancelled, [DesktopNotifier.numericId('blick.meeting.m1')]);
   });
 
   test('a click hands back the notification with its payload', () async {
