@@ -3,6 +3,8 @@
 
 import 'package:timezone/timezone.dart' as tz;
 
+import '../graph/windows_zones.dart';
+
 /// The mailbox's working hours. [weekdays] numbers Sunday as 1 through
 /// Saturday as 7. A window whose end is before its start runs overnight.
 class WorkingHours {
@@ -21,7 +23,7 @@ class WorkingHours {
   /// Reads Graph's working-hours shape: lowercase day names and `HH:mm:ss`
   /// times. Null when no day is recognised or a time is malformed or the
   /// window is empty. An unknown zone falls back to [fallback], or to
-  /// `tz.local`.
+  /// `tz.local` (UTC until the app calls `tz.setLocalLocation`).
   static WorkingHours? fromGraph({
     required List<String> graphDays,
     required String startTime,
@@ -58,6 +60,23 @@ class WorkingHours {
       timeZone: zone ?? fallback ?? tz.local,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      other is WorkingHours &&
+      other.startMinute == startMinute &&
+      other.endMinute == endMinute &&
+      other.timeZone == timeZone &&
+      other.weekdays.length == weekdays.length &&
+      other.weekdays.containsAll(weekdays);
+
+  @override
+  int get hashCode => Object.hash(
+    startMinute,
+    endMinute,
+    timeZone,
+    Object.hashAllUnordered(weekdays),
+  );
 
   bool contains(DateTime date) {
     final local = tz.TZDateTime.from(date, timeZone);
@@ -97,7 +116,7 @@ class WorkingHours {
   }
 }
 
-/// Windows zone names, as Graph reports them, mapped to IANA zones.
+/// Resolves the zone names Graph reports, Windows or IANA.
 abstract final class WindowsTimeZone {
   /// The zone for an IANA or Windows [name], or null when neither is known.
   /// Needs the time zone database loaded, as `initializeTimeZones` does.
@@ -105,91 +124,7 @@ abstract final class WindowsTimeZone {
     final locations = tz.timeZoneDatabase.locations;
     final direct = locations[name];
     if (direct != null) return direct;
-    final iana = _table[name];
+    final iana = windowsToIana[name];
     return iana == null ? null : locations[iana];
   }
-
-  static const _table = {
-    'Dateline Standard Time': 'Etc/GMT+12',
-    'UTC-11': 'Etc/GMT+11',
-    'Hawaiian Standard Time': 'Pacific/Honolulu',
-    'Alaskan Standard Time': 'America/Anchorage',
-    'Pacific Standard Time (Mexico)': 'America/Tijuana',
-    'Pacific Standard Time': 'America/Los_Angeles',
-    'US Mountain Standard Time': 'America/Phoenix',
-    'Mountain Standard Time (Mexico)': 'America/Mazatlan',
-    'Mountain Standard Time': 'America/Denver',
-    'Central America Standard Time': 'America/Guatemala',
-    'Central Standard Time': 'America/Chicago',
-    'Central Standard Time (Mexico)': 'America/Mexico_City',
-    'Canada Central Standard Time': 'America/Regina',
-    'SA Pacific Standard Time': 'America/Bogota',
-    'Eastern Standard Time (Mexico)': 'America/Cancun',
-    'Eastern Standard Time': 'America/New_York',
-    'US Eastern Standard Time': 'America/Indiana/Indianapolis',
-    'Venezuela Standard Time': 'America/Caracas',
-    'Atlantic Standard Time': 'America/Halifax',
-    'SA Western Standard Time': 'America/La_Paz',
-    'Central Brazilian Standard Time': 'America/Cuiaba',
-    'Pacific SA Standard Time': 'America/Santiago',
-    'Newfoundland Standard Time': 'America/St_Johns',
-    'E. South America Standard Time': 'America/Sao_Paulo',
-    'Argentina Standard Time': 'America/Argentina/Buenos_Aires',
-    'SA Eastern Standard Time': 'America/Cayenne',
-    'Greenland Standard Time': 'America/Nuuk',
-    'Montevideo Standard Time': 'America/Montevideo',
-    'UTC-02': 'Etc/GMT+2',
-    'Azores Standard Time': 'Atlantic/Azores',
-    'Cape Verde Standard Time': 'Atlantic/Cape_Verde',
-    'UTC': 'Etc/UTC',
-    'GMT Standard Time': 'Europe/London',
-    'Greenwich Standard Time': 'Africa/Abidjan',
-    'Morocco Standard Time': 'Africa/Casablanca',
-    'W. Europe Standard Time': 'Europe/Berlin',
-    'Central Europe Standard Time': 'Europe/Budapest',
-    'Romance Standard Time': 'Europe/Paris',
-    'Central European Standard Time': 'Europe/Warsaw',
-    'W. Central Africa Standard Time': 'Africa/Lagos',
-    'GTB Standard Time': 'Europe/Bucharest',
-    'Middle East Standard Time': 'Asia/Beirut',
-    'Egypt Standard Time': 'Africa/Cairo',
-    'E. Europe Standard Time': 'Europe/Chisinau',
-    'South Africa Standard Time': 'Africa/Johannesburg',
-    'FLE Standard Time': 'Europe/Kyiv',
-    'Israel Standard Time': 'Asia/Jerusalem',
-    'Jordan Standard Time': 'Asia/Amman',
-    'Arabic Standard Time': 'Asia/Baghdad',
-    'Turkey Standard Time': 'Europe/Istanbul',
-    'Arab Standard Time': 'Asia/Riyadh',
-    'Russian Standard Time': 'Europe/Moscow',
-    'E. Africa Standard Time': 'Africa/Nairobi',
-    'Iran Standard Time': 'Asia/Tehran',
-    'Arabian Standard Time': 'Asia/Dubai',
-    'Azerbaijan Standard Time': 'Asia/Baku',
-    'Afghanistan Standard Time': 'Asia/Kabul',
-    'Pakistan Standard Time': 'Asia/Karachi',
-    'West Asia Standard Time': 'Asia/Tashkent',
-    'India Standard Time': 'Asia/Kolkata',
-    'Sri Lanka Standard Time': 'Asia/Colombo',
-    'Nepal Standard Time': 'Asia/Kathmandu',
-    'Central Asia Standard Time': 'Asia/Almaty',
-    'Bangladesh Standard Time': 'Asia/Dhaka',
-    'Myanmar Standard Time': 'Asia/Yangon',
-    'SE Asia Standard Time': 'Asia/Bangkok',
-    'China Standard Time': 'Asia/Shanghai',
-    'Singapore Standard Time': 'Asia/Singapore',
-    'Taipei Standard Time': 'Asia/Taipei',
-    'W. Australia Standard Time': 'Australia/Perth',
-    'Tokyo Standard Time': 'Asia/Tokyo',
-    'Korea Standard Time': 'Asia/Seoul',
-    'Cen. Australia Standard Time': 'Australia/Adelaide',
-    'AUS Central Standard Time': 'Australia/Darwin',
-    'E. Australia Standard Time': 'Australia/Brisbane',
-    'AUS Eastern Standard Time': 'Australia/Sydney',
-    'West Pacific Standard Time': 'Pacific/Port_Moresby',
-    'Tasmania Standard Time': 'Australia/Hobart',
-    'New Zealand Standard Time': 'Pacific/Auckland',
-    'Fiji Standard Time': 'Pacific/Fiji',
-    'Tonga Standard Time': 'Pacific/Tongatapu',
-  };
 }

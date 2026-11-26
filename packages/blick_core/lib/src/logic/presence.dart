@@ -27,7 +27,9 @@ enum Presence {
   }
 
   /// The case stored under [name], or null when none matches.
-  static Presence? fromName(String name) => values.asNameMap()[name];
+  static Presence? fromName(String name) => _byName[name];
+
+  static final _byName = values.asNameMap();
 
   /// The presences a user can choose, in display order. Excludes [unknown],
   /// which means "reset to automatic".
