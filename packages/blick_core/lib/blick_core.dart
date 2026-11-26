@@ -37,6 +37,7 @@ export 'src/logic/daily_brief.dart';
 export 'src/logic/email_address_validation.dart';
 export 'src/logic/free_busy.dart';
 export 'src/logic/key_value_store.dart';
+export 'src/logic/local_time_zone.dart';
 export 'src/logic/new_message_tracker.dart';
 export 'src/logic/preferred_presence_store.dart';
 export 'src/logic/presence.dart';

@@ -46,7 +46,7 @@ mixin _PresenceActions on _InboxCore {
       _customStatusMessage = result.statusMessage;
       _changed();
       if (!result.honored) {
-        _showTransient(
+        showTransientMessage(
           "Microsoft didn't apply that status.",
           TransientKind.info,
         );
@@ -119,7 +119,7 @@ mixin _PresenceActions on _InboxCore {
       _isOutOfOffice = previous;
       _changed();
       _rethrowSignIn(error, stack);
-      _showTransient(
+      showTransientMessage(
         "Couldn't update Out of Office. Try again.",
         TransientKind.error,
       );
@@ -139,7 +139,7 @@ mixin _PresenceActions on _InboxCore {
       _customStatusMessage = previous;
       _changed();
       _rethrowSignIn(error, stack);
-      _showTransient(
+      showTransientMessage(
         "Couldn't update your status. Try again.",
         TransientKind.error,
       );

@@ -103,7 +103,10 @@ mixin _MailActions on _InboxCore {
     } catch (error, stack) {
       _restoreEmailToGlance(email);
       _rethrowSignIn(error, stack);
-      _showTransient("Couldn't $action that message.", TransientKind.error);
+      showTransientMessage(
+        "Couldn't $action that message.",
+        TransientKind.error,
+      );
       return;
     }
     await _followReminder(email, movedId);
@@ -140,7 +143,7 @@ mixin _MailActions on _InboxCore {
       restoredId = await _graph.moveMessage(movedId, WellKnownFolder.inbox);
     } catch (error, stack) {
       _rethrowSignIn(error, stack);
-      _showTransient("Couldn't undo that.", TransientKind.error);
+      showTransientMessage("Couldn't undo that.", TransientKind.error);
       return;
     }
     await _followReminder(email.copyWith(id: movedId), restoredId);
@@ -229,13 +232,13 @@ mixin _MailActions on _InboxCore {
   Future<void> remind(Email email, DateTime date) async {
     final reminder = _emailReminder(email, date);
     if (!await _notify(() => _notifier.scheduleEmailReminder(reminder))) {
-      _showTransient("Couldn't set a reminder.", TransientKind.error);
+      showTransientMessage("Couldn't set a reminder.", TransientKind.error);
       return;
     }
     _reminders[email.id] = reminder;
     await _saveReminders();
     _changed();
-    _showTransient(
+    showTransientMessage(
       'Reminder set: ${formatMeetingTime(date, now: _now())}.',
       TransientKind.info,
     );
@@ -273,7 +276,7 @@ mixin _MailActions on _InboxCore {
     if (await _notify(() => _notifier.scheduleEmailReminder(moved))) {
       _reminders[newId] = moved;
     } else {
-      _showTransient("Couldn't set a reminder.", TransientKind.error);
+      showTransientMessage("Couldn't set a reminder.", TransientKind.error);
     }
     await _saveReminders();
     _changed();
