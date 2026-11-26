@@ -251,6 +251,28 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('a window that never gets focus stops counting as present', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(controller.windowFocused, isFalse);
+    expect(controller.userPresent, isTrue);
+    await advance(tester, const Duration(minutes: 16));
+    expect(controller.userPresent, isFalse);
+    await finish(tester);
+  });
+
+  testWidgets('work the app starts itself does not count as the user', (
+    tester,
+  ) async {
+    await open(tester);
+    await advance(tester, const Duration(minutes: 16));
+    await controller.run((inbox) async {}, byUser: false);
+    await controller.guard((inbox) async {}, byUser: false);
+    expect(controller.userPresent, isFalse);
+    await finish(tester);
+  });
+
   testWidgets('an absent user is not kept Available by the refresh timer', (
     tester,
   ) async {

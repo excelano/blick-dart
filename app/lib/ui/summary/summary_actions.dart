@@ -474,8 +474,13 @@ class SummaryActions {
   Future<EmailContent> loadEmail(Email email) async {
     final content = await controller.guard(
       (inbox) => inbox.fetchEmailContent(email.id),
+      byUser: false,
     );
-    if (!email.isRead) unawaited(_run((inbox) => inbox.markRead(email.id)));
+    if (!email.isRead) {
+      unawaited(
+        controller.run((inbox) => inbox.markRead(email.id), byUser: false),
+      );
+    }
     return content;
   }
 
@@ -550,8 +555,15 @@ class SummaryActions {
   Future<ChatThread> loadChat(ChatMessage chat) {
     final chatId = chat.chatId;
     if (chatId == null) throw StateError('chat has no id');
-    if (!chat.isRead) unawaited(_run((inbox) => inbox.markChatRead(chat)));
-    return controller.guard((inbox) => inbox.fetchChatThread(chatId));
+    if (!chat.isRead) {
+      unawaited(
+        controller.run((inbox) => inbox.markChatRead(chat), byUser: false),
+      );
+    }
+    return controller.guard(
+      (inbox) => inbox.fetchChatThread(chatId),
+      byUser: false,
+    );
   }
 
   void openInTeams(ChatMessage chat) {

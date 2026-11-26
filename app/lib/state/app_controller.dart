@@ -50,7 +50,7 @@ class AppController extends ChangeNotifier {
 
   /// Whether the window has focus; new-message nudges stay quiet while it
   /// does.
-  bool windowFocused = true;
+  bool windowFocused = false;
 
   /// Exits the app; the desktop shell supplies it.
   VoidCallback? onQuit;
@@ -96,9 +96,13 @@ class AppController extends ChangeNotifier {
 
   /// Runs an inbox action the user asked for. A [SignInRequired] goes back to
   /// sign-in; any other failure shows the transient banner. Returns null when
-  /// it did not finish.
-  Future<T?> run<T>(Future<T> Function(Inbox inbox) action) {
-    _userActed();
+  /// it did not finish. [byUser] is false for work the app starts on its own,
+  /// which does not count as the user being present.
+  Future<T?> run<T>(
+    Future<T> Function(Inbox inbox) action, {
+    bool byUser = true,
+  }) {
+    if (byUser) _userActed();
     return _attempt(action);
   }
 
@@ -119,8 +123,11 @@ class AppController extends ChangeNotifier {
 
   /// Like [run] for a caller that shows its own failure: the error is
   /// rethrown after a [SignInRequired] has been handled.
-  Future<T> guard<T>(Future<T> Function(Inbox inbox) action) async {
-    _userActed();
+  Future<T> guard<T>(
+    Future<T> Function(Inbox inbox) action, {
+    bool byUser = true,
+  }) async {
+    if (byUser) _userActed();
     final inbox = _inbox;
     if (inbox == null) throw const SignInRequired();
     try {
@@ -172,6 +179,7 @@ class AppController extends ChangeNotifier {
   }
 
   void _open() {
+    _userActed();
     final inbox = _inbox = Inbox(
       graph: _makeGraph(),
       notifier: _notifier,
