@@ -6,8 +6,6 @@ import 'dart:async';
 import 'package:blick_core/blick_core.dart';
 import 'package:flutter/foundation.dart';
 
-enum NudgeScope { off, starred, everyone }
-
 class Settings extends ChangeNotifier {
   Settings(this._store);
 
