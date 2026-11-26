@@ -9,7 +9,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../brand.dart';
-import '../format.dart';
 import '../summary/summary_theme.dart';
 import 'availability_list.dart';
 
@@ -38,7 +37,7 @@ class NewMeetingRequest {
 
 /// The first half-hour boundary at or after [time].
 DateTime nextHalfHour(DateTime instant) {
-  final time = wallClock(instant);
+  final time = wallClockOf(instant);
   final floor = DateTime(
     time.year,
     time.month,
@@ -85,7 +84,7 @@ class _NewMeetingFormState extends State<NewMeetingForm> {
   final _notes = TextEditingController();
   final _attendeesFocus = FocusNode();
 
-  late final _now = wallClock(widget.now);
+  late final _now = wallClockOf(widget.now);
   late DateTime _start = nextHalfHour(_now);
   late DateTime _end = _start.add(_defaultLength);
   Map<String, FreeBusy> _schedules = {};

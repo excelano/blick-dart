@@ -35,29 +35,8 @@ String _solarPositionText(DisplayedPosition position) {
       : '$glyph $value';
 }
 
-String countdownText(
-  DateTime start, {
-  required DateTime now,
-  required SolarClock? clock,
-}) => meetingCountdown(start, referenceDate: now, clock: clock);
-
-String agoText(
-  DateTime date, {
-  required DateTime now,
-  required SolarClock? clock,
-}) => relativeTime(date, now: now, clock: clock);
-
-String spokenMeetingCountdown(
-  DateTime start, {
-  required DateTime now,
-  required SolarClock? clock,
-}) => spokenCountdown(start, referenceDate: now, clock: clock);
-
-String meetingWhenText(DateTime start, DateTime end, {required DateTime now}) =>
-    formatMeetingTimeRange(start, end, now: now);
-
 String reminderTimeText(DateTime date) =>
-    DateFormat.E().add_jm().format(wallClock(date));
+    DateFormat.E().add_jm().format(wallClockOf(date));
 
 String? responseLabel(AppLocalizations l10n, MeetingResponse response) =>
     switch (response) {
@@ -87,14 +66,3 @@ String reminderPresetTitle(AppLocalizations l10n, ReminderPreset preset) =>
       ReminderPreset.tomorrowMorning => l10n.reminderTomorrowMorning,
       ReminderPreset.nextWeek => l10n.reminderNextWeek,
     };
-
-String spokenMeetingTime(
-  DateTime start,
-  DateTime end, {
-  required SolarClock? clock,
-}) => meetingTimeSpeech(start, end, clock: clock);
-
-/// The instant as wall-clock fields: a UTC value in the local zone, any other
-/// value as it is.
-DateTime wallClock(DateTime instant) =>
-    instant.isUtc ? instant.toLocal() : instant;

@@ -6,13 +6,10 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../format.dart';
 import '../lists/browse_list_support.dart';
 import '../summary/later_meeting_row.dart';
 import '../summary/meeting_menu.dart';
 import '../summary/summary_theme.dart';
-
-const agendaDayCount = 7;
 
 /// One calendar day of the agenda, identified by its date at UTC midnight.
 class AgendaDay {
@@ -24,7 +21,7 @@ class AgendaDay {
 
 /// The calendar day of [instant] on the local wall clock, at UTC midnight.
 DateTime _utcDay(DateTime instant) {
-  final wall = wallClock(instant);
+  final wall = wallClockOf(instant);
   return DateTime.utc(wall.year, wall.month, wall.day);
 }
 
@@ -34,7 +31,7 @@ DateTime _utcDay(DateTime instant) {
 List<AgendaDay> groupAgenda(
   List<Meeting> meetings,
   DateTime now, {
-  int dayCount = agendaDayCount,
+  int dayCount = Inbox.agendaDayCount,
 }) {
   final today = _utcDay(now);
   final byDay = <DateTime, List<Meeting>>{};
@@ -127,7 +124,7 @@ class AgendaView extends StatelessWidget {
         isLoading: isLoading,
         failed: failed,
         failedText: l10n.agendaLoadFailed,
-        emptyText: l10n.agendaEmpty(agendaDayCount),
+        emptyText: l10n.agendaEmpty(Inbox.agendaDayCount),
         builder: (days) => ListView(
           children: [
             for (final day in days) ...[

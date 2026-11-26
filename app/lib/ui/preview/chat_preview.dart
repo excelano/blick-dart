@@ -5,7 +5,6 @@ import 'package:blick_core/blick_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../format.dart';
 import '../summary/summary_theme.dart';
 
 /// A Teams chat opened for reading: the transcript back to the user's last
@@ -296,7 +295,11 @@ class _MessageRow extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          agoText(message.sent, now: now, clock: solarClock),
+                          relativeTime(
+                            message.sent,
+                            now: now,
+                            clock: solarClock,
+                          ),
                           style: muted,
                         ),
                       ],

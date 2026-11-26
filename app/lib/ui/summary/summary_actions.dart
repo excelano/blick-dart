@@ -213,14 +213,7 @@ class SummaryActions {
         currentUserMail: _inbox.currentUserMail,
         suggestions: _inbox.recipientSuggestions(),
         loadAvailability: (attendees, start, end) => controller.guard(
-          (inbox) => inbox.freeBusy(
-            {
-              ...attendees,
-              if (inbox.currentUserMail.isNotEmpty) inbox.currentUserMail,
-            }.toList(),
-            start: start,
-            end: end,
-          ),
+          (inbox) => inbox.freeBusy(attendees, start: start, end: end),
         ),
         onCreate: (request) => controller.guard(
           (inbox) => inbox.scheduleMeeting(
