@@ -1,7 +1,9 @@
 {
   "@@locale": "en",
   "appTagline": "Your workday at a glance.",
-  "@appTagline": {"description": "Line under the app name on the sign-in screen."},
+  "@appTagline": {
+    "description": "Line under the app name on the sign-in screen."
+  },
   "signInWithMicrosoft": "Sign in with Microsoft",
   "cancel": "Cancel",
   "waitingForBrowser": "Finish signing in in your browser.",
@@ -14,7 +16,13 @@
   "customRegistrationHelp": "Leave both blank to use Excelano's published registration. Leave the Directory (tenant) ID blank to sign in against any tenant. Your registration must accept http://localhost as a redirect URI under Mobile and desktop applications.",
   "registrationPublished": "Using the published registration.",
   "registrationCustom": "Using a custom registration: {clientId}",
-  "@registrationCustom": {"placeholders": {"clientId": {"type": "String"}}},
+  "@registrationCustom": {
+    "placeholders": {
+      "clientId": {
+        "type": "String"
+      }
+    }
+  },
   "problemTimedOut": "Sign-in took too long. Try again.",
   "problemAccessDenied": "Microsoft did not grant access. Your organization may need to approve Blick.",
   "problemSessionExpired": "Your session has ended. Sign in again.",
@@ -25,5 +33,537 @@
   "problemStorage": "The saved sign-in could not be read. Sign in again.",
   "problemOther": "Sign-in failed.",
   "signedIn": "Signed in",
-  "signOut": "Sign out"
+  "signOut": "Sign out",
+  "moreActions": "More actions",
+  "meetingWithOrganizer": "with {organizer}",
+  "@meetingWithOrganizer": {
+    "placeholders": {
+      "organizer": {
+        "type": "String"
+      }
+    }
+  },
+  "overlapsAnotherMeeting": "Overlaps another meeting",
+  "nextMeeting": "Next meeting",
+  "currentMeeting": "Current meeting",
+  "needsReply": "Needs reply",
+  "removed": "Removed",
+  "responseAccepted": "Accepted",
+  "responseTentative": "Tentative",
+  "responseDeclined": "Declined",
+  "rsvpAccept": "Accept",
+  "rsvpMaybe": "Maybe",
+  "rsvpDecline": "Decline",
+  "meetingResolveConflict": "Resolve conflict",
+  "meetingTentative": "Tentative",
+  "meetingCopyJoinLink": "Copy join link",
+  "meetingCopyOrganizerEmail": "Copy organizer email",
+  "meetingDelete": "Delete",
+  "meetingInvitation": "Meeting invitation",
+  "flaggedEmail": "Flagged",
+  "starredSender": "Starred sender",
+  "reminderSet": "Reminder set",
+  "emailMarkRead": "Mark read",
+  "emailMarkUnread": "Mark unread",
+  "emailFlag": "Flag",
+  "emailUnflag": "Unflag",
+  "emailStarSender": "Star sender",
+  "emailUnstarSender": "Unstar sender",
+  "emailArchive": "Archive",
+  "emailMoveTo": "Move to…",
+  "emailDelete": "Delete",
+  "remindMe": "Remind me",
+  "reminderAt": "Reminder {when}",
+  "@reminderAt": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "cancelReminder": "Cancel reminder",
+  "reminderInOneHour": "In 1 hour",
+  "reminderThisEvening": "This evening",
+  "reminderTomorrowMorning": "Tomorrow morning",
+  "reminderNextWeek": "Next week",
+  "chatWithParticipants": "with {names}",
+  "@chatWithParticipants": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "chatWithParticipantsMore": "with {names} +{count}",
+  "@chatWithParticipantsMore": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "presenceAvailable": "Available",
+  "presenceBusy": "Busy",
+  "presenceDoNotDisturb": "Do not disturb",
+  "presenceBeRightBack": "Be right back",
+  "presenceAway": "Away",
+  "presenceOffline": "Offline",
+  "presenceUnknown": "Unknown",
+  "outOfOffice": "Out of office",
+  "resetToAuto": "Reset to auto",
+  "presenceTooltip": "Presence: {name}",
+  "@presenceTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "customMessageTitle": "Custom message",
+  "customMessageLabel": "Message",
+  "customMessageHelp": "Shown under your name in Teams.",
+  "save": "Save",
+  "clear": "Clear",
+  "undo": "Undo",
+  "dismissError": "Dismiss error",
+  "dismissMessage": "Dismiss message",
+  "dismissUndo": "Dismiss undo",
+  "bulkActions": "Bulk email actions",
+  "bulkMarkReadVisible": "Mark read: {count} visible",
+  "@bulkMarkReadVisible": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkMarkReadOther": "Mark read: {count} in Other inbox",
+  "@bulkMarkReadOther": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkMarkReadMeetingNotices": "Mark read: {count, plural, =1{1 meeting notice} other{{count} meeting notices}}",
+  "@bulkMarkReadMeetingNotices": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkMarkReadMailingLists": "Mark read: {count, plural, =1{1 mailing list} other{{count} mailing lists}}",
+  "@bulkMarkReadMailingLists": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkMarkReadExternal": "Mark read: {count, plural, =1{1 external sender} other{{count} external senders}}",
+  "@bulkMarkReadExternal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkFlag": "Flag {count}",
+  "@bulkFlag": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkUnflag": "Unflag {count}",
+  "@bulkUnflag": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkShowAll": "Show all {count}",
+  "@bulkShowAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkShowTop": "Show top 20",
+  "bulkMarkUnreadToday": "Mark unread: today's emails",
+  "bulkMarkUnreadFlagged": "Mark unread: flagged emails",
+  "emailReply": "Reply",
+  "emailForward": "Forward",
+  "emailCopySenderAddress": "Copy sender address",
+  "emailMarkReadFromSender": "Mark read: {count} from this sender",
+  "@emailMarkReadFromSender": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "emailMarkReadWithSubject": "Mark read: {count} with this subject",
+  "@emailMarkReadWithSubject": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatReply": "Reply",
+  "chatMarkRead": "Mark read",
+  "chatMarkUnread": "Mark unread",
+  "chatOpenInTeams": "Open in Teams",
+  "chatCopyLink": "Copy chat link",
+  "teamsChatFrom": "Teams chat from {name}",
+  "@teamsChatFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "previewModeText": "Text",
+  "previewModeWebView": "Web View",
+  "previewLoadImages": "Load images",
+  "previewImagesLoaded": "Images loaded",
+  "previewShowQuoted": "Show quoted text",
+  "previewHideQuoted": "Hide quoted text",
+  "previewNoBody": "(no message body)",
+  "previewBodyFailed": "Couldn't load the message body.",
+  "previewAlsoTo": "also to: {names}",
+  "@previewAlsoTo": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "previewAlsoToMore": "also to: {names} +{count}",
+  "@previewAlsoToMore": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "previewRecipientsTo": "to: {names}",
+  "@previewRecipientsTo": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "previewRecipientsCc": "cc: {names}",
+  "@previewRecipientsCc": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "previewShowRecipients": "Show recipients",
+  "previewHideRecipients": "Hide recipients",
+  "attachmentUnnamed": "Attachment",
+  "attachmentOpenLabel": "Attachment, {name}",
+  "@attachmentOpenLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "attachmentSave": "Save attachment",
+  "attachmentOpenFailed": "Couldn't open {name}.",
+  "@attachmentOpenFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatEarlierInTeams": "Earlier messages are in Teams",
+  "chatLoadingEarlier": "Loading earlier messages…",
+  "chatNoText": "(no message text)",
+  "chatYou": "You",
+  "chatImageNotShown": "Image not shown",
+  "chatAttachmentNotShown": "Attachment not shown",
+  "chatImageAndAttachmentNotShown": "Image and attachment not shown",
+  "composeTitleNewChat": "New Chat",
+  "composeTitleNewMessage": "New Message",
+  "composeSend": "Send",
+  "composeChannelChat": "Chat",
+  "composeChannelEmail": "Email",
+  "composeTo": "To",
+  "composeCc": "Cc",
+  "composeBcc": "Bcc",
+  "composeSubject": "Subject",
+  "composeBodyHint": "Message",
+  "composeShowCcBcc": "Show Cc and Bcc",
+  "composeHideCcBcc": "Hide Cc and Bcc",
+  "composeReplyingToEmail": "Replying to {name}{count, plural, =0{} one{ and 1 other} other{ and {count} others}}",
+  "@composeReplyingToEmail": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "composeReplyingInChat": "Replying in chat with {name}{count, plural, =0{} one{ and 1 other} other{ and {count} others}}",
+  "@composeReplyingInChat": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "composeNewChatWith": "New Teams chat with {name}",
+  "@composeNewChatWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "composeForwarding": "Forwarding: {subject}",
+  "@composeForwarding": {
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      }
+    }
+  },
+  "composeNoSubject": "(no subject)",
+  "composeListTwo": "{first} and {second}",
+  "@composeListTwo": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "composeListMany": "{head}, and {last}",
+  "@composeListMany": {
+    "placeholders": {
+      "head": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "composeChatDropNotice": "{fields} won't be sent in a Teams chat.",
+  "@composeChatDropNotice": {
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
+  "composeOffOrgWarning": "{addresses} {count, plural, one{isn't} other{aren't}} in your organization and may not be reachable on Teams.",
+  "@composeOffOrgWarning": {
+    "placeholders": {
+      "addresses": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "composeErrorInvalidAddress": "Not a valid address: {addresses}",
+  "@composeErrorInvalidAddress": {
+    "placeholders": {
+      "addresses": {
+        "type": "String"
+      }
+    }
+  },
+  "composeErrorNoRecipient": "Add at least one recipient.",
+  "composeErrorNoMessage": "Add a message to send.",
+  "composeErrorSendFailed": "Couldn't send: {error}",
+  "@composeErrorSendFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "composeErrorChatFailed": "Couldn't start the chat. {addresses} may not be on Teams in your organization.",
+  "@composeErrorChatFailed": {
+    "placeholders": {
+      "addresses": {
+        "type": "String"
+      }
+    }
+  },
+  "composeAttach": "Attach",
+  "composeAttachRemove": "Remove {name}",
+  "@composeAttachRemove": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "composeAttachChatNotice": "Attachments go only by email; a Teams chat sends the text alone.",
+  "composeAttachTooBig": "Attachments can total at most {limit}.",
+  "@composeAttachTooBig": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "composeAttachReadFailed": "Couldn't read {name}.",
+  "@composeAttachReadFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "close": "Close",
+  "done": "Done",
+  "add": "Add",
+  "send": "Send",
+  "notes": "Notes",
+  "you": "You",
+  "couldNotLoadTryAgain": "Couldn't load. Try again",
+  "showOlder": "Show older",
+  "today": "Today",
+  "tomorrow": "Tomorrow",
+  "agenda": "Agenda",
+  "newMeeting": "New meeting",
+  "agendaLoadFailed": "Couldn't load your calendar. Check your connection and try again.",
+  "agendaEmpty": "Nothing scheduled in the next {count} days.",
+  "@agendaEmpty": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "meetingTitle": "Title",
+  "attendees": "Attendees",
+  "addPeopleByEmail": "Add people by email",
+  "notAnEmailAddress": "Not an email address: {addresses}",
+  "@notAnEmailAddress": {
+    "placeholders": {
+      "addresses": {
+        "type": "String"
+      }
+    }
+  },
+  "noAttendeesHint": "With no attendees the meeting goes on your calendar only.",
+  "attendeesInviteHint": "Each attendee gets an invitation when you send. The meeting includes a Teams link.",
+  "timeRangeTo": "to",
+  "endBeforeStart": "The meeting must end after it starts.",
+  "availability": "Availability",
+  "availabilityFooter": "From each calendar's free/busy for the chosen time. People outside your organization often show no information.",
+  "availabilityLoadFailed": "Couldn't load availability.",
+  "availabilityFree": "Free",
+  "availabilityTentative": "Tentative",
+  "availabilityBusy": "Busy",
+  "availabilityAway": "Away",
+  "availabilityWorkingElsewhere": "Working elsewhere",
+  "availabilityNoInformation": "No information",
+  "findCommonTime": "Find a time everyone is free",
+  "noCommonOpening": "No common opening in working hours over the next 14 days.",
+  "meetingCreateFailed": "Couldn't create the meeting. Check your connection and try again.",
+  "overlappingMeetings": "Overlapping meetings",
+  "overlapExplanation": "These meetings overlap. Adjust your response on one or both.",
+  "moveTo": "Move to",
+  "foldersLoadFailed": "Couldn't load your folders. Check your connection and try again.",
+  "noFolders": "No folders to move to.",
+  "starredSendersOnly": "Starred senders only",
+  "email": "Email",
+  "searchAllMail": "Search all mail",
+  "searchFailed": "Couldn't search. Check your connection and try again.",
+  "noMessagesFound": "No messages found.",
+  "noStarredMessagesFound": "No messages from starred senders found.",
+  "inboxLoadFailed": "Couldn't load your inbox. Check your connection and try again.",
+  "inboxEmpty": "Your inbox is empty.",
+  "noRecentStarredMail": "No recent mail from starred senders.",
+  "chats": "Chats",
+  "chatsLoadFailed": "Couldn't load chats. Check your connection and try again.",
+  "noChats": "No chats.",
+  "noStarredChats": "No recent chats from starred senders.",
+  "notifications": "Notifications",
+  "notificationsFooter": "Meeting reminders arrive 1 minute before each meeting. New-message alerts arrive on each refresh while Blick is running.",
+  "meetingReminders": "Meeting reminders",
+  "newEmailNudge": "New email",
+  "newChatNudge": "New chats",
+  "nudgeOff": "Off",
+  "nudgeStarred": "Starred senders",
+  "nudgeEveryone": "Everyone",
+  "morningBrief": "Morning brief",
+  "morningBriefTime": "Time",
+  "weekdaysOnly": "Weekdays only",
+  "morningBriefFooter": "One notification a day with your first meeting, how many meetings the day holds, and your unread email and chat counts. It is written at Blick's last refresh before that time.",
+  "starredSenders": "Starred senders",
+  "starredSendersFooter": "The people whose mail you never want to miss. Star a sender from a message's menu, or add someone here. New-message notifications can be limited to starred senders.",
+  "senderName": "Name",
+  "senderAddress": "Email address",
+  "invalidAddress": "Not an email address",
+  "noStarredSenders": "No starred senders yet. Star a sender from a message's menu, or add someone above.",
+  "unstarSenderNamed": "Unstar {name}",
+  "@unstarSenderNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "combinedInbox": "Mail and chats in one list",
+  "combinedInboxFooter": "Shows unread email and chats together, newest first, in a single Inbox section in place of the separate Chats and Email sections.",
+  "showAllUnreadEmail": "Show all unread email",
+  "offlineOutsideWorkingHours": "Offline outside working hours",
+  "workingHoursSummary": "Your Outlook working hours: {hours}.",
+  "@workingHoursSummary": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "workingHoursFooter": "Blick shows you Offline outside them and releases it when they start, checking on each refresh. A status you pick yourself and a Focus both take precedence. Outlook reports its default hours for a mailbox that never set any, so check them in Outlook's calendar settings.",
+  "bogenzeit": "Bogenzeit",
+  "useBogenzeit": "Use Bogenzeit",
+  "latitude": "Latitude",
+  "longitude": "Longitude",
+  "latitudeRange": "Between -90 and 90",
+  "longitudeRange": "Between -180 and 180",
+  "bogenzeitFooter": "Shows meeting times as Bogenzeit, solar time read from the Sun's arc: spans or kiloseconds before or after solar noon or solar midnight where you are. Enter your latitude and longitude; they stay on this computer.",
+  "signOutConfirmTitle": "Sign out of Blick?",
+  "versionLabel": "Version {version}",
+  "@versionLabel": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  }
 }
