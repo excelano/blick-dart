@@ -10,6 +10,7 @@ class LocalNotification {
     required this.body,
     required this.group,
     this.fireAt,
+    this.expiresAt,
     this.payload = const {},
   });
 
@@ -26,6 +27,10 @@ class LocalNotification {
 
   /// When to show it; null to show it now.
   final DateTime? fireAt;
+
+  /// Until when a notification that could not show at [fireAt] (the machine
+  /// was asleep) is still worth showing late; null for no limit.
+  final DateTime? expiresAt;
 
   /// What a click needs to open the subject: `joinUrl` for a meeting,
   /// `chatId` for a chat, the `email*` fields for a message.
@@ -54,6 +59,12 @@ abstract interface class Notifier {
   Future<void> scheduleEmailReminder(LocalNotification reminder);
 
   Future<void> cancelEmailReminder(String id);
+
+  /// Times every pending notification again from its [LocalNotification.fireAt]
+  /// on the wall clock, after the clock jumped (a suspend and resume). One
+  /// whose time passed shows now unless its [LocalNotification.expiresAt]
+  /// passed too.
+  Future<void> rearm();
 
   /// Drops everything pending, for sign-out.
   Future<void> cancelAll();

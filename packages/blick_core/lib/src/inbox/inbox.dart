@@ -58,7 +58,8 @@ class Inbox extends _InboxCore
         _NotificationActions {
   /// [delay] waits out the undo and banner lifetimes and the spinner floor;
   /// [isWindowFocused] suppresses the new-message nudge while the user is
-  /// looking at the window.
+  /// looking at the window; [isUserPresent] gates the presence session a
+  /// refresh renews, so Blick does not keep an absent user Available.
   Inbox({
     required super.graph,
     required super.notifier,
@@ -66,6 +67,7 @@ class Inbox extends _InboxCore
     super.now,
     super.delay,
     super.isWindowFocused,
+    super.isUserPresent,
   });
 
   /// Graph caps `$top` at 1000.
@@ -85,11 +87,19 @@ class Inbox extends _InboxCore
   static const defaultOutOfOfficeMessage =
       "I'm currently out of the office and will respond when I return.";
 
-  /// Reloads everything. [fetchAllEmails] lifts the unread cap for this
-  /// refresh only. Sets [lastRefreshFailed] when any Graph read failed, and
-  /// clears it when none did.
+  /// Reloads everything. Sets [lastRefreshFailed] when any Graph read failed,
+  /// and clears it when none did. A call while one runs joins it.
   @override
-  Future<void> refresh({bool fetchAllEmails = false}) async {
+  Future<void> refresh() {
+    final running = _refreshing;
+    if (running != null) return running;
+    final next = _refreshing = _refreshOnce();
+    return next.whenComplete(() {
+      if (identical(_refreshing, next)) _refreshing = null;
+    });
+  }
+
+  Future<void> _refreshOnce() async {
     var anyFailed = false;
     if (!_didFetchUserId) {
       try {
@@ -102,11 +112,13 @@ class Inbox extends _InboxCore
     }
     final userIdReady = _didFetchUserId;
 
-    await _graph.refreshPresenceSession(store: _preferredStore);
+    if (_isUserPresent()) {
+      await _graph.refreshPresenceSession(store: _preferredStore);
+    }
 
     final (meetings, emails, chats, presence, outOfOffice) = await _parallel((
       _fetchMeetings(),
-      _fetchEmails(top: fetchAllEmails ? Inbox.fullEmailCap : null),
+      _fetchEmails(),
       _fetchChats(userIdReady: userIdReady),
       _fetchPresence(),
       _fetchOutOfOffice(),
@@ -147,6 +159,16 @@ class Inbox extends _InboxCore
     await refresh();
   }
 
+  /// Ends Blick's presence session at once, before sign-out, instead of
+  /// leaving the user Available until it lapses. Best effort.
+  Future<void> endPresenceSession() async {
+    try {
+      await _graph.clearSessionPresence();
+    } on Object {
+      return;
+    }
+  }
+
   /// Takes the settings the app holds and acts on what changed: meeting
   /// reminders are scheduled or cleared, the daily brief rescheduled.
   Future<void> applyPreferences(InboxPreferences next) async {
@@ -166,8 +188,10 @@ class Inbox extends _InboxCore
 
   /// Drops everything tied to the signed-in account, for sign-out: the next
   /// user may be a different account. Starred senders are a device
-  /// preference and stay.
+  /// preference and stay. The inbox is finished afterwards: a refresh still
+  /// in flight changes no notification.
   Future<void> reset() async {
+    _finished = true;
     _summary = null;
     _didFetchUserId = false;
     _lastRefreshedAt = null;
@@ -185,7 +209,13 @@ class Inbox extends _InboxCore
     _changed();
     await _tracker.reset();
     await _store.remove(_InboxCore._remindersKey);
-    await _notify(_notifier.cancelAll);
+    await _preferredStore.clear();
+    await _automaticStore.setAutomaticExpiry(null);
+    try {
+      await _notifier.cancelAll();
+    } on Object {
+      return;
+    }
   }
 }
 
@@ -197,12 +227,14 @@ abstract class _InboxCore {
     DateTime Function()? now,
     Future<void> Function(Duration)? delay,
     bool Function()? isWindowFocused,
+    bool Function()? isUserPresent,
   }) : _graph = graph,
        _notifier = notifier,
        _store = store,
        _now = now ?? DateTime.now,
        _delay = delay ?? Future<void>.delayed,
        _isWindowFocused = isWindowFocused ?? (() => false),
+       _isUserPresent = isUserPresent ?? (() => true),
        _preferredStore = PreferredPresenceStore(store),
        _automaticStore = AutomaticPresenceStore(store),
        _starredStore = StarredSenderStore(store),
@@ -223,6 +255,7 @@ abstract class _InboxCore {
   final DateTime Function() _now;
   final Future<void> Function(Duration) _delay;
   final bool Function() _isWindowFocused;
+  final bool Function() _isUserPresent;
   final PreferredPresenceStore _preferredStore;
   final AutomaticPresenceStore _automaticStore;
   final StarredSenderStore _starredStore;
@@ -233,6 +266,8 @@ abstract class _InboxCore {
   late final ExpiringValue<TransientMessage> _transient;
 
   _Summary? _summary;
+  Future<void>? _refreshing;
+  bool _finished = false;
   bool _didFetchUserId = false;
   DateTime? _lastRefreshedAt;
   Set<String> _starredAddresses = {};
@@ -306,7 +341,21 @@ abstract class _InboxCore {
     }
   }
 
-  Future<void> refresh({bool fetchAllEmails = false});
+  /// Runs a [Notifier] call and reports whether it worked. A platform
+  /// failure, such as a session without a notification daemon, never escapes
+  /// an action or stops a refresh. After [Inbox.reset] it does nothing.
+  Future<bool> _notify(Future<void> Function() call) async {
+    if (_finished) return false;
+    try {
+      await call();
+      return true;
+    } catch (error, stack) {
+      _rethrowSignIn(error, stack);
+      return false;
+    }
+  }
+
+  Future<void> refresh();
 
   Future<void> markRead(String emailId);
 
@@ -470,19 +519,6 @@ class _Summary {
 /// Rethrows [error] when it is [SignInRequired], which no action swallows.
 void _rethrowSignIn(Object error, StackTrace stack) {
   if (error is SignInRequired) Error.throwWithStackTrace(error, stack);
-}
-
-/// Runs a [Notifier] call and reports whether it worked. A platform failure,
-/// such as a session without a notification daemon, never escapes an action
-/// or stops a refresh.
-Future<bool> _notify(Future<void> Function() call) async {
-  try {
-    await call();
-    return true;
-  } catch (error, stack) {
-    _rethrowSignIn(error, stack);
-    return false;
-  }
 }
 
 /// Awaits the five refresh reads together. Each read handles its own

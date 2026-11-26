@@ -178,6 +178,9 @@ class FakeGraph implements GraphApi {
   }) => _call('refreshPresenceSession');
 
   @override
+  Future<void> clearSessionPresence() => _call('clearSessionPresence');
+
+  @override
   Future<PresenceApplyResult> applyPreferredPresence(
     Presence presence, {
     required PreferredPresenceStore store,
@@ -225,6 +228,7 @@ class FakeNotifier implements Notifier {
   LocalNotification? brief;
   final Map<String, LocalNotification> emailReminders = {};
   int cancelAllCount = 0;
+  int rearmCount = 0;
 
   @override
   Future<void> scheduleMeetingReminders(
@@ -252,6 +256,9 @@ class FakeNotifier implements Notifier {
   @override
   Future<void> cancelEmailReminder(String id) async =>
       emailReminders.remove(id);
+
+  @override
+  Future<void> rearm() async => rearmCount++;
 
   @override
   Future<void> cancelAll() async {
@@ -294,6 +301,9 @@ class FailingNotifier implements Notifier {
 
   @override
   Future<void> cancelEmailReminder(String id) async => _fail();
+
+  @override
+  Future<void> rearm() async => _fail();
 
   @override
   Future<void> cancelAll() async => _fail();

@@ -21,6 +21,7 @@ mixin _NotificationActions on _InboxCore, _MailActions {
             body: 'Starts in 1 minute',
             group: 'blick.meeting',
             fireAt: meeting.start.subtract(const Duration(minutes: 1)),
+            expiresAt: meeting.start,
             payload: {'joinUrl': ?meeting.joinUrl},
           ),
     ];
@@ -66,6 +67,7 @@ mixin _NotificationActions on _InboxCore, _MailActions {
           body: brief.body,
           group: 'blick.brief',
           fireAt: fire,
+          expiresAt: dayEnd,
         ),
       ),
     );
