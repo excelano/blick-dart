@@ -76,7 +76,7 @@ class HtmlReducer {
   /// HTML collapses every run of whitespace to a single space; non-breaking
   /// spaces become ordinary spaces.
   static String _collapseWhitespace(String raw) =>
-      raw.replaceAll(' ', ' ').replaceAll(_whitespaceRun, ' ');
+      raw.replaceAll('\u00a0', ' ').replaceAll(_whitespaceRun, ' ');
 
   /// Append a newline only when the buffer is not already at a line break.
   static void _ensureNewline(_Output out) {

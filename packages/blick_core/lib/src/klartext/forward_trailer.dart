@@ -34,6 +34,6 @@ class ForwardTrailer {
   static String _formatted(DateTime date, tz.Location? timeZone) {
     final moment = TrailerDate(date, timeZone);
     final (clock, meridiem) = moment.time;
-    return '${moment.longDate} at $clock $meridiem';
+    return '${moment.longDate} at $clock\u202F$meridiem';
   }
 }

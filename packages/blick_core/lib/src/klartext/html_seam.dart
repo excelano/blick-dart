@@ -49,15 +49,18 @@ class HtmlSeam {
     return lines.isNotEmpty && lines.every(TextSeam.isForwardOrOriginalMarker);
   }
 
-  /// Class matches use substrings because new Outlook.com rewrites class names
-  /// with an `x_` prefix (`x_gmail_quote`).
-  static const _quoteSelectors = [
-    '[class*=gmail_quote]',
-    '[id*=divRplyFwdMsg]',
-    '[class*=moz-cite-prefix]',
-    'blockquote[type=cite]',
-    'blockquote',
-  ];
+  /// Attribute values are compared case-insensitively, and class and id by
+  /// substring, because new Outlook.com rewrites class names with an `x_` prefix
+  /// (`x_gmail_quote`). A `blockquote` of any type counts, which covers Apple
+  /// Mail's `blockquote[type=cite]`.
+  static bool _isQuoteContainer(Element element) {
+    if (element.localName == 'blockquote') return true;
+    final classes = element.attributes['class']?.toLowerCase() ?? '';
+    final id = element.attributes['id']?.toLowerCase() ?? '';
+    return classes.contains('gmail_quote') ||
+        classes.contains('moz-cite-prefix') ||
+        id.contains('divrplyfwdmsg');
+  }
 
   /// The body-level element where quoted history begins: the earliest, in
   /// document order, of every quote container's top-level ancestor. Mapping each
@@ -67,18 +70,17 @@ class HtmlSeam {
     final rootChildren = root.nodes;
     Element? best;
     var bestIndex = -1;
-    for (final selector in _quoteSelectors) {
-      for (final candidate in document.querySelectorAll(selector)) {
-        final ancestor = _bodyLevelAncestor(candidate, root);
-        if (ancestor == null) continue;
-        final index = rootChildren.indexWhere(
-          (node) => identical(node, ancestor),
-        );
-        if (index < 0) continue;
-        if (best == null || index < bestIndex) {
-          best = ancestor;
-          bestIndex = index;
-        }
+    for (final candidate in document.querySelectorAll('*')) {
+      if (!_isQuoteContainer(candidate)) continue;
+      final ancestor = _bodyLevelAncestor(candidate, root);
+      if (ancestor == null) continue;
+      final index = rootChildren.indexWhere(
+        (node) => identical(node, ancestor),
+      );
+      if (index < 0) continue;
+      if (best == null || index < bestIndex) {
+        best = ancestor;
+        bestIndex = index;
       }
     }
     return best;

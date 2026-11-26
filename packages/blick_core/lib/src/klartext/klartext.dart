@@ -105,12 +105,12 @@ class Klartext {
   );
 
   /// The Content-IDs an HTML body references via `cid:` URLs, normalized so
-  /// they compare directly against a MIME part's own `id@host` in angle brackets Content-ID.
+  /// they compare directly against a MIME part's own angle-bracketed Content-ID.
   static Set<String> referencedContentIds(String html) =>
       AttachmentClassifier.referencedContentIds(html);
 
   /// Normalize one Content-ID the same way, so a caller holding a part's raw
-  /// `id@host` in angle brackets can test membership in the set above.
+  /// angle-bracketed Content-ID can test membership in the set above.
   static String normalizeContentId(String contentId) =>
       AttachmentClassifier.normalize(contentId);
 

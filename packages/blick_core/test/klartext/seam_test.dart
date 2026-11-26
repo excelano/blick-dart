@@ -169,6 +169,19 @@ Original body.''';
       expect(parsed.quoted, 'Quoted history here.');
     });
 
+    test('class and id values match regardless of case', () {
+      final gmail = Klartext.parse(
+        html: '<div>Reply.</div><div class="X_Gmail_Quote">Quoted.</div>',
+      );
+      expect(gmail.visible, 'Reply.');
+      expect(gmail.quoted, 'Quoted.');
+      final outlook = Klartext.parse(
+        html: '<div>Reply.</div><div id="DIVRPLYFWDMSG">Quoted.</div>',
+      );
+      expect(outlook.visible, 'Reply.');
+      expect(outlook.quoted, 'Quoted.');
+    });
+
     test(
       'divRplyFwdMsg after an <hr> is the seam, hr leaves no stray rule',
       () {

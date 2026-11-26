@@ -56,6 +56,11 @@ class ParsedBody {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(visible, quoted, signature, sourceFormat, attachments.length);
+  int get hashCode => Object.hash(
+    visible,
+    quoted,
+    signature,
+    sourceFormat,
+    Object.hashAll(attachments),
+  );
 }
