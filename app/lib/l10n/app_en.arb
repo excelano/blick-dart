@@ -590,6 +590,7 @@
   "actionFailed": "Something went wrong. Try again.",
   "signOutFailed": "Couldn't sign out. Try again.",
   "quitBlick": "Quit Blick",
+  "linkNotOpened": "Blick opens only web and mail links.",
   "joinMeeting": "Join in Teams",
   "organizerLabel": "Organizer: {name}",
   "@organizerLabel": {

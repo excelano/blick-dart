@@ -305,8 +305,7 @@ class SummaryActions {
   // Meetings
 
   void join(Meeting meeting) {
-    final url = meeting.joinUrl;
-    if (url != null) openLink(Uri.parse(url));
+    _openText(meeting.joinUrl);
   }
 
   void respond(Meeting meeting, MeetingResponse response) => unawaited(
@@ -489,15 +488,14 @@ class SummaryActions {
 
   Future<void> openAttachment(Email email, Attachment attachment) async {
     final bytes = await _attachmentBytes(email, attachment);
-    final directory = Directory(
-      '${(await getTemporaryDirectory()).path}/blick-attachments',
+    final directory = await (await getTemporaryDirectory()).createTemp(
+      'blick-',
     );
-    await directory.create(recursive: true);
     final file = File('${directory.path}/${_fileName(attachment)}');
     await file.writeAsBytes(bytes, flush: true);
-    await Process.start('xdg-open', [
-      file.path,
-    ], mode: ProcessStartMode.detached);
+    if (!await launchUrl(Uri.file(file.path))) {
+      throw StateError('no application opens ${file.path}');
+    }
   }
 
   Future<void> saveAttachment(Email email, Attachment attachment) async {
@@ -564,21 +562,39 @@ class SummaryActions {
   }
 
   void openInTeams(ChatMessage chat) {
-    final url = chat.webUrl;
-    if (url != null) openLink(Uri.parse(url));
+    _openText(chat.webUrl);
   }
 
   // Shared
 
-  void openLink(Uri url) => unawaited(
-    launchUrl(url, mode: LaunchMode.externalApplication).catchError((_) {
-      controller.inbox?.showTransientMessage(
-        controller.l10n.actionFailed,
-        TransientKind.error,
-      );
-      return false;
-    }),
-  );
+  static const _openableSchemes = {'https', 'http', 'mailto'};
+
+  /// Opens a web or mail link in the desktop's handler. A link in a message
+  /// can name any scheme behind its visible text, so others are refused.
+  void openLink(Uri url) {
+    if (!_openableSchemes.contains(url.scheme.toLowerCase())) {
+      _showNote(controller.l10n.linkNotOpened);
+      return;
+    }
+    unawaited(
+      launchUrl(url, mode: LaunchMode.externalApplication).then((opened) {
+        if (!opened) _showNote(controller.l10n.actionFailed);
+      }, onError: (Object _) => _showNote(controller.l10n.actionFailed)),
+    );
+  }
+
+  void _openText(String? url) {
+    if (url == null) return;
+    final uri = Uri.tryParse(url);
+    if (uri == null) {
+      _showNote(controller.l10n.linkNotOpened);
+    } else {
+      openLink(uri);
+    }
+  }
+
+  void _showNote(String text) =>
+      controller.inbox?.showTransientMessage(text, TransientKind.error);
 
   void _copy(String? text) {
     if (text == null || text.isEmpty) return;
