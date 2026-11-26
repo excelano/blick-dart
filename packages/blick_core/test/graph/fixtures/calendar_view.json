@@ -1,0 +1,61 @@
+{
+  "value": [
+    {
+      "id": "ev1",
+      "subject": "Standup",
+      "organizer": {"emailAddress": {"name": "Ada", "address": "ada@contoso.com"}},
+      "start": {"dateTime": "2026-11-26T15:00:00.0000000", "timeZone": "UTC"},
+      "end": {"dateTime": "2026-11-26T16:00:00.0000000", "timeZone": "UTC"},
+      "onlineMeeting": {"joinUrl": "https://teams.microsoft.com/l/meetup-join/abc"},
+      "responseStatus": {"response": "accepted"},
+      "isCancelled": false,
+      "iCalUId": "040000008200E00074C5B7101A82E008"
+    },
+    {
+      "id": "ev2",
+      "subject": "Review",
+      "organizer": {"emailAddress": {"name": "Bob", "address": "bob@contoso.com"}},
+      "start": {"dateTime": "2026-11-26T15:30:00.0000000", "timeZone": "UTC"},
+      "end": {"dateTime": "2026-11-26T16:30:00.0000000", "timeZone": "UTC"},
+      "onlineMeeting": null,
+      "responseStatus": {"response": "notResponded"},
+      "isCancelled": false,
+      "iCalUId": "AA"
+    },
+    {
+      "id": "ev3",
+      "subject": "Lunch",
+      "organizer": {"emailAddress": {"name": "Cy", "address": "cy@contoso.com"}},
+      "start": {"dateTime": "2026-11-26T16:30:00.0000000", "timeZone": "UTC"},
+      "end": {"dateTime": "2026-11-26T17:00:00.0000000", "timeZone": "UTC"},
+      "responseStatus": {"response": "organizer"},
+      "isCancelled": false
+    },
+    {
+      "id": "ev4",
+      "subject": "Cancelled one",
+      "organizer": {"emailAddress": {"name": "Cy", "address": "cy@contoso.com"}},
+      "start": {"dateTime": "2026-11-26T15:00:00.0000000", "timeZone": "UTC"},
+      "end": {"dateTime": "2026-11-26T16:00:00.0000000", "timeZone": "UTC"},
+      "responseStatus": {"response": "accepted"},
+      "isCancelled": true
+    },
+    {
+      "id": "ev5",
+      "subject": "Declined one",
+      "organizer": {"emailAddress": {"name": "Cy", "address": "cy@contoso.com"}},
+      "start": {"dateTime": "2026-11-26T15:00:00.0000000", "timeZone": "UTC"},
+      "end": {"dateTime": "2026-11-26T16:00:00.0000000", "timeZone": "UTC"},
+      "responseStatus": {"response": "declined"},
+      "isCancelled": false
+    },
+    {
+      "id": "ev6",
+      "subject": "Bad date",
+      "organizer": {"emailAddress": {"name": "Cy", "address": "cy@contoso.com"}},
+      "start": {"dateTime": "garbage", "timeZone": "UTC"},
+      "end": {"dateTime": "garbage", "timeZone": "UTC"},
+      "responseStatus": {"response": "accepted"}
+    }
+  ]
+}

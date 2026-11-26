@@ -1,0 +1,45 @@
+{
+  "@odata.count": 37,
+  "value": [
+    {
+      "id": "m1",
+      "subject": "Weekly report",
+      "from": {"emailAddress": {"name": "Dana", "address": "dana@contoso.com"}},
+      "toRecipients": [
+        {"emailAddress": {"name": "Me", "address": "me@contoso.com"}},
+        {"emailAddress": {"name": "No address"}}
+      ],
+      "ccRecipients": [{"emailAddress": {"name": "", "address": "lee@contoso.com"}}],
+      "bodyPreview": "Numbers are attached.",
+      "receivedDateTime": "2026-11-26T14:03:09.123Z",
+      "isRead": false,
+      "flag": {"flagStatus": "flagged"},
+      "inferenceClassification": "focused",
+      "internetMessageHeaders": [{"name": "list-unsubscribe", "value": "<mailto:x@y.z>"}]
+    },
+    {
+      "id": "m2",
+      "subject": "Invitation: Sync",
+      "from": {"emailAddress": {"name": "Eve", "address": "eve@contoso.com"}},
+      "bodyPreview": "Join us",
+      "receivedDateTime": "2026-11-26T13:00:00Z",
+      "isRead": true,
+      "flag": {"flagStatus": "notFlagged"},
+      "meetingMessageType": "meetingRequest",
+      "startDateTime": {"dateTime": "2026-11-27T15:00:00.0000000", "timeZone": "UTC"},
+      "endDateTime": {"dateTime": "2026-11-27T16:00:00.0000000", "timeZone": "UTC"}
+    },
+    {
+      "id": "m3",
+      "subject": "Draft with no sender",
+      "bodyPreview": "",
+      "receivedDateTime": "2026-11-26T12:00:00Z"
+    },
+    {
+      "id": "m4",
+      "subject": "Broken date",
+      "bodyPreview": "",
+      "receivedDateTime": "yesterday"
+    }
+  ]
+}
