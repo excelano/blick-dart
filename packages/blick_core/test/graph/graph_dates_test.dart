@@ -4,7 +4,7 @@
 import 'package:blick_core/blick_core.dart';
 import 'package:blick_core/src/graph/windows_zones.dart';
 import 'package:test/test.dart';
-import 'package:timezone/data/latest_all.dart' as tzdata;
+import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 void main() {
@@ -57,7 +57,7 @@ void main() {
         expect(
           () => tz.getLocation(entry.value),
           returnsNormally,
-          reason: '\${entry.key} -> \${entry.value}',
+          reason: '${entry.key} -> ${entry.value}',
         );
       }
     });
