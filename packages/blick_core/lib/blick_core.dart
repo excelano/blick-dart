@@ -10,3 +10,6 @@ export 'src/auth/oauth.dart';
 export 'src/auth/pkce.dart';
 export 'src/auth/registration.dart';
 export 'src/auth/token_store.dart';
+export 'src/graph/graph_dates.dart';
+export 'src/graph/graph_error.dart';
+export 'src/graph/graph_http.dart';
