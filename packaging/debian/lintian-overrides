@@ -1,0 +1,4 @@
+blick-desktop: custom-library-search-path *
+blick-desktop: embedded-library *
+blick-desktop: shared-library-lacks-prerequisites [usr/lib/blick-desktop/lib/libapp.so]
+blick-desktop: no-manual-page [usr/bin/blick-desktop]

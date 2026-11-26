@@ -7,3 +7,4 @@ Icon=com.excelano.blick
 Terminal=false
 Categories=Office;Email;Calendar;
 StartupWMClass=com.excelano.blick
+StartupNotify=true
