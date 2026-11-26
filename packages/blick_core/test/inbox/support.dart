@@ -262,6 +262,43 @@ class FakeNotifier implements Notifier {
   }
 }
 
+/// A [Notifier] whose platform side is gone, as in a session without a
+/// notification daemon: every call throws.
+class FailingNotifier implements Notifier {
+  int calls = 0;
+
+  Never _fail() {
+    calls++;
+    throw StateError('No notification daemon');
+  }
+
+  @override
+  Future<void> scheduleMeetingReminders(List<LocalNotification> r) async =>
+      _fail();
+
+  @override
+  Future<void> clearMeetingReminders() async => _fail();
+
+  @override
+  Future<void> showNewMessages(List<LocalNotification> nudges) async => _fail();
+
+  @override
+  Future<void> scheduleDailyBrief(LocalNotification brief) async => _fail();
+
+  @override
+  Future<void> cancelDailyBrief() async => _fail();
+
+  @override
+  Future<void> scheduleEmailReminder(LocalNotification reminder) async =>
+      _fail();
+
+  @override
+  Future<void> cancelEmailReminder(String id) async => _fail();
+
+  @override
+  Future<void> cancelAll() async => _fail();
+}
+
 /// Completes every delay at once except the [held] durations, which wait
 /// for [release].
 class FakeDelay {

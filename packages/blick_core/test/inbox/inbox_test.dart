@@ -216,6 +216,29 @@ void main() {
       expect(inbox.pendingUndo, isNull);
     });
 
+    test(
+      'a refresh during a bulk mark-read leaves no duplicate rows',
+      () async {
+        graph.emails = [
+          email('e1', received: at(9)),
+          email('e2', received: at(8)),
+        ];
+        final inbox = makeInbox();
+        await inbox.refresh();
+        graph
+          ..batchFailures = {'e2'}
+          ..gates['batchMarkRead'] = Completer<void>();
+
+        final pending = inbox.markAllVisibleRead();
+        await pumpEventQueue();
+        await inbox.refresh();
+        graph.gates['batchMarkRead']!.complete();
+        await pending;
+
+        expect(ids(inbox), ['e1', 'e2']);
+      },
+    );
+
     test('undo of a bulk mark-read marks the same ids unread', () async {
       graph.emails = [
         email('e1', received: at(9)),
@@ -683,6 +706,42 @@ void main() {
       expect(inbox.reminders, isEmpty);
       expect(notifier.cancelAllCount, 1);
       expect(graph.currentUserId, '');
+    });
+
+    test('a failing notifier never escapes refresh nor stops it', () async {
+      graph
+        ..next = meeting('m1', start: at(11), end: at(12))
+        ..emails = [email('e1', received: at(9))];
+      final failing = FailingNotifier();
+      final inbox = Inbox(
+        graph: graph,
+        notifier: failing,
+        store: store,
+        now: () => now,
+        delay: delay.call,
+      );
+      await inbox.applyPreferences(
+        const InboxPreferences(
+          meetingReminders: true,
+          morningBrief: true,
+          newEmailNudge: NudgeScope.everyone,
+        ),
+      );
+      await inbox.refresh();
+      graph.emails = [email('e2', received: at(9, 30)), ...graph.emails];
+      final before = failing.calls;
+
+      await inbox.refresh();
+
+      expect(inbox.lastRefreshFailed, isFalse);
+      expect(ids(inbox), ['e2', 'e1']);
+      expect(failing.calls - before, greaterThanOrEqualTo(3));
+      expect(graph.calls.where((c) => c == 'eventsInRange'), isNotEmpty);
+
+      await inbox.remind(inbox.summary!.emails.first, at(15));
+      expect(inbox.reminders, isEmpty);
+      expect(inbox.transientMessage?.text, "Couldn't set a reminder.");
+      await inbox.reset();
     });
   });
 

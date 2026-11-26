@@ -130,13 +130,18 @@ mixin _BulkActions on _InboxCore {
     }
   }
 
+  /// Puts [emails] back in received order, skipping any a refresh already
+  /// put back.
   void _restoreToGlance(List<Email> emails) {
     final summary = _summary;
-    if (summary == null || emails.isEmpty) return;
+    if (summary == null) return;
+    final present = {for (final e in summary.emails) e.id};
+    final missing = emails.where((e) => !present.contains(e.id)).toList();
+    if (missing.isEmpty) return;
     summary.emails
-      ..addAll(emails)
+      ..addAll(missing)
       ..sort((a, b) => b.received.compareTo(a.received));
-    summary.totalUnreadEmails += emails.length;
+    summary.totalUnreadEmails += missing.length;
     _changed();
   }
 

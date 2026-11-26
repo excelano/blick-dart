@@ -8,11 +8,11 @@ mixin _NotificationActions on _InboxCore, _MailActions {
   /// clears them when the setting is off.
   Future<void> _rescheduleMeetingReminders() async {
     if (!_preferences.meetingReminders || _summary == null) {
-      await _notifier.clearMeetingReminders();
+      await _notify(_notifier.clearMeetingReminders);
       return;
     }
     final now = _now();
-    await _notifier.scheduleMeetingReminders([
+    final reminders = [
       for (final meeting in _meetings.todayMeetings)
         if (meeting.start.subtract(const Duration(minutes: 1)).isAfter(now))
           LocalNotification(
@@ -23,13 +23,14 @@ mixin _NotificationActions on _InboxCore, _MailActions {
             fireAt: meeting.start.subtract(const Duration(minutes: 1)),
             payload: {'joinUrl': ?meeting.joinUrl},
           ),
-    ]);
+    ];
+    await _notify(() => _notifier.scheduleMeetingReminders(reminders));
   }
 
   /// Schedules the morning brief for its next time, from that day's meetings
   /// and the current unread counts, or cancels it when the setting is off.
   Future<void> rescheduleDailyBrief() async {
-    await _notifier.cancelDailyBrief();
+    await _notify(_notifier.cancelDailyBrief);
     final summary = _summary;
     if (!_preferences.morningBrief || summary == null) return;
     final fire = DailyBrief.nextFireDate(
@@ -57,13 +58,15 @@ mixin _NotificationActions on _InboxCore, _MailActions {
       unreadChats: summary.chats.length,
       timeStyle: formatTimeOfDay,
     );
-    await _notifier.scheduleDailyBrief(
-      LocalNotification(
-        id: 'blick.brief.next',
-        title: brief.title,
-        body: brief.body,
-        group: 'blick.brief',
-        fireAt: fire,
+    await _notify(
+      () => _notifier.scheduleDailyBrief(
+        LocalNotification(
+          id: 'blick.brief.next',
+          title: brief.title,
+          body: brief.body,
+          group: 'blick.brief',
+          fireAt: fire,
+        ),
       ),
     );
   }
@@ -112,7 +115,7 @@ mixin _NotificationActions on _InboxCore, _MailActions {
           ),
     ];
     if (nudges.isEmpty) return;
-    await _notifier.showNewMessages(nudges);
+    await _notify(() => _notifier.showNewMessages(nudges));
   }
 
   static bool _qualifies(NudgeScope scope, {required bool starred}) =>

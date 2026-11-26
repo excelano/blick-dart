@@ -185,7 +185,7 @@ class Inbox extends _InboxCore
     _changed();
     await _tracker.reset();
     await _store.remove(_InboxCore._remindersKey);
-    await _notifier.cancelAll();
+    await _notify(_notifier.cancelAll);
   }
 }
 
@@ -472,6 +472,19 @@ void _rethrowSignIn(Object error, StackTrace stack) {
   if (error is SignInRequired) Error.throwWithStackTrace(error, stack);
 }
 
+/// Runs a [Notifier] call and reports whether it worked. A platform failure,
+/// such as a session without a notification daemon, never escapes an action
+/// or stops a refresh.
+Future<bool> _notify(Future<void> Function() call) async {
+  try {
+    await call();
+    return true;
+  } catch (error, stack) {
+    _rethrowSignIn(error, stack);
+    return false;
+  }
+}
+
 /// Awaits the five refresh reads together. Each read handles its own
 /// failures and lets only [SignInRequired] through, so that is what a
 /// failure here is.
@@ -509,7 +522,7 @@ LocalNotification _reminderFromJson(Map<String, Object?> json) =>
       body: json['body'] as String,
       group: json['group'] as String,
       fireAt: DateTime.parse(json['fireAt'] as String),
-      payload: (json['payload'] as Map).cast<String, String>(),
+      payload: Map<String, String>.from(json['payload'] as Map),
     );
 
 Map<String, Object?> _reminderToJson(LocalNotification reminder) => {
