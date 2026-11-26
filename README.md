@@ -12,7 +12,7 @@ On Debian and Ubuntu (amd64), from the Excelano apt repository:
 curl -fsSL https://excelano.com/apt/setup.sh | sudo sh && sudo apt install blick-desktop
 ```
 
-That installs the `blick-desktop` program and a launcher named Blick.
+That installs the `blick-desktop` program and a launcher named Blick. `sudo apt install blick` instead installs it together with [blick-cli](https://github.com/excelano/blick-cli), the same panel in the terminal.
 
 ## Signing in
 
