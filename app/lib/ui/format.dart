@@ -92,3 +92,8 @@ String spokenMeetingTime(
   DateTime end, {
   required SolarClock? clock,
 }) => meetingTimeSpeech(start, end, clock: clock);
+
+/// The instant as wall-clock fields: a UTC value in the local zone, any other
+/// value as it is.
+DateTime wallClock(DateTime instant) =>
+    instant.isUtc ? instant.toLocal() : instant;

@@ -40,6 +40,22 @@ void main() {
       expect(days[1].meetings.map((m) => m.id), ['early']);
     });
 
+    test('buckets UTC instants by the local day', () {
+      final days = groupAgenda([
+        _meeting('late', DateTime(2026, 11, 26, 23, 45).toUtc()),
+        _meeting('early', DateTime(2026, 11, 27, 0, 15).toUtc()),
+        _meeting('day7', DateTime(2026, 12, 3, 0, 15).toUtc()),
+        _meeting('day6', DateTime(2026, 12, 2, 23, 45).toUtc()),
+      ], _now.toUtc());
+      expect(days.map((day) => day.date), [
+        DateTime.utc(2026, 11, 26),
+        DateTime.utc(2026, 11, 27),
+        DateTime.utc(2026, 12, 2),
+      ]);
+      expect(days[0].meetings.single.id, 'late');
+      expect(days[1].meetings.single.id, 'early');
+    });
+
     test('keeps seven days and leaves out empty days', () {
       final days = groupAgenda([
         _meeting('day0', DateTime(2026, 11, 26, 23)),

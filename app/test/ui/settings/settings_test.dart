@@ -164,6 +164,26 @@ void main() {
       expect(find.text('Between -90 and 90'), findsOneWidget);
     });
 
+    testWidgets('rejects NaN and infinity', (tester) async {
+      settings.useBogenzeit = true;
+      await pump(tester);
+      for (final text in ['NaN', 'Infinity', '-Infinity']) {
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Latitude'),
+          text,
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Longitude'),
+          text,
+        );
+        await tester.pump();
+        expect(find.text('Between -90 and 90'), findsOneWidget);
+        expect(find.text('Between -180 and 180'), findsOneWidget);
+        expect(settings.bogenzeitLatitude, isNull);
+        expect(settings.bogenzeitLongitude, isNull);
+      }
+    });
+
     testWidgets('hides the fields until the switch is on', (tester) async {
       await pump(tester);
       expect(find.text('Latitude'), findsNothing);

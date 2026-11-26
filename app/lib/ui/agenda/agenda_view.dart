@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../format.dart';
 import '../lists/browse_list_support.dart';
 import '../summary/later_meeting_row.dart';
 import '../summary/meeting_menu.dart';
@@ -21,6 +22,12 @@ class AgendaDay {
   final List<Meeting> meetings;
 }
 
+/// The calendar day of [instant] on the local wall clock, at UTC midnight.
+DateTime _utcDay(DateTime instant) {
+  final wall = wallClock(instant);
+  return DateTime.utc(wall.year, wall.month, wall.day);
+}
+
 /// The meetings starting on the [dayCount] calendar days from the day of
 /// [now], grouped by the day each starts on, in start order. Days with no
 /// meeting are omitted.
@@ -29,11 +36,10 @@ List<AgendaDay> groupAgenda(
   DateTime now, {
   int dayCount = agendaDayCount,
 }) {
-  final today = DateTime.utc(now.year, now.month, now.day);
+  final today = _utcDay(now);
   final byDay = <DateTime, List<Meeting>>{};
   for (final meeting in meetings) {
-    final start = meeting.start;
-    final day = DateTime.utc(start.year, start.month, start.day);
+    final day = _utcDay(meeting.start);
     final offset = day.difference(today).inDays;
     if (offset < 0 || offset >= dayCount) continue;
     byDay.putIfAbsent(day, () => []).add(meeting);
@@ -78,7 +84,7 @@ class AgendaView extends StatelessWidget {
   final VoidCallback onClose;
 
   String _dayTitle(AppLocalizations l10n, AgendaDay day) {
-    final today = DateTime.utc(now.year, now.month, now.day);
+    final today = _utcDay(now);
     return switch (day.date.difference(today).inDays) {
       0 => l10n.today,
       1 => l10n.tomorrow,

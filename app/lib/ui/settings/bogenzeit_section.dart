@@ -42,7 +42,9 @@ class _BogenzeitSectionState extends State<BogenzeitSection> {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return (true, null);
     final value = double.tryParse(trimmed);
-    if (value == null || value.abs() > limit) return (false, null);
+    if (value == null || !value.isFinite || value.abs() > limit) {
+      return (false, null);
+    }
     return (true, value);
   }
 

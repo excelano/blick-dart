@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../brand.dart';
+import '../format.dart';
 import '../summary/summary_theme.dart';
 import 'availability_list.dart';
 
@@ -36,7 +37,8 @@ class NewMeetingRequest {
 }
 
 /// The first half-hour boundary at or after [time].
-DateTime nextHalfHour(DateTime time) {
+DateTime nextHalfHour(DateTime instant) {
+  final time = wallClock(instant);
   final floor = DateTime(
     time.year,
     time.month,
@@ -44,7 +46,7 @@ DateTime nextHalfHour(DateTime time) {
     time.hour,
     time.minute < 30 ? 0 : 30,
   );
-  return floor.isAtSameMomentAs(time) ? floor : floor.add(_defaultLength);
+  return floor.isAtSameMomentAs(instant) ? floor : floor.add(_defaultLength);
 }
 
 class NewMeetingForm extends StatefulWidget {
@@ -83,7 +85,8 @@ class _NewMeetingFormState extends State<NewMeetingForm> {
   final _notes = TextEditingController();
   final _attendeesFocus = FocusNode();
 
-  late DateTime _start = nextHalfHour(widget.now);
+  late final _now = wallClock(widget.now);
+  late DateTime _start = nextHalfHour(_now);
   late DateTime _end = _start.add(_defaultLength);
   Map<String, FreeBusy> _schedules = {};
   List<String> _loadedFor = [];
@@ -149,11 +152,7 @@ class _NewMeetingFormState extends State<NewMeetingForm> {
           [for (final x in b) x.toLowerCase()].join(',');
 
   Future<void> _loadAvailability(List<String> attendees, int generation) async {
-    final windowStart = DateTime(
-      widget.now.year,
-      widget.now.month,
-      widget.now.day,
-    );
+    final windowStart = DateTime(_now.year, _now.month, _now.day);
     final windowEnd = DateTime(
       windowStart.year,
       windowStart.month,
@@ -191,7 +190,7 @@ class _NewMeetingFormState extends State<NewMeetingForm> {
   });
 
   Future<void> _pickDate() async {
-    final today = DateTime(widget.now.year, widget.now.month, widget.now.day);
+    final today = DateTime(_now.year, _now.month, _now.day);
     final picked = await showDatePicker(
       context: context,
       initialDate: _start.isBefore(today) ? today : _start,
@@ -247,7 +246,7 @@ class _NewMeetingFormState extends State<NewMeetingForm> {
   void _findOpening() {
     final length = _end.difference(_start);
     final schedules = _schedules.values.toList();
-    final day = DateTime(widget.now.year, widget.now.month, widget.now.day);
+    final day = DateTime(_now.year, _now.month, _now.day);
     for (var i = 0; i <= _lookAheadDays; i++) {
       final date = DateTime(day.year, day.month, day.day + i);
       if (date.weekday >= DateTime.saturday) continue;
