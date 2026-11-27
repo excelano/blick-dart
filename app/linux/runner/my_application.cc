@@ -73,6 +73,23 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+static void queue_resize_leaves(GtkWidget* widget, gpointer) {
+  if (GTK_IS_CONTAINER(widget)) {
+    gtk_container_forall(GTK_CONTAINER(widget), queue_resize_leaves, nullptr);
+  } else {
+    gtk_widget_queue_resize(widget);
+  }
+}
+
+// On Wayland, hiding the window destroys its surface and Flutter's subsurface
+// with it. Flutter attaches a new subsurface when its widget is allocated, but
+// a window shown again at the same size is not reallocated, so it stays blank.
+static gboolean window_map_cb(GtkWidget* window, GdkEvent* event,
+                              FlView* view) {
+  queue_resize_leaves(GTK_WIDGET(view), nullptr);
+  return FALSE;
+}
+
 // Implements GApplication::activate: opens the window, or brings the open
 // one to the front when Blick is started again.
 static void my_application_activate(GApplication* application) {
@@ -110,6 +127,7 @@ static void my_application_activate(GApplication* application) {
 
   g_signal_connect_swapped(view, "first-frame", G_CALLBACK(first_frame_cb),
                            self);
+  g_signal_connect(window, "map-event", G_CALLBACK(window_map_cb), view);
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
