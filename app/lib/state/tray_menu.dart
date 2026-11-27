@@ -12,6 +12,7 @@ class TrayActions {
     required this.onJoin,
     required this.onPresence,
     required this.onOutOfOffice,
+    required this.onRefresh,
     required this.onShow,
     required this.onQuit,
   });
@@ -21,6 +22,7 @@ class TrayActions {
   /// [Presence.unknown] means back to automatic.
   final void Function(Presence presence) onPresence;
   final void Function() onOutOfOffice;
+  final void Function() onRefresh;
   final void Function() onShow;
   final void Function() onQuit;
 }
@@ -83,6 +85,11 @@ List<TrayMenuItem> trayMenu(
       ],
     ),
     const TrayMenuItem.separator(),
+    TrayMenuItem(
+      label: l10n.refresh,
+      enabled: inbox != null,
+      onTap: actions.onRefresh,
+    ),
     TrayMenuItem(label: l10n.trayShow, onTap: actions.onShow),
     TrayMenuItem(label: l10n.trayQuit, onTap: actions.onQuit),
   ];

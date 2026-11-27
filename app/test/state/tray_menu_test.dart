@@ -16,10 +16,12 @@ void main() {
   final joined = <Uri>[];
   final presences = <Presence>[];
   var outOfOffice = 0;
+  var refreshes = 0;
   final actions = TrayActions(
     onJoin: joined.add,
     onPresence: presences.add,
     onOutOfOffice: () => outOfOffice++,
+    onRefresh: () => refreshes++,
     onShow: () {},
     onQuit: () {},
   );
@@ -52,6 +54,7 @@ void main() {
       '',
       l10n.trayPresence,
       '',
+      l10n.refresh,
       l10n.trayShow,
       l10n.trayQuit,
     ]);
@@ -59,6 +62,8 @@ void main() {
 
     menu.first.onTap!();
     expect(joined, [Uri.parse(next.joinUrl!)]);
+    menu[5].onTap!();
+    expect(refreshes, 1);
   });
 
   test('the presence submenu checks the current presence', () async {
@@ -99,6 +104,7 @@ void main() {
     expect(menu.first.label, l10n.trayNoMeetings);
     expect(menu.first.enabled, isFalse);
     expect(menu[3].enabled, isFalse);
+    expect(menu[5].enabled, isFalse);
     expect(trayTooltip(l10n, null), l10n.trayTooltip(0));
   });
 }

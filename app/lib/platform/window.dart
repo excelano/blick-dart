@@ -95,6 +95,7 @@ class DesktopShell with WindowListener {
       onOutOfOffice: () => unawaited(
         _controller.run((inbox) => inbox.setOutOfOffice(!inbox.isOutOfOffice)),
       ),
+      onRefresh: () => unawaited(_controller.refresh()),
       onShow: () => unawaited(bringForward()),
       onQuit: () => unawaited(quit()),
     ),
