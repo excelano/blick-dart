@@ -1,3 +1,9 @@
+blick-desktop (0.1.1) unstable; urgency=medium
+
+  * Draw the window again when it is reopened from the tray on Wayland
+
+ -- David M. Anderson <david.anderson@excelano.com>  Thu, 26 Nov 2026 21:47:56 -0600
+
 blick-desktop (0.1.0) unstable; urgency=medium
 
   * Initial release: meetings, unread mail, Teams chats and presence from
