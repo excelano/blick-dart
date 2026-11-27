@@ -374,6 +374,32 @@ void main() {
       expect(inbox.pendingUndo, isNull);
     });
 
+    test(
+      'a message deleted while its mark-read is pending stays gone',
+      () async {
+        final original = email('e1', received: at(9));
+        graph.emails = [original];
+        graph.moveResults['e1'] = 'deleted-1';
+        final inbox = makeInbox();
+        await inbox.refresh();
+        final gate = graph.gates['markEmailRead'] = Completer<void>();
+        graph.failures['markEmailRead'] = GraphError(
+          status: 404,
+          method: 'PATCH',
+          path: '/me/messages/e1',
+          code: 'ErrorItemNotFound',
+        );
+
+        final marking = inbox.markRead('e1').catchError((Object _) {});
+        await inbox.deleteEmail(original);
+        gate.complete();
+        await marking;
+
+        expect(ids(inbox), isEmpty);
+        expect(inbox.unreadEmailCount, 0);
+      },
+    );
+
     test('a reminder follows its message through a move', () async {
       final original = email('e1', received: at(9));
       graph.emails = [original];

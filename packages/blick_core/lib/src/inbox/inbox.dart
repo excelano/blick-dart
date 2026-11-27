@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import '../auth/auth_session.dart';
 import '../graph/graph_api.dart';
+import '../graph/graph_error.dart';
 import '../klartext/options.dart';
 import '../logic/app_time_formatting.dart';
 import '../logic/automatic_presence.dart';

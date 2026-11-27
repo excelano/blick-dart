@@ -5,8 +5,9 @@ part of 'inbox.dart';
 
 mixin _MailActions on _InboxCore {
   /// Marks a message read. When it is on the glance it leaves at once and
-  /// comes back in place if Graph refuses; a message from browse or search
-  /// that is not on the glance is still marked.
+  /// comes back in place if Graph refuses, unless Graph no longer has it
+  /// under that id (moved or deleted meanwhile); a message from browse or
+  /// search that is not on the glance is still marked.
   @override
   Future<void> markRead(String emailId) async {
     final summary = _summary;
@@ -19,7 +20,8 @@ mixin _MailActions on _InboxCore {
     try {
       await _graph.markEmailRead(emailId);
     } catch (error, stack) {
-      if (removed != null) {
+      final gone = error is GraphError && error.status == 404;
+      if (removed != null && !gone) {
         final current = _summary;
         if (current != null && !current.emails.any((e) => e.id == emailId)) {
           _insertByDate(
