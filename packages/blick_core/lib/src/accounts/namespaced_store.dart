@@ -13,7 +13,6 @@ const List<String> inboxStoreKeys = [
   'showingAllEmails',
   'emailReminders',
   'newMessageTracker',
-  'solarClock',
 ];
 
 /// One account's slice of a shared store: key `k` lives at
