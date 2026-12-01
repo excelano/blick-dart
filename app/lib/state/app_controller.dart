@@ -88,8 +88,9 @@ class AppController extends ChangeNotifier {
 
   Timer? _refreshTimer;
   Timer? _tickTimer;
+  Future<void> _brief = Future.value();
 
-  SolarClock? get solarClock => inbox?.preferences.solarClock;
+  SolarClock? get solarClock => _preferences.solarClock;
 
   void start() {
     accounts.addListener(_sync);
@@ -141,7 +142,7 @@ class AppController extends ChangeNotifier {
     try {
       return await action(inbox);
     } on SignInRequired {
-      _signInRequired(session);
+      _signInRequired(session, inbox);
       rethrow;
     }
   }
@@ -178,23 +179,32 @@ class AppController extends ChangeNotifier {
 
   /// Ends the account's presence session while its tokens still work,
   /// closes and resets its inbox, then removes the account and its stored
-  /// data, and schedules the brief from the accounts that remain.
+  /// data, and schedules the brief from the accounts that remain. A removal
+  /// the keyring or store refuses reopens the account and shows the banner.
   Future<void> removeAccount(String id) async {
     final session = accounts.sessions
         .where((session) => session.account.id == id)
         .firstOrNull;
-    if (session == null) return;
-    _removing.add(session);
+    if (session == null || !_removing.add(session)) return;
+    final closing = _inboxes[session];
+    if (closing != null) {
+      await closing.endPresenceSession();
+      _close(session);
+      await _resetQuietly(closing);
+    }
+    var removed = true;
     try {
-      final inbox = _inboxes[session];
-      if (inbox != null) {
-        await inbox.endPresenceSession();
-        _close(session);
-        await _resetQuietly(inbox);
-      }
       await accounts.remove(id);
-    } finally {
-      _removing.remove(session);
+    } on Object {
+      removed = false;
+    }
+    _removing.remove(session);
+    if (!removed) {
+      _sync();
+      inbox?.showTransientMessage(
+        l10n.removeAccountFailed,
+        TransientKind.error,
+      );
     }
     await _scheduleBrief();
   }
@@ -227,7 +237,7 @@ class AppController extends ChangeNotifier {
     try {
       return await action(inbox);
     } on SignInRequired {
-      _signInRequired(session);
+      _signInRequired(session, inbox);
     } on Object {
       if (identical(_inboxes[session], inbox)) {
         inbox.showTransientMessage(l10n.actionFailed, TransientKind.error);
@@ -253,9 +263,14 @@ class AppController extends ChangeNotifier {
     await _scheduleBrief();
   }
 
+  /// Queues a brief run behind any running one, so the last scheduled
+  /// reads the inboxes open when it starts.
+  Future<void> _scheduleBrief() =>
+      _brief = _brief.then((_) => _scheduleBriefNow());
+
   /// The brief is best effort: a notifier that cannot schedule it leaves the
   /// refresh alone.
-  Future<void> _scheduleBrief() async {
+  Future<void> _scheduleBriefNow() async {
     try {
       await scheduleDailyBrief(
         notifier: _notifier,
@@ -383,8 +398,10 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  void _signInRequired(Session session) {
-    if (demo || !_inboxes.containsKey(session)) return;
+  /// Returns [session] to sign-in, unless [inbox] is no longer its open one:
+  /// a late failure from an inbox already closed leaves its successor alone.
+  void _signInRequired(Session session, Inbox inbox) {
+    if (demo || !identical(_inboxes[session], inbox)) return;
     session.signInRequired();
   }
 

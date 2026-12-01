@@ -589,6 +589,7 @@
   "selectMessage": "Select a message to read it here",
   "actionFailed": "Something went wrong. Try again.",
   "signOutFailed": "Couldn't sign out. Try again.",
+  "removeAccountFailed": "Couldn't remove that account. Try again.",
   "presenceFailedFor": "Couldn't update your status for {accounts}.",
   "@presenceFailedFor": {
     "placeholders": {

@@ -1,6 +1,8 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+
 import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/l10n/app_localizations.dart';
 import 'package:blick_desktop/state/accounts.dart';
@@ -9,6 +11,8 @@ import 'package:blick_desktop/state/session.dart';
 import 'package:blick_desktop/state/settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../support/id_token.dart';
 
 /// The demo workday of one account, logging the calls the controller's
 /// behavior shows in as `<account id>:<call>`.
@@ -22,6 +26,7 @@ class RecordingGraph extends DemoGraphApi {
     this.onUnreadEmails,
     this.failPresence = false,
     this.signInRequired = false,
+    this.beforeEvents,
   });
 
   final String accountId;
@@ -29,6 +34,7 @@ class RecordingGraph extends DemoGraphApi {
   final void Function()? onUnreadEmails;
   final bool failPresence;
   final bool signInRequired;
+  final Future<void>? Function()? beforeEvents;
 
   void _record(String call) => calls.add('$accountId:$call');
 
@@ -38,6 +44,12 @@ class RecordingGraph extends DemoGraphApi {
     onUnreadEmails?.call();
     if (signInRequired) throw const SignInRequired();
     return super.unreadEmails(top: top);
+  }
+
+  @override
+  Future<List<Meeting>> eventsInRange(DateTime start, DateTime end) async {
+    await beforeEvents?.call();
+    return super.eventsInRange(start, end);
   }
 
   @override
@@ -98,6 +110,21 @@ class RecordingNotifier implements Notifier {
   Future<void> cancelAll() async {}
 }
 
+class _RefusingTokenStore implements TokenStore {
+  _RefusingTokenStore(this._inner);
+
+  final TokenStore _inner;
+
+  @override
+  Future<TokenSet?> read() => _inner.read();
+
+  @override
+  Future<void> write(TokenSet tokens) => _inner.write(tokens);
+
+  @override
+  Future<void> clear() async => throw StateError('keyring locked');
+}
+
 final _tokens = TokenSet(
   accessToken: 'a',
   refreshToken: 'r',
@@ -128,6 +155,9 @@ void main() {
   late AppController controller;
   late Set<String> failPresence;
   late Set<String> signInRequired;
+  late Set<String> refuseClear;
+  late Map<String, Completer<void>> holdEvents;
+  late List<TokenSet> signIns;
   bool? remindersAtFirstRead;
 
   setUp(() {
@@ -136,6 +166,9 @@ void main() {
     remindersAtFirstRead = null;
     failPresence = {};
     signInRequired = {};
+    refuseClear = {};
+    holdEvents = {};
+    signIns = [];
     settings = Settings(MemoryKeyValueStore());
     tokens = {};
     notifier = RecordingNotifier(calls);
@@ -153,8 +186,13 @@ void main() {
     }
     accounts = Accounts(
       store: store,
-      tokenStoreFor: (id) => tokens[id]!,
+      tokenStoreFor: (id) {
+        final store = tokens.putIfAbsent(id, MemoryTokenStore.new);
+        return refuseClear.contains(id) ? _RefusingTokenStore(store) : store;
+      },
       openBrowser: (_) async {},
+      signIn: (registration, {required openBrowser, loginHint, cancel}) async =>
+          signIns.removeAt(0),
     );
     await accounts.load();
     controller = AppController(
@@ -170,10 +208,11 @@ void main() {
           id,
           calls,
           now: () => now,
-          domain: _domains[id]!,
+          domain: session.account.address.split('@').last,
           second: id == 'b',
           failPresence: failPresence.contains(id),
           signInRequired: signInRequired.contains(id),
+          beforeEvents: () => holdEvents[id]?.future,
           onUnreadEmails: () => remindersAtFirstRead ??=
               controller.inbox?.preferences.meetingReminders,
         );
@@ -544,6 +583,118 @@ void main() {
 
       expect(inboxOf('a').lastRefreshFailed, isFalse);
       expect(controller.inbox!.transientMessage, isNull);
+      await finish(tester);
+    });
+
+    testWidgets('a brief still reading a removed account is replaced', (
+      tester,
+    ) async {
+      await open(tester);
+      final onlyA = inboxOf('a').summary!.totalUnreadEmails;
+      final held = holdEvents['b'] = Completer<void>();
+      settings.morningBrief = true;
+      await tester.pump();
+
+      final removal = controller.removeAccount('b');
+      await tester.pump();
+      held.complete();
+      await removal;
+      await tester.pump();
+
+      expect(notifier.briefs.last.body, contains('$onlyA unread emails'));
+      await finish(tester);
+    });
+
+    testWidgets('a removal the keyring refuses keeps the account open', (
+      tester,
+    ) async {
+      await open(tester);
+      refuseClear = {'b'};
+
+      await controller.removeAccount('b');
+      await tester.pump();
+
+      expect(sessionOf('b').state, SessionState.signedIn);
+      expect(controller.openInboxes.map((open) => open.session.account.id), [
+        'a',
+        'b',
+      ]);
+      expect(
+        controller.inbox!.transientMessage?.text,
+        _l10n.removeAccountFailed,
+      );
+      expect(controller.inbox!.transientMessage?.kind, TransientKind.error);
+      await finish(tester);
+    });
+
+    testWidgets(
+      'a second remove of the same account while the first runs does nothing',
+      (tester) async {
+        await open(tester);
+
+        await Future.wait([
+          controller.removeAccount('b'),
+          controller.removeAccount('b'),
+        ]);
+        await tester.pump();
+
+        expect(count('b:clearSessionPresence'), 1);
+        expect(accounts.sessions.map((s) => s.account.id), ['a']);
+        await finish(tester);
+      },
+    );
+
+    testWidgets('a late SignInRequired from a closed inbox leaves the account '
+        'signed back in', (tester) async {
+      await open(tester);
+      final gate = Completer<void>();
+      final pending = controller.run<void>((inbox) async {
+        await gate.future;
+        throw const SignInRequired();
+      });
+
+      sessionOf('a').signInRequired();
+      await tester.pump();
+      expect(controller.inbox, isNull);
+      await sessionOf('a').restore();
+      await tester.pump();
+      final reopened = controller.inbox;
+      expect(reopened, isNotNull);
+
+      gate.complete();
+      await pending;
+      await tester.pump();
+
+      expect(sessionOf('a').state, SessionState.signedIn);
+      expect(controller.inbox, same(reopened));
+      await finish(tester);
+    });
+
+    testWidgets('an account added at runtime gets an inbox and the view', (
+      tester,
+    ) async {
+      await open(tester);
+      signIns = [
+        TokenSet(
+          accessToken: 'a',
+          refreshToken: 'r',
+          expiresAt: DateTime.utc(2030),
+          idToken: fakeIdToken({
+            'tid': 'tenant-c',
+            'oid': 'object-c',
+            'preferred_username': 'alex.morgan@fabrikam.example',
+            'name': 'Alex Morgan',
+          }),
+        ),
+      ];
+
+      await accounts.add();
+      await tester.pump();
+
+      final added = accounts.viewed!.account.id;
+      expect(controller.openInboxes, hasLength(3));
+      expect(controller.inbox, same(inboxOf(added)));
+      expect(count('$added:unreadEmails'), 1);
       await finish(tester);
     });
   });
