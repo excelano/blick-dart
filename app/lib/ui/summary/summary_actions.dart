@@ -240,7 +240,8 @@ class SummaryActions {
             controller.guard((inbox) => inbox.searchEmails(query)),
         loadPage: (before) =>
             controller.guard((inbox) => inbox.recentInbox(before: before)),
-        loadFolders: () => controller.guard((inbox) => inbox.mailFolders()),
+        loadFolders: (email) =>
+            controller.guard((inbox) => inbox.mailFoldersFor(email)),
         isStarred: _inbox.isStarred,
         hasStarredSenders: _inbox.starredSenders.isNotEmpty,
         reminders: _inbox.reminders,
@@ -402,7 +403,8 @@ class SummaryActions {
   }) async {
     final folder = await showMoveToFolderDialog(
       context,
-      loadFolders: () => controller.guard((inbox) => inbox.mailFolders()),
+      loadFolders: () =>
+          controller.guard((inbox) => inbox.mailFoldersFor(email)),
     );
     if (folder == null) return;
     onMoved?.call();

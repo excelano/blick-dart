@@ -50,7 +50,7 @@ class EmailListView extends StatefulWidget {
   /// The newest page when [before] is null, otherwise the page received
   /// before it.
   final Future<List<Email>> Function(DateTime? before) loadPage;
-  final Future<List<MailFolder>> Function() loadFolders;
+  final Future<List<MailFolder>> Function(Email email) loadFolders;
   final bool Function(Email email) isStarred;
   final bool hasStarredSenders;
   final Map<String, DateTime> reminders;
@@ -265,7 +265,7 @@ class _EmailListViewState extends State<EmailListView> {
   Future<void> _move(Email email) async {
     final folder = await showMoveToFolderDialog(
       context,
-      loadFolders: widget.loadFolders,
+      loadFolders: () => widget.loadFolders(email),
     );
     if (folder == null || !mounted) return;
     final inbox = _inbox;

@@ -22,17 +22,8 @@ mixin _BulkActions on _InboxCore {
       _runBulkMarkRead(_visibleEmails.where((e) => e.isMailingList).toList());
 
   /// Mail from any domain other than the user's own.
-  Future<void> markExternalSendersRead() async {
-    final userDomain = _graph.userMailDomain;
-    if (userDomain.isEmpty) return;
-    await _runBulkMarkRead(
-      _visibleEmails.where((e) {
-        final at = e.fromAddress.indexOf('@');
-        if (at < 0) return false;
-        return e.fromAddress.substring(at + 1).toLowerCase() != userDomain;
-      }).toList(),
-    );
-  }
+  Future<void> markExternalSendersRead() =>
+      _runBulkMarkRead(_visibleEmails.where(isExternalSender).toList());
 
   Future<void> markAllFromSenderRead(String address) async {
     if (address.isEmpty) return;

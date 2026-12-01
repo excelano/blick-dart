@@ -34,6 +34,7 @@ import 'meetings_store.dart';
 import 'notifier.dart';
 import 'nudge_scope.dart';
 import 'undo.dart';
+import 'workday.dart';
 
 part 'bulk.dart';
 part 'chat_actions.dart';
@@ -55,7 +56,8 @@ class Inbox extends _InboxCore
         _MailActions,
         _BulkActions,
         _ChatActions,
-        _NotificationActions {
+        _NotificationActions
+    implements Workday {
   /// [delay] waits out the undo and banner lifetimes and the spinner floor;
   /// [isWindowFocused] suppresses the new-message nudge while the user is
   /// looking at the window; [isUserPresent] gates the presence session a
@@ -353,6 +355,8 @@ abstract class _InboxCore {
 
   Future<void> markRead(String emailId);
 
+  bool isExternalSender(Email email);
+
   // Counts and identity
 
   /// The server's unread total, not the length of the capped list.
@@ -363,6 +367,13 @@ abstract class _InboxCore {
   int get remainingMeetingCount => _meetings.todayCount;
 
   String get userMailDomain => _graph.userMailDomain;
+
+  /// An inbox is one account's own, so it owns no ids of other accounts.
+  String? accountIdOfEmail(String emailId) => null;
+
+  String? accountIdOfChat(ChatMessage chat) => null;
+
+  String? accountIdOfMeeting(String meetingId) => null;
 
   String get currentUserMail => _graph.currentUserMail;
 

@@ -174,7 +174,18 @@ mixin _MailActions on _InboxCore {
   }
 
   /// The folders the Move picker offers.
-  Future<List<MailFolder>> mailFolders() => _graph.fetchMailFolders();
+  Future<List<MailFolder>> mailFoldersFor(Email email) =>
+      _graph.fetchMailFolders();
+
+  /// True when the sender's domain differs from the mailbox's own; false
+  /// while the mailbox's domain is unknown.
+  @override
+  bool isExternalSender(Email email) {
+    final domain = _graph.userMailDomain;
+    final at = email.fromAddress.indexOf('@');
+    if (domain.isEmpty || at < 0) return false;
+    return email.fromAddress.substring(at + 1).toLowerCase() != domain;
+  }
 
   Future<EmailContent> fetchEmailContent(String emailId) =>
       _graph.fetchEmailContent(emailId);

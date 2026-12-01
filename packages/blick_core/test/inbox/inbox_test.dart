@@ -54,6 +54,77 @@ void main() {
     for (final e in inbox.summary!.emails) e.id,
   ];
 
+  group('workday', () {
+    test('Inbox is a Workday', () async {
+      graph.emails = [email('e1', received: at(9))];
+      final Workday workday = makeInbox();
+      expect(workday.summary, isNull);
+      await (workday as Inbox).refresh();
+      expect(workday.summary!.emails.single.id, 'e1');
+    });
+
+    test(
+      'isExternalSender compares the sender domain with the mailbox domain',
+      () async {
+        final inbox = makeInbox();
+        final outsider = email(
+          'e1',
+          fromAddress: 'a@fabrikam.example',
+          received: at(9),
+        );
+        expect(inbox.isExternalSender(outsider), isFalse);
+        await inbox.refresh();
+        expect(inbox.isExternalSender(outsider), isTrue);
+        expect(
+          inbox.isExternalSender(
+            email('e2', fromAddress: 'b@Contoso.example', received: at(9)),
+          ),
+          isFalse,
+        );
+        expect(
+          inbox.isExternalSender(
+            email('e3', fromAddress: 'no-at-sign', received: at(9)),
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test('an Inbox owns no account ids', () async {
+      final Workday workday = makeInbox();
+      final sender = email('e1', received: at(9));
+      expect(workday.accountIdOfEmail(sender.id), isNull);
+      expect(workday.accountIdOfMeeting('m1'), isNull);
+      expect(
+        workday.accountIdOfChat(
+          ChatMessage(
+            id: 'chat-message-1',
+            chatId: 'c1',
+            topic: '',
+            from: 'Sender',
+            preview: '',
+            sent: at(9),
+            otherParticipants: const [],
+            webUrl: null,
+            isRead: false,
+          ),
+        ),
+        isNull,
+      );
+    });
+
+    test('mailFoldersFor ignores the email and lists the folders', () async {
+      final Workday workday = makeInbox();
+      graph.mailFolders = [
+        const MailFolder(id: 'f1', displayName: 'Projects', depth: 0),
+      ];
+      final folders = await workday.mailFoldersFor(
+        email('e1', received: at(9)),
+      );
+      expect(folders.single.id, 'f1');
+    });
+  });
+
   group('refresh', () {
     test('fills meetings, chats and emails and clears the failure', () async {
       graph

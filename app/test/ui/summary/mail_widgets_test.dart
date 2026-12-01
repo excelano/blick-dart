@@ -426,7 +426,8 @@ void main() {
           emails: [emailWith(), emailWith(isFlagged: true)],
           totalUnread: 30,
           isShowingAll: false,
-          userMailDomain: 'corp.example',
+          isExternalSender: (email) =>
+              !email.fromAddress.endsWith('@corp.example'),
           isBusy: false,
           onSelected: (a) => chosen = a,
         ),

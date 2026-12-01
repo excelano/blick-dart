@@ -20,6 +20,7 @@ class FakeGraph implements GraphApi {
   bool outOfOffice = false;
   WorkingHours? hours;
   Set<String> batchFailures = {};
+  List<MailFolder> mailFolders = [];
   final Map<String, Object> failures = {};
   final List<String> calls = [];
   final List<(String, List<Object?>)> log = [];
@@ -216,6 +217,12 @@ class FakeGraph implements GraphApi {
   @override
   Future<void> setStatusMessage(String content) =>
       _call('setStatusMessage', [content]);
+
+  @override
+  Future<List<MailFolder>> fetchMailFolders() async {
+    await _call('fetchMailFolders');
+    return mailFolders;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>

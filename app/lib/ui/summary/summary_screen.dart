@@ -530,7 +530,7 @@ class _SummaryList extends StatelessWidget {
     emails: summary.emails,
     totalUnread: summary.totalUnreadEmails,
     isShowingAll: inbox.showingAllEmails,
-    userMailDomain: inbox.userMailDomain,
+    isExternalSender: inbox.isExternalSender,
     isBusy:
         inbox.activeBulkActivity == BulkActivity.todaysEmails ||
         inbox.activeBulkActivity == BulkActivity.flaggedEmails,

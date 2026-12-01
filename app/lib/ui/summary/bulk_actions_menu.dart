@@ -30,7 +30,7 @@ class BulkActionsMenu extends StatelessWidget {
     required this.emails,
     required this.totalUnread,
     required this.isShowingAll,
-    required this.userMailDomain,
+    required this.isExternalSender,
     required this.isBusy,
     required this.onSelected,
   });
@@ -39,20 +39,9 @@ class BulkActionsMenu extends StatelessWidget {
   final int totalUnread;
   final bool isShowingAll;
 
-  /// Lowercased domain of the signed-in user; empty when unknown, which turns
-  /// off the external-sender entry.
-  final String userMailDomain;
+  final bool Function(Email email) isExternalSender;
   final bool isBusy;
   final ValueChanged<BulkAction> onSelected;
-
-  int get _externalCount {
-    if (userMailDomain.isEmpty) return 0;
-    return emails.where((email) {
-      final at = email.fromAddress.indexOf('@');
-      return at >= 0 &&
-          email.fromAddress.substring(at + 1).toLowerCase() != userMailDomain;
-    }).length;
-  }
 
   List<MenuEntry<BulkAction>> _entries(AppLocalizations l10n) {
     final flaggedCount = emails.where((email) => email.isFlagged).length;
@@ -66,7 +55,7 @@ class BulkActionsMenu extends StatelessWidget {
     final mailingListCount = emails
         .where((email) => email.isMailingList)
         .length;
-    final externalCount = _externalCount;
+    final externalCount = emails.where(isExternalSender).length;
     final canExpand = !isShowingAll && totalUnread > emails.length;
 
     MenuEntry<BulkAction> item(

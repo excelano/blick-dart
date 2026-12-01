@@ -35,7 +35,7 @@ EmailListView _emailList({
   pageSize: pageSize,
   search: search,
   loadPage: loadPage ?? (_) async => [_email('inbox')],
-  loadFolders: () async => [],
+  loadFolders: (_) async => [],
   isStarred: (_) => false,
   hasStarredSenders: false,
   reminders: const {},

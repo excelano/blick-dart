@@ -27,6 +27,7 @@ export 'src/inbox/inbox_state.dart';
 export 'src/inbox/notifier.dart';
 export 'src/inbox/nudge_scope.dart';
 export 'src/inbox/undo.dart' show UndoableBulkAction;
+export 'src/inbox/workday.dart';
 export 'src/klartext/attachment.dart';
 export 'src/klartext/email_link.dart';
 export 'src/klartext/klartext.dart';
