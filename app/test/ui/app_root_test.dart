@@ -8,8 +8,10 @@ import 'package:blick_desktop/state/accounts.dart';
 import 'package:blick_desktop/state/app_controller.dart';
 import 'package:blick_desktop/ui/accounts/account_filter.dart';
 import 'package:blick_desktop/ui/app_root.dart';
+import 'package:blick_desktop/ui/preview/email_preview.dart';
 import 'package:blick_desktop/ui/settings/settings_screen.dart';
 import 'package:blick_desktop/ui/sign_in_screen.dart';
+import 'package:blick_desktop/ui/summary/detail_pane.dart';
 import 'package:blick_desktop/ui/summary/summary_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -142,6 +144,66 @@ void main() {
     expect(controller.openInboxes, hasLength(1));
     expect(find.byType(SettingsScreen), findsOneWidget);
 
+    await finish(tester, controller);
+  });
+  testWidgets("viewing another account clears the pane of the first one's "
+      'item', (tester) async {
+    final accounts = await loadAccounts([
+      testAccount(northwind),
+      testAccount(tailspin),
+    ]);
+    final controller = await pumpRoot(tester, accounts);
+    final pane = find.byType(DetailPane);
+    await tester.tap(find.text('Steering committee deck (v3)'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: pane, matching: find.byType(EmailPreview)),
+      findsOneWidget,
+    );
+
+    await accounts.view(tailspin);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: pane, matching: find.byType(EmailPreview)),
+      findsNothing,
+    );
+    expect(find.text(_l10n.selectMessage), findsOneWidget);
+    await finish(tester, controller);
+  });
+
+  testWidgets("a notification from another account opens in that account's "
+      'pane', (tester) async {
+    final accounts = await loadAccounts([
+      testAccount(northwind),
+      testAccount(tailspin),
+    ]);
+    final controller = await pumpRoot(tester, accounts);
+    final email = controller.openInboxes.last.inbox.summary!.emails.first;
+
+    await controller.openNotification(
+      LocalNotification(
+        id: 'blick.email.${email.id}',
+        title: email.from,
+        body: email.preview,
+        group: 'blick.email',
+        payload: {
+          'account': tailspin,
+          'emailId': email.id,
+          'emailSubject': email.subject,
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(accounts.viewed!.account.id, tailspin);
+    expect(
+      find.descendant(
+        of: find.byType(DetailPane),
+        matching: find.text(email.subject),
+      ),
+      findsWidgets,
+    );
     await finish(tester, controller);
   });
 }

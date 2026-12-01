@@ -43,10 +43,17 @@ class SummaryScreen extends StatefulWidget {
 
 class _SummaryScreenState extends State<SummaryScreen> {
   late final _actions = SummaryActions(widget.controller);
-  Selection? _selection;
+  ({Selection selection, Inbox? inbox})? _selected;
   bool _wide = false;
 
   AppController get _controller => widget.controller;
+
+  /// The selected item, while the inbox it was chosen from is the one shown.
+  Selection? get _selection => switch (_selected) {
+    (:final selection, :final inbox) when identical(inbox, _controller.inbox) =>
+      selection,
+    _ => null,
+  };
 
   @override
   void initState() {
@@ -77,7 +84,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
     if (key == LogicalKeyboardKey.escape) {
       if (_onTop) {
         if (_selection == null) return false;
-        setState(() => _selection = null);
+        _clearSelection();
       } else {
         unawaited(Navigator.of(context).maybePop());
       }
@@ -97,13 +104,15 @@ class _SummaryScreenState extends State<SummaryScreen> {
 
   void _open(Selection selection) {
     if (_wide) {
-      setState(() => _selection = selection);
+      setState(
+        () => _selected = (selection: selection, inbox: _controller.inbox),
+      );
     } else {
       unawaited(_actions.pushPreview(context, selection));
     }
   }
 
-  void _clearSelection() => setState(() => _selection = null);
+  void _clearSelection() => setState(() => _selected = null);
 
   void _openNotification() {
     final notification = _controller.notificationToOpen.value;
