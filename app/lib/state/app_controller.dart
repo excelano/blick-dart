@@ -7,16 +7,18 @@ import 'package:blick_core/blick_core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../l10n/app_localizations.dart';
+import 'accounts.dart';
 import 'session.dart';
 import 'settings.dart';
 
-/// Holds the signed-in workday: opens an [Inbox] while the session is signed
-/// in (always, in demo mode), keeps it refreshed, hands it the settings, and
-/// routes every action through [run] or [guard], so a [SignInRequired] from
-/// anywhere returns the app to sign-in.
+/// Holds every signed-in account's workday: opens an [Inbox] for each
+/// signed-in session (always, in demo mode), keeps them refreshed, hands them
+/// the settings, and schedules the one morning brief across them. [run] and
+/// [guard] act on the viewed account's inbox; a [SignInRequired] from any
+/// inbox returns only its account to sign-in.
 class AppController extends ChangeNotifier {
   AppController({
-    required this.session,
+    required this.accounts,
     required this.settings,
     required this.l10n,
     required this._notifier,
@@ -29,13 +31,13 @@ class AppController extends ChangeNotifier {
   }) : _now = now ?? DateTime.now,
        clock = ValueNotifier(now?.call() ?? DateTime.now());
 
-  final Session session;
+  final Accounts accounts;
   final Settings settings;
   final AppLocalizations l10n;
   final bool demo;
   final Notifier _notifier;
   final KeyValueStore _store;
-  final GraphApi Function() _makeGraph;
+  final GraphApi Function(Session session) _makeGraph;
   final DateTime Function() _now;
   final Duration _refreshInterval;
   final Duration _tickInterval;
@@ -70,55 +72,60 @@ class AppController extends ChangeNotifier {
     return lastSeen != null && _now().difference(lastSeen) < presenceWindow;
   }
 
-  Inbox? _inbox;
-  Inbox? get inbox => _inbox;
+  final Map<Session, Inbox> _inboxes = {};
+  final Set<Session> _watched = {};
+  final Set<Session> _removing = {};
+  Session? _viewed;
+
+  /// The viewed account's inbox; null while that account is signed out.
+  Inbox? get inbox => _inboxes[accounts.viewed];
+
+  /// Every open inbox, in account order.
+  Iterable<({Session session, Inbox inbox})> get openInboxes => [
+    for (final session in accounts.sessions)
+      if (_inboxes[session] case final inbox?) (session: session, inbox: inbox),
+  ];
 
   Timer? _refreshTimer;
   Timer? _tickTimer;
 
-  SolarClock? get solarClock => _inbox?.preferences.solarClock;
+  SolarClock? get solarClock => inbox?.preferences.solarClock;
 
   void start() {
-    session.addListener(_sessionChanged);
+    accounts.addListener(_sync);
     settings.addListener(_settingsChanged);
-    _sessionChanged();
+    _sync();
   }
 
   @override
   void dispose() {
-    session.removeListener(_sessionChanged);
+    accounts.removeListener(_sync);
+    for (final session in _watched) {
+      session.removeListener(_sync);
+    }
     settings.removeListener(_settingsChanged);
-    _close();
+    for (final session in [..._inboxes.keys]) {
+      _close(session);
+    }
     clock.dispose();
     notificationToOpen.dispose();
     super.dispose();
   }
 
-  /// Runs an inbox action the user asked for. A [SignInRequired] goes back to
-  /// sign-in; any other failure shows the transient banner. Returns null when
-  /// it did not finish. [byUser] is false for work the app starts on its own,
-  /// which does not count as the user being present.
+  /// Runs an inbox action the user asked for on the viewed inbox. A
+  /// [SignInRequired] returns that account to sign-in; any other failure
+  /// shows the transient banner. Returns null when it did not finish.
+  /// [byUser] is false for work the app starts on its own, which does not
+  /// count as the user being present.
   Future<T?> run<T>(
     Future<T> Function(Inbox inbox) action, {
     bool byUser = true,
-  }) {
+  }) async {
     if (byUser) _userActed();
-    return _attempt(action);
-  }
-
-  Future<T?> _attempt<T>(Future<T> Function(Inbox inbox) action) async {
-    final inbox = _inbox;
-    if (inbox == null) return null;
-    try {
-      return await action(inbox);
-    } on SignInRequired {
-      await _signInRequired();
-    } on Object {
-      if (identical(inbox, _inbox)) {
-        inbox.showTransientMessage(l10n.actionFailed, TransientKind.error);
-      }
-    }
-    return null;
+    final session = accounts.viewed;
+    final inbox = _inboxes[session];
+    if (session == null || inbox == null) return null;
+    return _attempt(session, inbox, action);
   }
 
   /// Like [run] for a caller that shows its own failure: the error is
@@ -128,21 +135,25 @@ class AppController extends ChangeNotifier {
     bool byUser = true,
   }) async {
     if (byUser) _userActed();
-    final inbox = _inbox;
-    if (inbox == null) throw const SignInRequired();
+    final session = accounts.viewed;
+    final inbox = _inboxes[session];
+    if (session == null || inbox == null) throw const SignInRequired();
     try {
       return await action(inbox);
     } on SignInRequired {
-      await _signInRequired();
+      _signInRequired(session);
       rethrow;
     }
   }
 
-  Future<void> refresh() => run((inbox) => inbox.refresh());
+  Future<void> refresh() {
+    _userActed();
+    return _refresh(_inboxes.keys);
+  }
 
   void windowFocusGained() {
     windowFocused = true;
-    unawaited(_attempt((inbox) => inbox.refreshIfStale()));
+    unawaited(_refresh(_inboxes.keys, ifStale: true));
   }
 
   void windowFocusLost() {
@@ -150,58 +161,189 @@ class AppController extends ChangeNotifier {
     _userActed();
   }
 
-  /// Ends Blick's presence session while the tokens still work, then signs
-  /// out; a sign-out the keyring refuses shows the banner.
-  Future<void> signOut() async {
-    final inbox = _inbox;
-    await inbox?.endPresenceSession();
+  Future<void> setPresence(Presence presence) =>
+      _everyAccount((inbox) => inbox.setPresence(presence));
+
+  /// Turns Out of Office on every account to the opposite of the viewed
+  /// account's.
+  Future<void> toggleOutOfOffice() async {
+    final viewed = inbox;
+    if (viewed == null) return;
+    final on = !viewed.isOutOfOffice;
+    await _everyAccount((inbox) => inbox.setOutOfOffice(on));
+  }
+
+  Future<void> setStatusMessage(String text) =>
+      _everyAccount((inbox) => inbox.setCustomStatusMessage(text));
+
+  /// Ends the account's presence session while its tokens still work,
+  /// closes and resets its inbox, then removes the account and its stored
+  /// data, and schedules the brief from the accounts that remain.
+  Future<void> removeAccount(String id) async {
+    final session = accounts.sessions
+        .where((session) => session.account.id == id)
+        .firstOrNull;
+    if (session == null) return;
+    _removing.add(session);
     try {
-      await session.signOut();
-    } on Object {
-      if (identical(inbox, _inbox)) {
-        inbox?.showTransientMessage(l10n.signOutFailed, TransientKind.error);
+      final inbox = _inboxes[session];
+      if (inbox != null) {
+        await inbox.endPresenceSession();
+        _close(session);
+        await _resetQuietly(inbox);
       }
+      await accounts.remove(id);
+    } finally {
+      _removing.remove(session);
+    }
+    await _scheduleBrief();
+  }
+
+  /// Applies [change] to every open inbox at once. With two or more, the
+  /// accounts it failed on are named in one banner on the viewed inbox.
+  Future<void> _everyAccount(Future<bool> Function(Inbox inbox) change) async {
+    _userActed();
+    final open = openInboxes.toList();
+    final results = await Future.wait([
+      for (final (:session, :inbox) in open) _attempt(session, inbox, change),
+    ]);
+    if (open.length < 2) return;
+    final failed = [
+      for (var i = 0; i < open.length; i++)
+        if (results[i] != true) ?accounts.labelFor(open[i].session.account.id),
+    ];
+    if (failed.isEmpty) return;
+    inbox?.showTransientMessage(
+      l10n.presenceFailedFor(failed.join(', ')),
+      TransientKind.error,
+    );
+  }
+
+  Future<T?> _attempt<T>(
+    Session session,
+    Inbox inbox,
+    Future<T> Function(Inbox inbox) action,
+  ) async {
+    try {
+      return await action(inbox);
+    } on SignInRequired {
+      _signInRequired(session);
+    } on Object {
+      if (identical(_inboxes[session], inbox)) {
+        inbox.showTransientMessage(l10n.actionFailed, TransientKind.error);
+      }
+    }
+    return null;
+  }
+
+  /// Refreshes the inboxes of [sessions] at once, then the brief.
+  Future<void> _refresh(
+    Iterable<Session> sessions, {
+    bool ifStale = false,
+  }) async {
+    await Future.wait([
+      for (final session in sessions.toList())
+        if (_inboxes[session] case final inbox?)
+          _attempt(
+            session,
+            inbox,
+            (inbox) => ifStale ? inbox.refreshIfStale() : inbox.refresh(),
+          ),
+    ]);
+    await _scheduleBrief();
+  }
+
+  /// The brief is best effort: a notifier that cannot schedule it leaves the
+  /// refresh alone.
+  Future<void> _scheduleBrief() async {
+    try {
+      await scheduleDailyBrief(
+        notifier: _notifier,
+        preferences: _preferences,
+        sources: [
+          for (final (:session, :inbox) in openInboxes)
+            (inbox: inbox, label: accounts.labelFor(session.account.id)),
+        ],
+        now: _now(),
+      );
+    } on Object {
+      return;
     }
   }
 
   void _userActed() => _lastSeen = _now();
 
-  bool get _signedIn => demo || session.state == SessionState.signedIn;
+  bool _signedIn(Session session) =>
+      demo || session.state == SessionState.signedIn;
 
-  void _sessionChanged() {
-    if (_signedIn && _inbox == null) {
-      _open();
-    } else if (!_signedIn && _inbox != null) {
-      final inbox = _inbox!;
-      _close();
-      unawaited(_resetQuietly(inbox));
+  /// Opens and closes inboxes to match the sessions, and follows the view.
+  void _sync() {
+    final sessions = accounts.sessions;
+    _watched.retainAll(sessions);
+    for (final session in sessions) {
+      if (_watched.add(session)) session.addListener(_sync);
     }
+    var closed = false;
+    for (final session in [..._inboxes.keys]) {
+      if (!sessions.contains(session) || !_signedIn(session)) {
+        unawaited(_resetQuietly(_close(session)));
+        closed = true;
+      }
+    }
+    final opened = [
+      for (final session in sessions)
+        if (_signedIn(session) &&
+            !_inboxes.containsKey(session) &&
+            !_removing.contains(session))
+          session,
+    ];
+    for (final session in opened) {
+      _open(session);
+    }
+    if (opened.isNotEmpty) {
+      unawaited(_firstLoad(opened));
+    } else if (closed) {
+      unawaited(_scheduleBrief());
+    }
+    final viewed = accounts.viewed;
+    if (!identical(viewed, _viewed)) {
+      _viewed = viewed;
+      if (viewed != null && !opened.contains(viewed)) {
+        unawaited(_refresh([viewed], ifStale: true));
+      }
+    }
+    notifyListeners();
   }
 
-  void _open() {
-    _userActed();
-    final inbox = _inbox = Inbox(
-      graph: _makeGraph(),
-      notifier: _notifier,
-      store: _store,
+  void _open(Session session) {
+    final id = session.account.id;
+    final inbox = _inboxes[session] = Inbox(
+      graph: _makeGraph(session),
+      notifier: AccountNotifier(
+        _notifier,
+        accountId: id,
+        label: () => accounts.labelFor(id),
+      ),
+      store: NamespacedStore(_store, id),
       now: _now,
       isWindowFocused: () => windowFocused,
       isUserPresent: () => userPresent,
     );
     inbox.addListener(notifyListeners);
-    clock.value = _now();
-    _refreshTimer = Timer.periodic(
-      _refreshInterval,
-      (_) => unawaited(_attempt((inbox) => inbox.refresh())),
-    );
-    _tickTimer = Timer.periodic(_tickInterval, (_) => _tick());
-    notifyListeners();
-    unawaited(_firstLoad(inbox));
+    if (_refreshTimer == null) {
+      _userActed();
+      clock.value = _now();
+      _refreshTimer = Timer.periodic(
+        _refreshInterval,
+        (_) => unawaited(_refresh(_inboxes.keys)),
+      );
+      _tickTimer = Timer.periodic(_tickInterval, (_) => _tick());
+    }
   }
 
-  Future<void> _firstLoad(Inbox inbox) async {
-    await _applySettings(inbox);
-    await _attempt((inbox) => inbox.refresh());
+  Future<void> _firstLoad(List<Session> sessions) async {
+    await Future.wait(sessions.map(_applySettings));
+    await _refresh(sessions);
   }
 
   /// Advances the countdowns. Timers do not run while the machine sleeps, so
@@ -216,16 +358,21 @@ class AppController extends ChangeNotifier {
 
   Future<void> _resumed() async {
     await _notifier.rearm().catchError((Object _) {});
-    await _attempt((inbox) => inbox.refresh());
+    await _refresh(_inboxes.keys);
   }
 
-  void _close() {
-    _refreshTimer?.cancel();
-    _tickTimer?.cancel();
-    _refreshTimer = _tickTimer = null;
-    _inbox?.removeListener(notifyListeners);
-    _inbox = null;
+  /// Takes [session]'s inbox out of the controller, stopping the timers with
+  /// the last one, and returns it for the caller to reset.
+  Inbox _close(Session session) {
+    final inbox = _inboxes.remove(session)!;
+    inbox.removeListener(notifyListeners);
+    if (_inboxes.isEmpty) {
+      _refreshTimer?.cancel();
+      _tickTimer?.cancel();
+      _refreshTimer = _tickTimer = null;
+    }
     notifyListeners();
+    return inbox;
   }
 
   Future<void> _resetQuietly(Inbox inbox) async {
@@ -236,14 +383,16 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  Future<void> _signInRequired() async {
-    if (demo || _inbox == null) return;
+  void _signInRequired(Session session) {
+    if (demo || !_inboxes.containsKey(session)) return;
     session.signInRequired();
   }
 
-  void _settingsChanged() {
-    final inbox = _inbox;
-    if (inbox != null) unawaited(_applySettings(inbox));
+  void _settingsChanged() => unawaited(_applySettingsEverywhere());
+
+  Future<void> _applySettingsEverywhere() async {
+    await Future.wait(_inboxes.keys.toList().map(_applySettings));
+    await _scheduleBrief();
   }
 
   InboxPreferences get _preferences => InboxPreferences(
@@ -265,17 +414,25 @@ class AppController extends ChangeNotifier {
     ),
   );
 
-  Future<void> _applySettings(Inbox inbox) async {
+  Future<void> _applySettings(Session session) async {
+    final inbox = _inboxes[session];
+    if (inbox == null) return;
     final next = _preferences;
     final offlineChanged =
         next.offlineOutsideWorkingHours !=
         inbox.preferences.offlineOutsideWorkingHours;
-    await _attempt((inbox) => inbox.applyPreferences(next));
+    await _attempt(session, inbox, (inbox) => inbox.applyPreferences(next));
     if (offlineChanged && inbox.summary != null) {
-      await _attempt((inbox) => inbox.reconcileAutomaticPresence());
+      await _attempt(
+        session,
+        inbox,
+        (inbox) => inbox.reconcileAutomaticPresence(),
+      );
     }
     if (inbox.showingAllEmails != settings.showAllEmails) {
       await _attempt(
+        session,
+        inbox,
         (inbox) => inbox.setShowingAllEmails(settings.showAllEmails),
       );
     }
