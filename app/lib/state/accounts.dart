@@ -8,7 +8,8 @@ import 'package:flutter/foundation.dart';
 
 import 'session.dart';
 
-/// The signed-in accounts, a [Session] each, and the one being viewed.
+/// The signed-in accounts, a [Session] each, and the one being viewed or all
+/// of them.
 class Accounts extends ChangeNotifier {
   Accounts({
     required this.store,
@@ -30,8 +31,14 @@ class Accounts extends ChangeNotifier {
 
   List<Session> get sessions => List.unmodifiable(_sessions);
 
-  /// The viewed account, or the first when the stored choice matches none.
+  /// Whether the window shows every account at once; only with two or more.
+  bool get viewingAll =>
+      _sessions.length > 1 && _list.viewedId == AccountList.allAccountsView;
+
+  /// The viewed account, or the first when the stored choice matches none;
+  /// null while [viewingAll].
   Session? get viewed {
+    if (viewingAll) return null;
     for (final session in _sessions) {
       if (session.account.id == _list.viewedId) return session;
     }
@@ -56,6 +63,8 @@ class Accounts extends ChangeNotifier {
     await _list.setViewed(id);
     notifyListeners();
   }
+
+  Future<void> viewAll() => view(AccountList.allAccountsView);
 
   Future<void> add({String clientId = '', String tenantId = ''}) async {
     if (_adding) return;
@@ -139,7 +148,9 @@ class Accounts extends ChangeNotifier {
     final session = _sessionFor(account);
     _sessions = [..._sessions, session];
     await session.restore();
-    await _list.setViewed(account.id);
+    if (_list.viewedId != AccountList.allAccountsView) {
+      await _list.setViewed(account.id);
+    }
     return null;
   }
 

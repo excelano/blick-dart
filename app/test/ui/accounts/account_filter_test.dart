@@ -40,6 +40,35 @@ void main() {
     expect(find.text('tailspin'), findsOneWidget);
   });
 
+  testWidgets('the filter offers All accounts first', (tester) async {
+    final accounts = await loadAccounts([
+      testAccount(northwind),
+      testAccount(tailspin),
+    ], viewAll: true);
+    await pumpFilter(tester, accounts);
+    expect(find.text('All accounts'), findsOneWidget);
+
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    final labels = find.descendant(
+      of: find.byType(DropdownMenuItem<String>),
+      matching: find.byType(Text),
+    );
+    expect([
+      for (final text in tester.widgetList<Text>(labels)) text.data,
+    ], containsAllInOrder(['All accounts', 'northwind', 'tailspin']));
+    await tester.tap(find.text('tailspin').last);
+    await tester.pumpAndSettle();
+    expect(accounts.viewed?.account.id, tailspin);
+
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All accounts').last);
+    await tester.pumpAndSettle();
+    expect(accounts.viewingAll, isTrue);
+    expect(find.text('All accounts'), findsOneWidget);
+  });
+
   testWidgets('a signed-out account shows a warning', (tester) async {
     final accounts = await loadAccounts(
       [testAccount(northwind), testAccount(tailspin)],

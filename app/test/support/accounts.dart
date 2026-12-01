@@ -36,13 +36,14 @@ final _tokens = TokenSet(
   expiresAt: DateTime.utc(2099),
 );
 
-/// Loaded [Accounts] over [list], signed in except for the [signedOut] ids;
-/// [signIn] stands in for the browser, which otherwise waits until
-/// cancelled.
+/// Loaded [Accounts] over [list], signed in except for the [signedOut] ids,
+/// viewing the first account unless [viewAll]; [signIn] stands in for the
+/// browser, which otherwise waits until cancelled.
 Future<Accounts> loadAccounts(
   List<Account> list, {
   Set<String> signedOut = const {},
   SignIn? signIn,
+  bool viewAll = false,
 }) async {
   final store = MemoryKeyValueStore();
   final accountList = AccountList(store);
@@ -53,6 +54,7 @@ Future<Accounts> loadAccounts(
       signedOut.contains(account.id) ? null : _tokens,
     );
   }
+  if (list.isNotEmpty && !viewAll) await accountList.setViewed(list.first.id);
   final accounts = Accounts(
     store: store,
     tokenStoreFor: (id) => tokens.putIfAbsent(id, MemoryTokenStore.new),

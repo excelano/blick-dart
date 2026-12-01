@@ -14,8 +14,8 @@ import 'settings.dart';
 /// Holds every signed-in account's workday: opens an [Inbox] for each
 /// signed-in session (always, in demo mode), keeps them refreshed, hands them
 /// the settings, and schedules the one morning brief across them. [run] and
-/// [guard] act on the viewed account's inbox; a [SignInRequired] from any
-/// inbox returns only its account to sign-in.
+/// [guard] act on the [workday] shown; a [SignInRequired] from any inbox
+/// returns only its account to sign-in.
 class AppController extends ChangeNotifier {
   AppController({
     required this.accounts,
@@ -76,9 +76,20 @@ class AppController extends ChangeNotifier {
   final Set<Session> _watched = {};
   final Set<Session> _removing = {};
   Session? _viewed;
+  MergedWorkday? _merged;
+  List<Inbox> _mergedInboxes = const [];
 
-  /// The viewed account's inbox; null while that account is signed out.
+  /// The viewed account's inbox; null while that account is signed out or
+  /// while viewing all accounts.
   Inbox? get inbox => _inboxes[accounts.viewed];
+
+  /// The workday shown: the viewed account's inbox, or while viewing all
+  /// accounts every open inbox merged; null when none is open.
+  Workday? get workday => accounts.viewingAll ? _merged : inbox;
+
+  /// The account's open inbox, for an action bound to the account that
+  /// sends it.
+  Inbox? inboxFor(String accountId) => _inboxes[_sessionOf(accountId)];
 
   /// Every open inbox, in account order.
   Iterable<({Session session, Inbox inbox})> get openInboxes => [
@@ -113,36 +124,50 @@ class AppController extends ChangeNotifier {
     super.dispose();
   }
 
-  /// Runs an inbox action the user asked for on the viewed inbox. A
-  /// [SignInRequired] returns that account to sign-in; any other failure
+  /// Runs an action the user asked for on the [workday] shown. A
+  /// [SignInRequired] returns its account to sign-in; any other failure
   /// shows the transient banner. Returns null when it did not finish.
   /// [byUser] is false for work the app starts on its own, which does not
   /// count as the user being present.
   Future<T?> run<T>(
-    Future<T> Function(Inbox inbox) action, {
+    Future<T> Function(Workday workday) action, {
     bool byUser = true,
   }) async {
     if (byUser) _userActed();
-    final session = accounts.viewed;
-    final inbox = _inboxes[session];
-    if (session == null || inbox == null) return null;
-    return _attempt(session, inbox, action);
+    final workday = this.workday;
+    if (workday == null) return null;
+    return _attempt(workday, action);
   }
 
   /// Like [run] for a caller that shows its own failure: the error is
   /// rethrown after a [SignInRequired] has been handled.
   Future<T> guard<T>(
-    Future<T> Function(Inbox inbox) action, {
+    Future<T> Function(Workday workday) action, {
     bool byUser = true,
-  }) async {
+  }) {
     if (byUser) _userActed();
-    final session = accounts.viewed;
-    final inbox = _inboxes[session];
-    if (session == null || inbox == null) throw const SignInRequired();
+    return _guard(workday, action);
+  }
+
+  /// Like [guard] on the open inbox of the account [accountId], for an
+  /// action that sends from that account.
+  Future<T> guardInbox<T>(
+    String accountId,
+    Future<T> Function(Inbox inbox) action,
+  ) {
+    _userActed();
+    return _guard(inboxFor(accountId), action);
+  }
+
+  Future<T> _guard<W extends Workday, T>(
+    W? workday,
+    Future<T> Function(W workday) action,
+  ) async {
+    if (workday == null) throw const SignInRequired();
     try {
-      return await action(inbox);
+      return await action(workday);
     } on SignInRequired {
-      _signInRequired(session, inbox);
+      _signInRequired(workday);
       rethrow;
     }
   }
@@ -162,16 +187,14 @@ class AppController extends ChangeNotifier {
     _userActed();
   }
 
-  /// Views the account a clicked notification belongs to and hands the
-  /// notification to the summary; one whose account was removed opens
-  /// nothing, and one whose account is signed out only views it.
+  /// Views the account a clicked notification belongs to, unless viewing
+  /// all accounts, and hands the notification to the summary; one whose
+  /// account was removed opens nothing, and one whose account is signed out
+  /// only views it.
   Future<void> openNotification(LocalNotification notification) async {
-    final id = notification.payload['account'];
-    final session = accounts.sessions
-        .where((session) => session.account.id == id)
-        .firstOrNull;
+    final session = _sessionOf(notification.payload['account']);
     if (session == null) return;
-    await accounts.view(session.account.id);
+    if (!accounts.viewingAll) await accounts.view(session.account.id);
     if (_signedIn(session)) notificationToOpen.value = notification;
   }
 
@@ -196,9 +219,7 @@ class AppController extends ChangeNotifier {
   /// data, and schedules the brief from the accounts that remain. A removal
   /// the keyring or store refuses reopens the account and shows the banner.
   Future<void> removeAccount(String id) async {
-    final session = accounts.sessions
-        .where((session) => session.account.id == id)
-        .firstOrNull;
+    final session = _sessionOf(id);
     if (session == null || !_removing.add(session)) return;
     final closing = _inboxes[session];
     if (closing != null) {
@@ -215,7 +236,7 @@ class AppController extends ChangeNotifier {
     _removing.remove(session);
     if (!removed) {
       _sync();
-      inbox?.showTransientMessage(
+      workday?.showTransientMessage(
         l10n.removeAccountFailed,
         TransientKind.error,
       );
@@ -224,12 +245,12 @@ class AppController extends ChangeNotifier {
   }
 
   /// Applies [change] to every open inbox at once. With two or more, the
-  /// accounts it failed on are named in one banner on the viewed inbox.
+  /// accounts it failed on are named in one banner on the [workday] shown.
   Future<void> _everyAccount(Future<bool> Function(Inbox inbox) change) async {
     _userActed();
     final open = openInboxes.toList();
     final results = await Future.wait([
-      for (final (:session, :inbox) in open) _attempt(session, inbox, change),
+      for (final (:inbox, session: _) in open) _attempt(inbox, change),
     ]);
     if (open.length < 2) return;
     final failed = [
@@ -237,28 +258,31 @@ class AppController extends ChangeNotifier {
         if (results[i] != true) ?accounts.labelFor(open[i].session.account.id),
     ];
     if (failed.isEmpty) return;
-    inbox?.showTransientMessage(
+    workday?.showTransientMessage(
       l10n.presenceFailedFor(failed.join(', ')),
       TransientKind.error,
     );
   }
 
-  Future<T?> _attempt<T>(
-    Session session,
-    Inbox inbox,
-    Future<T> Function(Inbox inbox) action,
+  Future<T?> _attempt<W extends Workday, T>(
+    W workday,
+    Future<T> Function(W workday) action,
   ) async {
     try {
-      return await action(inbox);
+      return await action(workday);
     } on SignInRequired {
-      _signInRequired(session, inbox);
+      _signInRequired(workday);
     } on Object {
-      if (identical(_inboxes[session], inbox)) {
-        inbox.showTransientMessage(l10n.actionFailed, TransientKind.error);
+      if (_isOpen(workday)) {
+        workday.showTransientMessage(l10n.actionFailed, TransientKind.error);
       }
     }
     return null;
   }
+
+  bool _isOpen(Workday workday) =>
+      identical(workday, _merged) ||
+      _inboxes.values.any((inbox) => identical(inbox, workday));
 
   /// Refreshes the inboxes of [sessions] at once, then the brief.
   Future<void> _refresh(
@@ -269,7 +293,6 @@ class AppController extends ChangeNotifier {
       for (final session in sessions.toList())
         if (_inboxes[session] case final inbox?)
           _attempt(
-            session,
             inbox,
             (inbox) => ifStale ? inbox.refreshIfStale() : inbox.refresh(),
           ),
@@ -304,6 +327,10 @@ class AppController extends ChangeNotifier {
 
   bool _signedIn(Session session) =>
       demo || session.state == SessionState.signedIn;
+
+  Session? _sessionOf(String? accountId) => accounts.sessions
+      .where((session) => session.account.id == accountId)
+      .firstOrNull;
 
   /// Opens and closes inboxes to match the sessions, and follows the view.
   void _sync() {
@@ -341,7 +368,34 @@ class AppController extends ChangeNotifier {
         unawaited(_refresh([viewed], ifStale: true));
       }
     }
+    _syncMerged();
     notifyListeners();
+  }
+
+  /// Merges the open inboxes while viewing all accounts, building a new
+  /// merged workday and disposing the old one whenever they change.
+  void _syncMerged() {
+    final open = [if (accounts.viewingAll) ...openInboxes];
+    final inboxes = [for (final (:inbox, session: _) in open) inbox];
+    if (listEquals(inboxes, _mergedInboxes)) return;
+    _merged
+      ?..removeListener(notifyListeners)
+      ..dispose();
+    _mergedInboxes = inboxes;
+    if (inboxes.isEmpty) {
+      _merged = null;
+      return;
+    }
+    final members = [
+      for (final (:session, :inbox) in open)
+        (accountId: session.account.id, inbox: inbox),
+    ];
+    _merged = MergedWorkday(
+      members,
+      onSignInRequired: (id) => _signInRequired(
+        members.firstWhere((member) => member.accountId == id).inbox,
+      ),
+    )..addListener(notifyListeners);
   }
 
   void _open(Session session) {
@@ -400,6 +454,7 @@ class AppController extends ChangeNotifier {
       _tickTimer?.cancel();
       _refreshTimer = _tickTimer = null;
     }
+    _syncMerged();
     notifyListeners();
     return inbox;
   }
@@ -412,11 +467,15 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Returns [session] to sign-in, unless [inbox] is no longer its open one:
-  /// a late failure from an inbox already closed leaves its successor alone.
-  void _signInRequired(Session session, Inbox inbox) {
-    if (demo || !identical(_inboxes[session], inbox)) return;
-    session.signInRequired();
+  /// Returns the account whose open inbox is [workday] to sign-in. A late
+  /// failure from an inbox already closed leaves its successor alone, and
+  /// the merged workday has already reported each account through its
+  /// `onSignInRequired`.
+  void _signInRequired(Workday workday) {
+    if (demo) return;
+    for (final MapEntry(key: session, value: inbox) in _inboxes.entries) {
+      if (identical(inbox, workday)) return session.signInRequired();
+    }
   }
 
   void _settingsChanged() => unawaited(_applySettingsEverywhere());
@@ -452,17 +511,12 @@ class AppController extends ChangeNotifier {
     final offlineChanged =
         next.offlineOutsideWorkingHours !=
         inbox.preferences.offlineOutsideWorkingHours;
-    await _attempt(session, inbox, (inbox) => inbox.applyPreferences(next));
+    await _attempt(inbox, (inbox) => inbox.applyPreferences(next));
     if (offlineChanged && inbox.summary != null) {
-      await _attempt(
-        session,
-        inbox,
-        (inbox) => inbox.reconcileAutomaticPresence(),
-      );
+      await _attempt(inbox, (inbox) => inbox.reconcileAutomaticPresence());
     }
     if (inbox.showingAllEmails != settings.showAllEmails) {
       await _attempt(
-        session,
         inbox,
         (inbox) => inbox.setShowingAllEmails(settings.showAllEmails),
       );

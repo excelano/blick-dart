@@ -12,10 +12,10 @@ import '../state/session.dart';
 import 'sign_in_screen.dart';
 import 'summary/summary_screen.dart';
 
-/// First-run sign-in with no account, the viewed account's reconnect screen
-/// while it is signed out, and its summary while it is signed in. A change
-/// of the viewed inbox closes every screen opened over the summary. Ctrl+Q
-/// quits from any screen.
+/// First-run sign-in with no account, the summary while the workday shown
+/// has an open inbox, and otherwise the viewed account's reconnect screen,
+/// or the first account's while viewing all. A change of the workday closes
+/// every screen opened over the summary. Ctrl+Q quits from any screen.
 class AppRoot extends StatefulWidget {
   const AppRoot({super.key, required this.controller});
 
@@ -26,14 +26,14 @@ class AppRoot extends StatefulWidget {
 }
 
 class _AppRootState extends State<AppRoot> {
-  Inbox? _inbox;
-  Session? _viewed;
+  Workday? _workday;
+  Session? _reconnect;
 
   @override
   void initState() {
     super.initState();
-    _inbox = widget.controller.inbox;
-    _viewed = widget.controller.accounts.viewed;
+    _workday = widget.controller.workday;
+    _reconnect = _accountToReconnect;
     widget.controller.addListener(_changed);
     HardwareKeyboard.instance.addHandler(_onKey);
   }
@@ -57,24 +57,29 @@ class _AppRootState extends State<AppRoot> {
     return true;
   }
 
+  Session? get _accountToReconnect {
+    final accounts = widget.controller.accounts;
+    return accounts.viewed ?? accounts.sessions.firstOrNull;
+  }
+
   void _changed() {
-    final inbox = widget.controller.inbox;
-    final viewed = widget.controller.accounts.viewed;
-    if (identical(inbox, _inbox) && identical(viewed, _viewed)) return;
-    if (!identical(inbox, _inbox)) {
+    final workday = widget.controller.workday;
+    final session = _accountToReconnect;
+    if (identical(workday, _workday) && identical(session, _reconnect)) return;
+    if (!identical(workday, _workday)) {
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
     setState(() {
-      _inbox = inbox;
-      _viewed = viewed;
+      _workday = workday;
+      _reconnect = session;
     });
   }
 
   @override
-  Widget build(BuildContext context) => _inbox == null
+  Widget build(BuildContext context) => _workday == null
       ? SignInScreen(
           accounts: widget.controller.accounts,
-          session: _viewed,
+          session: _reconnect,
           onRemove: (id) => unawaited(widget.controller.removeAccount(id)),
         )
       : SummaryScreen(controller: widget.controller);

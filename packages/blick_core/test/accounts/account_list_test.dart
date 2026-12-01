@@ -24,10 +24,34 @@ void main() {
 
   test('add persists and the first account becomes the viewed one', () async {
     await list.add(account('a'));
-    await list.add(account('b'));
-
-    expect([for (final a in list.accounts) a.id], ['a', 'b']);
     expect(list.viewedId, 'a');
+
+    await list.add(account('b'));
+    expect([for (final a in list.accounts) a.id], ['a', 'b']);
+  });
+
+  test('adding a second account views all accounts', () async {
+    await list.add(account('a'));
+    await list.add(account('b'));
+    expect(list.viewedId, AccountList.allAccountsView);
+    expect(AccountList(store).viewedId, AccountList.allAccountsView);
+
+    await list.setViewed('a');
+    await list.add(account('c'));
+    expect(list.viewedId, 'a');
+  });
+
+  test('removing down to one account views it', () async {
+    await list.add(account('a'));
+    await list.add(account('b'));
+    await list.add(account('c'));
+
+    await list.remove('a');
+    expect(list.viewedId, AccountList.allAccountsView);
+
+    await list.remove('c');
+    expect(list.viewedId, 'b');
+    expect(AccountList(store).viewedId, 'b');
   });
 
   test(
@@ -60,6 +84,8 @@ void main() {
   test('removing another account keeps the view', () async {
     await list.add(account('a'));
     await list.add(account('b'));
+    await list.add(account('c'));
+    await list.setViewed('a');
 
     await list.remove('b');
 

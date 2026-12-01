@@ -3,14 +3,16 @@
 
 import 'dart:async';
 
+import 'package:blick_core/blick_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../state/accounts.dart';
 import '../../state/session.dart';
 
-/// Picks the account the window shows, by short name; a signed-out account
-/// carries a warning. Nothing to pick with one account, so nothing shows.
+/// Picks all accounts or the one account the window shows, by short name; a
+/// signed-out account carries a warning. Nothing to pick with one account,
+/// so nothing shows.
 class AccountFilter extends StatelessWidget {
   const AccountFilter({super.key, required this.accounts});
 
@@ -27,12 +29,18 @@ class AccountFilter extends StatelessWidget {
         builder: (context, _) => Padding(
           padding: const EdgeInsetsDirectional.only(end: 12),
           child: DropdownButton<String>(
-            value: accounts.viewed?.account.id,
+            value: accounts.viewingAll
+                ? AccountList.allAccountsView
+                : accounts.viewed?.account.id,
             underline: const SizedBox.shrink(),
             onChanged: (id) {
               if (id != null) unawaited(accounts.view(id));
             },
             items: [
+              DropdownMenuItem(
+                value: AccountList.allAccountsView,
+                child: Text(AppLocalizations.of(context).allAccounts),
+              ),
               for (final session in sessions)
                 DropdownMenuItem(
                   value: session.account.id,

@@ -26,6 +26,7 @@ class RecordingGraph extends DemoGraphApi {
     this.onUnreadEmails,
     this.failPresence = false,
     this.signInRequired = false,
+    this.expired,
     this.beforeEvents,
   });
 
@@ -34,6 +35,9 @@ class RecordingGraph extends DemoGraphApi {
   final void Function()? onUnreadEmails;
   final bool failPresence;
   final bool signInRequired;
+
+  /// Whether an action, as opposed to a refresh, finds the session expired.
+  final bool Function()? expired;
   final Future<void>? Function()? beforeEvents;
 
   void _record(String call) => calls.add('$accountId:$call');
@@ -50,6 +54,13 @@ class RecordingGraph extends DemoGraphApi {
   Future<List<Meeting>> eventsInRange(DateTime start, DateTime end) async {
     await beforeEvents?.call();
     return super.eventsInRange(start, end);
+  }
+
+  @override
+  Future<void> markEmailUnread(String id) {
+    _record('markEmailUnread');
+    if (expired?.call() ?? false) throw const SignInRequired();
+    return super.markEmailUnread(id);
   }
 
   @override
@@ -155,6 +166,7 @@ void main() {
   late AppController controller;
   late Set<String> failPresence;
   late Set<String> signInRequired;
+  late Set<String> expired;
   late Set<String> refuseClear;
   late Map<String, Completer<void>> holdEvents;
   late List<TokenSet> signIns;
@@ -166,6 +178,7 @@ void main() {
     remindersAtFirstRead = null;
     failPresence = {};
     signInRequired = {};
+    expired = {};
     refuseClear = {};
     holdEvents = {};
     signIns = [];
@@ -177,6 +190,7 @@ void main() {
   Future<void> open(
     WidgetTester tester, {
     List<String> ids = const ['a', 'b'],
+    bool viewAll = false,
   }) async {
     final store = MemoryKeyValueStore();
     final list = AccountList(store);
@@ -184,6 +198,7 @@ void main() {
       await list.add(_account(id, _domains[id]!));
       tokens[id] = MemoryTokenStore(_tokens);
     }
+    if (!viewAll) await list.setViewed(ids.first);
     accounts = Accounts(
       store: store,
       tokenStoreFor: (id) {
@@ -212,6 +227,7 @@ void main() {
           second: id == 'b',
           failPresence: failPresence.contains(id),
           signInRequired: signInRequired.contains(id),
+          expired: () => expired.contains(id),
           beforeEvents: () => holdEvents[id]?.future,
           onUnreadEmails: () => remindersAtFirstRead ??=
               controller.inbox?.preferences.meetingReminders,
@@ -769,6 +785,138 @@ void main() {
 
       expect(accounts.viewed!.account.id, 'b');
       expect(controller.notificationToOpen.value, isNull);
+      await finish(tester);
+    });
+  });
+
+  group('all accounts', () {
+    LocalNotification reminderFor(String id) => LocalNotification(
+      id: 'blick.reminder.1',
+      title: 'Lunch',
+      body: 'Soon',
+      group: 'blick.reminders',
+      payload: {'account': id},
+    );
+
+    int unreadIn(Workday? workday) => workday!.summary!.totalUnreadEmails;
+
+    testWidgets('while viewing all, the workday merges every open inbox', (
+      tester,
+    ) async {
+      await open(tester, viewAll: true);
+
+      final workday = controller.workday;
+      expect(workday, isA<MergedWorkday>());
+      expect(controller.inbox, isNull);
+      expect(
+        unreadIn(workday),
+        unreadIn(inboxOf('a')) + unreadIn(inboxOf('b')),
+      );
+      final email = inboxOf('b').summary!.emails.first;
+      expect(workday!.accountIdOfEmail(email.id), 'b');
+
+      await accounts.view('a');
+      expect(controller.workday, same(inboxOf('a')));
+      await accounts.viewAll();
+      expect(controller.workday, isA<MergedWorkday>());
+      await finish(tester);
+    });
+
+    testWidgets('the merged workday is rebuilt when an account signs out', (
+      tester,
+    ) async {
+      await open(tester, viewAll: true);
+      final before = controller.workday!;
+      var heardAfterDispose = false;
+
+      sessionOf('b').signInRequired();
+      await tester.pump();
+
+      final after = controller.workday;
+      expect(after, isA<MergedWorkday>());
+      expect(after, isNot(same(before)));
+      expect(unreadIn(after), unreadIn(inboxOf('a')));
+      before.addListener(() => heardAfterDispose = true);
+      inboxOf('a').showTransientMessage('x', TransientKind.info);
+      expect(heardAfterDispose, isFalse);
+
+      sessionOf('a').signInRequired();
+      await tester.pump();
+      expect(controller.workday, isNull);
+      await finish(tester);
+    });
+
+    testWidgets('run acts on the merged workday while viewing all', (
+      tester,
+    ) async {
+      await open(tester, viewAll: true);
+      Workday? ranOn;
+      await controller.run((workday) async => ranOn = workday);
+      expect(ranOn, same(controller.workday));
+
+      expired = {'b'};
+      final email = inboxOf('b').summary!.emails.first;
+      final result = await controller.run((workday) async {
+        await workday.markUnread(email);
+        return true;
+      });
+      await tester.pump();
+
+      expect(result, isNull);
+      expect(sessionOf('b').state, SessionState.signedOut);
+      expect(sessionOf('a').state, SessionState.signedIn);
+      expect(controller.workday!.transientMessage, isNull);
+      await finish(tester);
+    });
+
+    testWidgets('guardInbox runs on that account and returns it to sign-in', (
+      tester,
+    ) async {
+      await open(tester, viewAll: true);
+      final email = inboxOf('b').summary!.emails.first;
+
+      await controller.guardInbox('a', (inbox) async {
+        expect(inbox, same(inboxOf('a')));
+      });
+      expired = {'b'};
+      await expectLater(
+        controller.guardInbox('b', (inbox) => inbox.markUnread(email)),
+        throwsA(isA<SignInRequired>()),
+      );
+      await tester.pump();
+
+      expect(sessionOf('b').state, SessionState.signedOut);
+      expect(sessionOf('a').state, SessionState.signedIn);
+      expect(controller.inboxFor('b'), isNull);
+      expect(controller.inboxFor('a'), same(inboxOf('a')));
+      await finish(tester);
+    });
+
+    testWidgets('a failure banner while viewing all shows on the workday', (
+      tester,
+    ) async {
+      failPresence = {'b'};
+      await open(tester, viewAll: true);
+
+      await controller.setPresence(Presence.busy);
+
+      expect(
+        controller.workday!.transientMessage?.text,
+        _l10n.presenceFailedFor('tailspin'),
+      );
+      await finish(tester);
+    });
+
+    testWidgets('a notification click while viewing all keeps all accounts', (
+      tester,
+    ) async {
+      await open(tester, viewAll: true);
+      final notification = reminderFor('b');
+
+      await controller.openNotification(notification);
+
+      expect(accounts.viewingAll, isTrue);
+      expect(controller.notificationToOpen.value, same(notification));
       await finish(tester);
     });
   });

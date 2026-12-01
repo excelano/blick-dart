@@ -37,8 +37,18 @@ class SummaryActions {
 
   Inbox get _inbox => controller.inbox!;
 
-  Future<void> _run(Future<void> Function(Inbox inbox) action) =>
+  Future<void> _run(Future<void> Function(Workday workday) action) =>
       controller.run(action);
+
+  /// Runs on the account a new message or meeting goes from: the viewed one,
+  /// or the first open one while viewing all accounts.
+  Future<T> _guardSender<T>(Future<T> Function(Inbox inbox) action) =>
+      controller.guardInbox(
+        (controller.accounts.viewed ?? controller.openInboxes.first.session)
+            .account
+            .id,
+        action,
+      );
 
   // Navigation
 
@@ -87,7 +97,7 @@ class SummaryActions {
             userDomain: _inbox.currentUserDomain,
             onClose: () => Navigator.of(context).pop(),
             onSend: (result) async {
-              await controller.guard((inbox) => _send(inbox, result));
+              await _send(result);
               if (context.mounted) Navigator.of(context).pop();
             },
           ),
@@ -96,34 +106,42 @@ class SummaryActions {
     ),
   );
 
-  Future<void> _send(Inbox inbox, ComposerResult result) =>
-      switch (result.intent) {
-        NewMessage() when result.mode == ComposerMode.chat => inbox.startChat(
-          result.to,
-          result.body,
-        ),
-        NewMessage() => inbox.sendNewEmail(
-          subject: result.subject,
-          body: result.body,
-          to: result.to,
-          cc: result.cc,
-          bcc: result.bcc,
-          attachments: result.attachments,
-        ),
-        ReplyEmail(:final emailId) => inbox.replyAllToEmail(
-          emailId,
-          result.body,
-          attachments: result.attachments,
-        ),
-        Forward(:final emailId) => inbox.forwardEmail(
-          emailId,
-          result.body,
-          result.to,
-          attachments: result.attachments,
-        ),
-        ReplyChat(:final chatId) => inbox.sendChatMessage(chatId, result.body),
-        EmailToChat() => inbox.startChat(result.to, result.body),
-      };
+  Future<void> _send(ComposerResult result) => switch (result.intent) {
+    NewMessage() when result.mode == ComposerMode.chat => _guardSender(
+      (inbox) => inbox.startChat(result.to, result.body),
+    ),
+    NewMessage() => _guardSender(
+      (inbox) => inbox.sendNewEmail(
+        subject: result.subject,
+        body: result.body,
+        to: result.to,
+        cc: result.cc,
+        bcc: result.bcc,
+        attachments: result.attachments,
+      ),
+    ),
+    ReplyEmail(:final emailId) => controller.guard(
+      (workday) => workday.replyAllToEmail(
+        emailId,
+        result.body,
+        attachments: result.attachments,
+      ),
+    ),
+    Forward(:final emailId) => controller.guard(
+      (workday) => workday.forwardEmail(
+        emailId,
+        result.body,
+        result.to,
+        attachments: result.attachments,
+      ),
+    ),
+    ReplyChat(:final chatId) => controller.guard(
+      (workday) => workday.sendChatMessage(chatId, result.body),
+    ),
+    EmailToChat() => _guardSender(
+      (inbox) => inbox.startChat(result.to, result.body),
+    ),
+  };
 
   void replyToEmail(BuildContext context, Email email) => compose(
     context,
@@ -212,10 +230,10 @@ class SummaryActions {
         now: controller.clock.value,
         currentUserMail: _inbox.currentUserMail,
         suggestions: _inbox.recipientSuggestions(),
-        loadAvailability: (attendees, start, end) => controller.guard(
+        loadAvailability: (attendees, start, end) => _guardSender(
           (inbox) => inbox.freeBusy(attendees, start: start, end: end),
         ),
-        onCreate: (request) => controller.guard(
+        onCreate: (request) => _guardSender(
           (inbox) => inbox.scheduleMeeting(
             subject: request.subject,
             notes: request.notes,

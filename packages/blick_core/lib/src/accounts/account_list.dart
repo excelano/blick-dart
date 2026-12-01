@@ -6,13 +6,15 @@ import 'dart:convert';
 import '../logic/key_value_store.dart';
 import 'account.dart';
 
-/// The signed-in accounts and the one being viewed, persisted in [_store].
+/// The signed-in accounts and the one being viewed, or [allAccountsView],
+/// persisted in [_store].
 class AccountList {
   AccountList(this._store)
     : _accounts = _read(_store),
       _viewedId = _store.getString(_viewedKey);
 
   static const accountsKey = 'blick.accounts';
+  static const allAccountsView = '*';
   static const _viewedKey = 'blick.viewedAccount';
 
   final KeyValueStore _store;
@@ -26,7 +28,11 @@ class AccountList {
   Future<void> add(Account account) async {
     _accounts = [..._accounts, account];
     await _writeAccounts();
-    if (_viewedId == null) await setViewed(account.id);
+    if (_viewedId == null) {
+      await setViewed(account.id);
+    } else if (_accounts.length == 2) {
+      await setViewed(allAccountsView);
+    }
   }
 
   Future<void> remove(String id) async {
@@ -35,13 +41,11 @@ class AccountList {
         if (account.id != id) account,
     ];
     await _writeAccounts();
-    if (_viewedId == id) {
-      if (_accounts.isEmpty) {
-        _viewedId = null;
-        await _store.remove(_viewedKey);
-      } else {
-        await setViewed(_accounts.first.id);
-      }
+    if (_accounts.isEmpty) {
+      _viewedId = null;
+      await _store.remove(_viewedKey);
+    } else if (_viewedId == id || _accounts.length == 1) {
+      await setViewed(_accounts.first.id);
     }
   }
 

@@ -82,24 +82,67 @@ void main() {
     accounts = build();
   });
 
-  test(
-    'adding a second account keeps the first and views the new one',
-    () async {
-      signIns = [_tokensFor('a'), _tokensFor('b', domain: 'fabrikam.com')];
-      await accounts.add();
-      final firstId = accounts.viewed!.account.id;
-      await accounts.add(clientId: 'client', tenantId: 'tenant');
+  test('adding a second account views all accounts', () async {
+    signIns = [_tokensFor('a'), _tokensFor('b', domain: 'fabrikam.com')];
+    await accounts.add();
+    final firstId = accounts.viewed!.account.id;
+    expect(accounts.viewingAll, isFalse);
+    await accounts.add(clientId: 'client', tenantId: 'tenant');
 
-      expect(accounts.sessions, hasLength(2));
-      expect(accounts.viewed!.account.id, isNot(firstId));
-      expect(accounts.viewed!.account.registration.clientId, 'client');
-      expect(accounts.viewed!.state, SessionState.signedIn);
-      expect(accounts.sessions.first.account.id, firstId);
-      expect(accounts.adding, isFalse);
-      expect(accounts.addError, isNull);
-      expect(AccountList(store).viewedId, accounts.viewed!.account.id);
-    },
-  );
+    expect(accounts.sessions, hasLength(2));
+    expect(accounts.viewingAll, isTrue);
+    expect(accounts.viewed, isNull);
+    expect(accounts.sessions.first.account.id, firstId);
+    expect(accounts.sessions.last.account.registration.clientId, 'client');
+    expect(accounts.sessions.last.state, SessionState.signedIn);
+    expect(accounts.adding, isFalse);
+    expect(accounts.addError, isNull);
+    expect(AccountList(store).viewedId, AccountList.allAccountsView);
+  });
+
+  test('adding a third account while viewing one views the new one', () async {
+    signIns = [
+      _tokensFor('a'),
+      _tokensFor('b', domain: 'fabrikam.com'),
+      _tokensFor('c', domain: 'tailspin.com'),
+    ];
+    await accounts.add();
+    await accounts.add();
+    await accounts.view(accounts.sessions.first.account.id);
+    await accounts.add();
+
+    expect(accounts.viewed!.account.id, accounts.sessions.last.account.id);
+  });
+
+  test('viewAll and view switch between all accounts and one', () async {
+    signIns = [_tokensFor('a'), _tokensFor('b', domain: 'fabrikam.com')];
+    await accounts.add();
+    await accounts.add();
+    final second = accounts.sessions.last;
+    var notified = 0;
+    accounts.addListener(() => notified++);
+
+    await accounts.view(second.account.id);
+    expect(accounts.viewingAll, isFalse);
+    expect(accounts.viewed, same(second));
+
+    await accounts.viewAll();
+    expect(accounts.viewingAll, isTrue);
+    expect(accounts.viewed, isNull);
+    expect(notified, 2);
+  });
+
+  test('removing down to one account views it', () async {
+    signIns = [_tokensFor('a'), _tokensFor('b', domain: 'fabrikam.com')];
+    await accounts.add();
+    await accounts.add();
+    final second = accounts.sessions.last;
+
+    await accounts.remove(accounts.sessions.first.account.id);
+
+    expect(accounts.viewingAll, isFalse);
+    expect(accounts.viewed, same(second));
+  });
 
   test(
     'adding an identity already present is refused and writes nothing',
@@ -260,7 +303,7 @@ void main() {
     expect(accounts.labelFor(first), isNull);
     await accounts.add();
     expect(accounts.labelFor(first), 'contoso');
-    expect(accounts.labelFor(accounts.viewed!.account.id), 'fabrikam');
+    expect(accounts.labelFor(accounts.sessions.last.account.id), 'fabrikam');
   });
   test('a viewed id that matches no account views the first one', () async {
     signIns = [_tokensFor('a'), _tokensFor('b', domain: 'fabrikam.com')];

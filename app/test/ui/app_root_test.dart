@@ -102,6 +102,42 @@ void main() {
     await finish(tester, controller);
   });
 
+  testWidgets('viewing all accounts shows the summary while one is signed '
+      'out', (tester) async {
+    final accounts = await loadAccounts(
+      [testAccount(northwind), testAccount(tailspin)],
+      signedOut: {northwind},
+      viewAll: true,
+    );
+    final controller = await pumpRoot(tester, accounts);
+
+    expect(find.byType(SummaryScreen), findsOneWidget);
+    expect(find.byType(SignInScreen), findsNothing);
+
+    await accounts.view(northwind);
+    await tester.pumpAndSettle();
+    expect(find.byType(SignInScreen), findsOneWidget);
+    expect(find.text('alex.morgan@$northwind'), findsOneWidget);
+
+    await finish(tester, controller);
+  });
+
+  testWidgets('viewing all accounts with every one signed out shows the '
+      "first one's reconnect screen", (tester) async {
+    final accounts = await loadAccounts(
+      [testAccount(northwind), testAccount(tailspin)],
+      signedOut: {northwind, tailspin},
+      viewAll: true,
+    );
+    final controller = await pumpRoot(tester, accounts);
+
+    expect(find.byType(SignInScreen), findsOneWidget);
+    expect(find.text('alex.morgan@$northwind'), findsOneWidget);
+    expect(find.byType(AccountFilter), findsOneWidget);
+
+    await finish(tester, controller);
+  });
+
   testWidgets('viewing another account closes the screens over the summary', (
     tester,
   ) async {
