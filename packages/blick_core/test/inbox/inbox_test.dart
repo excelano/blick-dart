@@ -407,12 +407,12 @@ void main() {
       final inbox = makeInbox();
       await inbox.refresh();
       await inbox.remind(original, at(16));
-      expect(notifier.emailReminders.keys, ['blick.reminder.e1']);
+      expect(notifier.scheduled.keys, ['blick.reminder.e1']);
 
       await inbox.archiveEmail(original);
 
       expect(inbox.reminders, {'moved-1': at(16)});
-      expect(notifier.emailReminders.keys, ['blick.reminder.moved-1']);
+      expect(notifier.scheduled.keys, ['blick.reminder.moved-1']);
       expect(makeInbox().reminders, {
         'moved-1': DateTime.fromMillisecondsSinceEpoch(
           at(16).millisecondsSinceEpoch,

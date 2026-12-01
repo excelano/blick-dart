@@ -51,7 +51,7 @@ class RecordingNotifier implements Notifier {
   @override
   Future<void> cancelDailyBrief() async {}
   @override
-  Future<void> schedule(LocalNotification reminder) async {}
+  Future<void> schedule(LocalNotification notification) async {}
   @override
   Future<void> cancel(String id) async {}
   @override

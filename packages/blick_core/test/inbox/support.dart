@@ -226,7 +226,8 @@ class FakeNotifier implements Notifier {
   List<LocalNotification>? meetingReminders;
   final List<List<LocalNotification>> shown = [];
   LocalNotification? brief;
-  final Map<String, LocalNotification> emailReminders = {};
+  final Map<String, LocalNotification> scheduled = {};
+  final List<String> cancelledIds = [];
   int cancelAllCount = 0;
   int rearmCount = 0;
 
@@ -250,11 +251,14 @@ class FakeNotifier implements Notifier {
   Future<void> cancelDailyBrief() async => brief = null;
 
   @override
-  Future<void> schedule(LocalNotification reminder) async =>
-      emailReminders[reminder.id] = reminder;
+  Future<void> schedule(LocalNotification notification) async =>
+      scheduled[notification.id] = notification;
 
   @override
-  Future<void> cancel(String id) async => emailReminders.remove(id);
+  Future<void> cancel(String id) async {
+    cancelledIds.add(id);
+    scheduled.remove(id);
+  }
 
   @override
   Future<void> rearm() async => rearmCount++;
@@ -264,7 +268,7 @@ class FakeNotifier implements Notifier {
     cancelAllCount++;
     meetingReminders = null;
     brief = null;
-    emailReminders.clear();
+    scheduled.clear();
   }
 }
 
@@ -295,7 +299,7 @@ class FailingNotifier implements Notifier {
   Future<void> cancelDailyBrief() async => _fail();
 
   @override
-  Future<void> schedule(LocalNotification reminder) async => _fail();
+  Future<void> schedule(LocalNotification notification) async => _fail();
 
   @override
   Future<void> cancel(String id) async => _fail();

@@ -11,7 +11,7 @@ const List<String> inboxStoreKeys = [
   'focusPresence',
   'automaticPresenceExpiry',
   'showingAllEmails',
-  'emailReminders',
+  'scheduled',
   'newMessageTracker',
 ];
 

@@ -29,7 +29,7 @@ void main() {
   test('ids, payload and title carry the account', () async {
     await a.schedule(notification('blick.reminder.e1'));
 
-    final scheduled = inner.emailReminders['blick.reminder.e1@A']!;
+    final scheduled = inner.scheduled['blick.reminder.e1@A']!;
     expect(scheduled.title, 'contoso: Standup');
     expect(scheduled.payload, {'joinUrl': 'https://join', 'account': 'A'});
   });
@@ -37,7 +37,7 @@ void main() {
   test('no label leaves the title alone', () async {
     await b.schedule(notification('blick.reminder.e1'));
 
-    expect(inner.emailReminders['blick.reminder.e1@B']!.title, 'Standup');
+    expect(inner.scheduled['blick.reminder.e1@B']!.title, 'Standup');
   });
 
   test('meeting reminders replace only this account\'s', () async {
@@ -45,7 +45,7 @@ void main() {
     await b.scheduleMeetingReminders([notification('m1')]);
     await a.scheduleMeetingReminders([notification('m3')]);
 
-    expect(inner.emailReminders.keys, unorderedEquals(['m3@A', 'm1@B']));
+    expect(inner.scheduled.keys, unorderedEquals(['m3@A', 'm1@B']));
   });
 
   test('clearMeetingReminders cancels this account\'s meetings', () async {
@@ -53,7 +53,7 @@ void main() {
     await b.scheduleMeetingReminders([notification('m1')]);
     await a.clearMeetingReminders();
 
-    expect(inner.emailReminders.keys, ['m1@B']);
+    expect(inner.scheduled.keys, ['m1@B']);
   });
 
   test('cancelAll cancels only this account\'s notifications', () async {
@@ -62,14 +62,22 @@ void main() {
     await b.schedule(notification('blick.reminder.e1'));
     await a.cancelAll();
 
-    expect(inner.emailReminders.keys, ['blick.reminder.e1@B']);
+    expect(inner.scheduled.keys, ['blick.reminder.e1@B']);
+  });
+
+  test('cancelAll withdraws this account\'s shown nudges only', () async {
+    await a.showNewMessages([notification('n1')]);
+    await b.showNewMessages([notification('n1')]);
+    await a.cancelAll();
+
+    expect(inner.cancelledIds, ['n1@A']);
   });
 
   test('cancel maps the inbox id to the scheduled id', () async {
     await a.schedule(notification('blick.reminder.e1'));
     await a.cancel('blick.reminder.e1');
 
-    expect(inner.emailReminders, isEmpty);
+    expect(inner.scheduled, isEmpty);
   });
 
   test('the daily brief and rearm forward to the inner', () async {

@@ -60,8 +60,11 @@ class AccountNotifier implements Notifier {
   }
 
   @override
-  Future<void> showNewMessages(List<LocalNotification> nudges) =>
-      _inner.showNewMessages(nudges.map(_scoped).toList());
+  Future<void> showNewMessages(List<LocalNotification> nudges) {
+    final scoped = nudges.map(_scoped).toList();
+    _scheduledIds.addAll(scoped.map((n) => n.id));
+    return _inner.showNewMessages(scoped);
+  }
 
   @override
   Future<void> scheduleDailyBrief(LocalNotification brief) =>
