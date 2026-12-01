@@ -30,11 +30,12 @@ class Accounts extends ChangeNotifier {
 
   List<Session> get sessions => List.unmodifiable(_sessions);
 
+  /// The viewed account, or the first when the stored choice matches none.
   Session? get viewed {
     for (final session in _sessions) {
       if (session.account.id == _list.viewedId) return session;
     }
-    return null;
+    return _sessions.firstOrNull;
   }
 
   bool get adding => _adding;
@@ -84,6 +85,11 @@ class Accounts extends ChangeNotifier {
 
   void cancelAdd() => _cancelAdd?.complete();
 
+  void clearAddError() {
+    _addError = null;
+    notifyListeners();
+  }
+
   /// Clears the account's tokens and stored data and drops its session; the
   /// caller ends whatever else runs for it.
   Future<void> remove(String id) async {
@@ -92,6 +98,7 @@ class Accounts extends ChangeNotifier {
     await _list.remove(id);
     final index = _sessions.indexWhere((s) => s.account.id == id);
     if (index >= 0) _sessions.removeAt(index).dispose();
+    if (_sessions.isEmpty) _addError = null;
     notifyListeners();
   }
 

@@ -262,4 +262,38 @@ void main() {
     expect(accounts.labelFor(first), 'contoso');
     expect(accounts.labelFor(accounts.viewed!.account.id), 'fabrikam');
   });
+  test('a viewed id that matches no account views the first one', () async {
+    signIns = [_tokensFor('a'), _tokensFor('b', domain: 'fabrikam.com')];
+    await accounts.add();
+    await accounts.add();
+    final firstId = accounts.sessions.first.account.id;
+    await store.setString('blick.viewedAccount', 'gone');
+
+    final reloaded = build();
+    await reloaded.load();
+    expect(reloaded.viewed!.account.id, firstId);
+  });
+
+  test('clearAddError clears the add error and notifies', () async {
+    signIns = [_tokens()];
+    await accounts.add();
+    var notified = 0;
+    accounts.addListener(() => notified++);
+
+    accounts.clearAddError();
+
+    expect(accounts.addError, isNull);
+    expect(notified, 1);
+  });
+
+  test('removing the last account clears the add error', () async {
+    signIns = [_tokensFor('a'), _tokensFor('a')];
+    await accounts.add();
+    await accounts.add();
+    expect(accounts.addError, isNotNull);
+
+    await accounts.remove(accounts.sessions.single.account.id);
+
+    expect(accounts.addError, isNull);
+  });
 }
