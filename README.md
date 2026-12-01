@@ -16,7 +16,7 @@ That installs the `blick-desktop` program and a launcher named Blick. `sudo apt 
 
 ## Signing in
 
-Blick signs in through your web browser with your work or school Microsoft account, and the browser hands the sign-in back to Blick on this computer. It asks for the same permissions as the iOS app, so an organization that has approved Blick for the phone has approved it here too; one that requires an administrator's approval first can follow the [IT approval guide](https://github.com/excelano/blick-ios/blob/main/IT-APPROVAL.md) in the iOS repository. Settings also takes the client ID and tenant ID of your own Azure app registration in place of the published one, and resets to the published one; your registration needs `http://localhost` as a redirect URI under Mobile and desktop applications.
+Blick signs in through your web browser with your work or school Microsoft account, and the browser hands the sign-in back to Blick on this computer. It asks for the same permissions as the iOS app, so an organization that has approved Blick for the phone has approved it here too; one that requires an administrator's approval first can follow the [IT approval guide](https://github.com/excelano/blick-ios/blob/main/IT-APPROVAL.md) in the iOS repository. Blick holds several work or school accounts at once: Settings → Accounts adds one through the same browser sign-in and removes one,, and the summary has a menu for switching between them. Each account's sign-in is stored separately in your desktop's Secret Service. An account can use the client ID and tenant ID of your own Azure app registration in place of the published one, entered when you add it; your registration needs `http://localhost` as a redirect URI under Mobile and desktop applications.
 
 ## Using it
 
