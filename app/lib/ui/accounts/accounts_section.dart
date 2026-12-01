@@ -9,6 +9,7 @@ import '../../l10n/app_localizations.dart';
 import '../../state/accounts.dart';
 import '../../state/session.dart';
 import 'add_account_dialog.dart';
+import 'remove_account_dialog.dart';
 import 'session_error_text.dart';
 
 /// The accounts in Blick, each with its sign-in and removal, and a way to
@@ -26,27 +27,10 @@ class AccountsSection extends StatelessWidget {
   final ValueChanged<String> onRemove;
 
   Future<void> _confirmRemove(BuildContext context, Session session) async {
-    final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.removeAccountConfirm(session.account.address)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: Text(l10n.removeAccount),
-          ),
-        ],
-      ),
-    );
-    if (confirmed ?? false) onRemove(session.account.id);
+    final address = session.account.address;
+    if (await confirmRemoveAccount(context, address)) {
+      onRemove(session.account.id);
+    }
   }
 
   @override

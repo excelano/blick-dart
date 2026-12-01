@@ -198,17 +198,20 @@ void main() {
     expect(corrupt.cleared, isTrue);
     expect(AccountList(store).accounts, isEmpty);
   });
-  test('a keyring that cannot be read skips migration for this launch', () async {
-    final locked = _UnreadableTokenStore(StateError('keyring locked'));
-    await store.setString('blick.customClientId', 'client');
-    await migrateSingleAccount(
-      store: store,
-      legacyTokens: locked,
-      tokenStoreFor: (id) => MemoryTokenStore(),
-    );
+  test(
+    'a keyring that cannot be read skips migration for this launch',
+    () async {
+      final locked = _UnreadableTokenStore(StateError('keyring locked'));
+      await store.setString('blick.customClientId', 'client');
+      await migrateSingleAccount(
+        store: store,
+        legacyTokens: locked,
+        tokenStoreFor: (id) => MemoryTokenStore(),
+      );
 
-    expect(locked.cleared, isFalse);
-    expect(store.getString(AccountList.accountsKey), isNull);
-    expect(store.getString('blick.customClientId'), 'client');
-  });
+      expect(locked.cleared, isFalse);
+      expect(store.getString(AccountList.accountsKey), isNull);
+      expect(store.getString('blick.customClientId'), 'client');
+    },
+  );
 }

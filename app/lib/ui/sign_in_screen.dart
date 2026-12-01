@@ -1,6 +1,9 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+
+import 'package:blick_core/blick_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
@@ -9,15 +12,30 @@ import '../state/accounts.dart';
 import '../state/session.dart';
 import 'accounts/account_filter.dart';
 import 'accounts/add_account_dialog.dart';
+import 'accounts/remove_account_dialog.dart';
 import 'accounts/session_error_text.dart';
 
 /// Signs in the first account, or with [session] given, signs that account
-/// in again.
+/// in again or removes it.
 class SignInScreen extends StatelessWidget {
-  const SignInScreen({super.key, required this.accounts, this.session});
+  const SignInScreen({
+    super.key,
+    required this.accounts,
+    required this.onRemove,
+    this.session,
+  });
 
   final Accounts accounts;
   final Session? session;
+
+  /// Removes the account with this id, after the user has confirmed.
+  final ValueChanged<String> onRemove;
+
+  Future<void> _confirmRemove(BuildContext context, Account account) async {
+    if (await confirmRemoveAccount(context, account.address)) {
+      onRemove(account.id);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,8 +47,8 @@ class SignInScreen extends StatelessWidget {
         title: session == null ? null : AccountFilter(accounts: accounts),
         actions: [
           IconButton(
-            tooltip: l10n.settings,
-            icon: const Icon(Icons.settings),
+            tooltip: l10n.addAccount,
+            icon: const Icon(Icons.person_add_alt),
             onPressed: () => showAddAccountDialog(context, accounts),
           ),
         ],
@@ -66,7 +84,12 @@ class SignInScreen extends StatelessWidget {
                     onPressed: session?.cancelSignIn ?? accounts.cancelAdd,
                     child: Text(l10n.cancel),
                   ),
-                ],
+                ] else if (session != null)
+                  TextButton(
+                    onPressed: () =>
+                        unawaited(_confirmRemove(context, session.account)),
+                    child: Text(l10n.removeAccount),
+                  ),
                 if (error != null) ...[
                   const SizedBox(height: 12),
                   SessionErrorText(

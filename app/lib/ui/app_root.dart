@@ -1,6 +1,8 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+
 import 'package:blick_core/blick_core.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -70,6 +72,10 @@ class _AppRootState extends State<AppRoot> {
 
   @override
   Widget build(BuildContext context) => _inbox == null
-      ? SignInScreen(accounts: widget.controller.accounts, session: _viewed)
+      ? SignInScreen(
+          accounts: widget.controller.accounts,
+          session: _viewed,
+          onRemove: (id) => unawaited(widget.controller.removeAccount(id)),
+        )
       : SummaryScreen(controller: widget.controller);
 }

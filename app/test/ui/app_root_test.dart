@@ -206,4 +206,21 @@ void main() {
     );
     await finish(tester, controller);
   });
+  testWidgets('a lone expired account can be removed from the reconnect '
+      'screen', (tester) async {
+    final accounts = await loadAccounts(
+      [testAccount(northwind)],
+      signedOut: {northwind},
+    );
+    final controller = await pumpRoot(tester, accounts);
+
+    await tester.tap(find.text(_l10n.removeAccount));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_l10n.removeAccount).last);
+    await tester.pumpAndSettle();
+
+    expect(accounts.sessions, isEmpty);
+    expect(find.text(_l10n.appTagline), findsOneWidget);
+    await finish(tester, controller);
+  });
 }

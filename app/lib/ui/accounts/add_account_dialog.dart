@@ -7,11 +7,14 @@ import '../../l10n/app_localizations.dart';
 import '../../state/accounts.dart';
 import 'session_error_text.dart';
 
-Future<void> showAddAccountDialog(BuildContext context, Accounts accounts) =>
-    showDialog<void>(
-      context: context,
-      builder: (_) => AddAccountDialog(accounts: accounts),
-    );
+/// Opens the dialog without the error an earlier attempt left.
+Future<void> showAddAccountDialog(BuildContext context, Accounts accounts) {
+  accounts.clearAddError();
+  return showDialog<void>(
+    context: context,
+    builder: (_) => AddAccountDialog(accounts: accounts),
+  );
+}
 
 /// Signs in another account, with the published registration or one whose
 /// client and tenant ID the user supplies. Closes once the account is added.
