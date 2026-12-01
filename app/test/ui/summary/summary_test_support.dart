@@ -74,9 +74,9 @@ class QuietNotifier implements Notifier {
   @override
   Future<void> cancelDailyBrief() async {}
   @override
-  Future<void> scheduleEmailReminder(LocalNotification reminder) async {}
+  Future<void> schedule(LocalNotification reminder) async {}
   @override
-  Future<void> cancelEmailReminder(String id) async {}
+  Future<void> cancel(String id) async {}
   @override
   Future<void> rearm() async {}
   @override

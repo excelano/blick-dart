@@ -118,11 +118,10 @@ class DesktopNotifier implements Notifier {
   Future<void> cancelDailyBrief() => _cancelGroup(_briefGroup);
 
   @override
-  Future<void> scheduleEmailReminder(LocalNotification reminder) =>
-      _schedule(reminder);
+  Future<void> schedule(LocalNotification reminder) => _schedule(reminder);
 
   @override
-  Future<void> cancelEmailReminder(String id) => _cancel(numericId(id));
+  Future<void> cancel(String id) => _cancel(numericId(id));
 
   @override
   Future<void> rearm() async {

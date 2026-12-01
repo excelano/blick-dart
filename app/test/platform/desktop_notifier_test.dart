@@ -98,7 +98,7 @@ void main() {
 
   test('a notification due now or without a time shows at once', () async {
     await notifier.showNewMessages([note('blick.message.mail.e1')]);
-    await notifier.scheduleEmailReminder(
+    await notifier.schedule(
       note('blick.reminder.e2', fireAt: now.subtract(const Duration(hours: 1))),
     );
 
@@ -118,7 +118,7 @@ void main() {
   });
 
   test('a future notification waits on a timer and then shows', () async {
-    await notifier.scheduleEmailReminder(
+    await notifier.schedule(
       note('blick.reminder.e1', fireAt: now.add(const Duration(minutes: 5))),
     );
 
@@ -134,10 +134,10 @@ void main() {
   });
 
   test('scheduling the same id again replaces its timer', () async {
-    await notifier.scheduleEmailReminder(
+    await notifier.schedule(
       note('blick.reminder.e1', fireAt: now.add(const Duration(minutes: 5))),
     );
-    await notifier.scheduleEmailReminder(
+    await notifier.schedule(
       note('blick.reminder.e1', fireAt: now.add(const Duration(hours: 2))),
     );
 
@@ -147,11 +147,11 @@ void main() {
   });
 
   test('cancel stops the timer and withdraws the notification', () async {
-    await notifier.scheduleEmailReminder(
+    await notifier.schedule(
       note('blick.reminder.e1', fireAt: now.add(const Duration(minutes: 5))),
     );
 
-    await notifier.cancelEmailReminder('blick.reminder.e1');
+    await notifier.cancel('blick.reminder.e1');
 
     expect(timers.single.cancelled, isTrue);
     expect(plugin.cancelled, [DesktopNotifier.numericId('blick.reminder.e1')]);
@@ -163,9 +163,7 @@ void main() {
       note('blick.meeting.m1', group: 'blick.meeting', fireAt: later),
       note('blick.meeting.m2', group: 'blick.meeting', fireAt: later),
     ]);
-    await notifier.scheduleEmailReminder(
-      note('blick.reminder.e1', fireAt: later),
-    );
+    await notifier.schedule(note('blick.reminder.e1', fireAt: later));
 
     await notifier.scheduleMeetingReminders([
       note('blick.meeting.m2', group: 'blick.meeting', fireAt: later),
@@ -178,7 +176,7 @@ void main() {
   });
 
   test('rearm times pending notifications again from the wall clock', () async {
-    await notifier.scheduleEmailReminder(
+    await notifier.schedule(
       note('blick.reminder.e1', fireAt: now.add(const Duration(minutes: 25))),
     );
 
@@ -206,7 +204,7 @@ void main() {
         expiresAt: now.add(const Duration(minutes: 3)),
       ),
     ]);
-    await notifier.scheduleEmailReminder(
+    await notifier.schedule(
       note('blick.reminder.e1', fireAt: now.add(const Duration(minutes: 4))),
     );
 
@@ -283,7 +281,7 @@ void main() {
     final quiet = await started(dead);
 
     await quiet.showNewMessages([note('blick.message.mail.e1')]);
-    await quiet.scheduleEmailReminder(
+    await quiet.schedule(
       note('blick.reminder.e1', fireAt: now.add(const Duration(minutes: 5))),
     );
     await quiet.cancelAll();

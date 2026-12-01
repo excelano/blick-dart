@@ -54,11 +54,11 @@ abstract interface class Notifier {
 
   Future<void> cancelDailyBrief();
 
-  /// Schedules [reminder], replacing a pending one with the same id. A throw
-  /// reports that the reminder could not be set.
-  Future<void> scheduleEmailReminder(LocalNotification reminder);
+  /// Schedules [notification], replacing a pending one with the same id. A
+  /// throw reports that it could not be set.
+  Future<void> schedule(LocalNotification notification);
 
-  Future<void> cancelEmailReminder(String id);
+  Future<void> cancel(String id);
 
   /// Times every pending notification again from its [LocalNotification.fireAt]
   /// on the wall clock, after the clock jumped (a suspend and resume). One

@@ -233,7 +233,7 @@ mixin _MailActions on _InboxCore {
   /// Schedules a reminder of [email] at [date], replacing any earlier one.
   Future<void> remind(Email email, DateTime date) async {
     final reminder = _emailReminder(email, date);
-    if (!await _notify(() => _notifier.scheduleEmailReminder(reminder))) {
+    if (!await _notify(() => _notifier.schedule(reminder))) {
       showTransientMessage("Couldn't set a reminder.", TransientKind.error);
       return;
     }
@@ -249,7 +249,7 @@ mixin _MailActions on _InboxCore {
   Future<void> cancelReminder(String emailId) async {
     final reminder = _reminders.remove(emailId);
     if (reminder == null) return;
-    await _notify(() => _notifier.cancelEmailReminder(reminder.id));
+    await _notify(() => _notifier.cancel(reminder.id));
     await _saveReminders();
     _changed();
   }
@@ -261,7 +261,7 @@ mixin _MailActions on _InboxCore {
     final before = _reminders.length;
     _reminders.removeWhere((_, reminder) => !reminder.fireAt!.isAfter(now));
     for (final reminder in _reminders.values) {
-      await _notify(() => _notifier.scheduleEmailReminder(reminder));
+      await _notify(() => _notifier.schedule(reminder));
     }
     if (_reminders.length != before) {
       await _saveReminders();
@@ -273,9 +273,9 @@ mixin _MailActions on _InboxCore {
   Future<void> _followReminder(Email email, String newId) async {
     final reminder = _reminders.remove(email.id);
     if (reminder == null) return;
-    await _notify(() => _notifier.cancelEmailReminder(reminder.id));
+    await _notify(() => _notifier.cancel(reminder.id));
     final moved = _emailReminder(email.copyWith(id: newId), reminder.fireAt!);
-    if (await _notify(() => _notifier.scheduleEmailReminder(moved))) {
+    if (await _notify(() => _notifier.schedule(moved))) {
       _reminders[newId] = moved;
     } else {
       showTransientMessage("Couldn't set a reminder.", TransientKind.error);

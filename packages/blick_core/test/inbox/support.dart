@@ -250,12 +250,11 @@ class FakeNotifier implements Notifier {
   Future<void> cancelDailyBrief() async => brief = null;
 
   @override
-  Future<void> scheduleEmailReminder(LocalNotification reminder) async =>
+  Future<void> schedule(LocalNotification reminder) async =>
       emailReminders[reminder.id] = reminder;
 
   @override
-  Future<void> cancelEmailReminder(String id) async =>
-      emailReminders.remove(id);
+  Future<void> cancel(String id) async => emailReminders.remove(id);
 
   @override
   Future<void> rearm() async => rearmCount++;
@@ -296,11 +295,10 @@ class FailingNotifier implements Notifier {
   Future<void> cancelDailyBrief() async => _fail();
 
   @override
-  Future<void> scheduleEmailReminder(LocalNotification reminder) async =>
-      _fail();
+  Future<void> schedule(LocalNotification reminder) async => _fail();
 
   @override
-  Future<void> cancelEmailReminder(String id) async => _fail();
+  Future<void> cancel(String id) async => _fail();
 
   @override
   Future<void> rearm() async => _fail();

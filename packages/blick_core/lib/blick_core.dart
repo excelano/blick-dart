@@ -7,6 +7,7 @@ library;
 
 export 'src/accounts/account.dart';
 export 'src/accounts/account_list.dart';
+export 'src/accounts/account_notifier.dart';
 export 'src/accounts/id_token.dart';
 export 'src/accounts/namespaced_store.dart';
 export 'src/auth/auth_session.dart';
