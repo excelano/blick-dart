@@ -35,6 +35,8 @@ String trayTooltip(AppLocalizations l10n, Iterable<Inbox> inboxes) =>
       ),
     );
 
+/// The presence submenu reads the [viewed] inbox, or the first of [inboxes]
+/// while the viewed account is signed out.
 List<TrayMenuItem> trayMenu(
   AppLocalizations l10n, {
   required Iterable<Inbox> inboxes,
@@ -52,8 +54,9 @@ List<TrayMenuItem> trayMenu(
     final url? => Uri.tryParse(url),
     null => null,
   };
-  final presence = viewed?.currentPresence ?? Presence.unknown;
-  final outOfOffice = viewed?.isOutOfOffice ?? false;
+  final shown = viewed ?? inboxes.firstOrNull;
+  final presence = shown?.currentPresence ?? Presence.unknown;
+  final outOfOffice = shown?.isOutOfOffice ?? false;
   return [
     if (meeting != null)
       TrayMenuItem(
@@ -73,7 +76,7 @@ List<TrayMenuItem> trayMenu(
     const TrayMenuItem.separator(),
     TrayMenuItem(
       label: l10n.trayPresence,
-      enabled: viewed != null,
+      enabled: shown != null,
       children: [
         for (final state in Presence.settableStates)
           TrayMenuItem(

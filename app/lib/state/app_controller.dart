@@ -164,23 +164,27 @@ class AppController extends ChangeNotifier {
 
   /// Views the account a clicked notification belongs to and hands the
   /// notification to the summary; one whose account was removed opens
-  /// nothing.
+  /// nothing, and one whose account is signed out only views it.
   Future<void> openNotification(LocalNotification notification) async {
     final id = notification.payload['account'];
-    if (!accounts.sessions.any((session) => session.account.id == id)) return;
-    await accounts.view(id!);
-    notificationToOpen.value = notification;
+    final session = accounts.sessions
+        .where((session) => session.account.id == id)
+        .firstOrNull;
+    if (session == null) return;
+    await accounts.view(session.account.id);
+    if (_signedIn(session)) notificationToOpen.value = notification;
   }
 
   Future<void> setPresence(Presence presence) =>
       _everyAccount((inbox) => inbox.setPresence(presence));
 
   /// Turns Out of Office on every account to the opposite of the viewed
-  /// account's.
+  /// account's, or of the first open inbox's while the viewed account is
+  /// signed out.
   Future<void> toggleOutOfOffice() async {
-    final viewed = inbox;
-    if (viewed == null) return;
-    final on = !viewed.isOutOfOffice;
+    final shown = inbox ?? openInboxes.firstOrNull?.inbox;
+    if (shown == null) return;
+    final on = !shown.isOutOfOffice;
     await _everyAccount((inbox) => inbox.setOutOfOffice(on));
   }
 

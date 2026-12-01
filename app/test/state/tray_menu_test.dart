@@ -174,4 +174,20 @@ void main() {
       );
     }
   });
+  test('with the viewed account signed out, presence reads the first open '
+      'inbox', () async {
+    final first = await refreshedInbox();
+    final second = await refreshedInbox(second: true);
+    await first.setOutOfOffice(true);
+    final presence = trayMenu(
+      l10n,
+      inboxes: [first, second],
+      viewed: null,
+      now: now,
+      actions: actions,
+    )[3];
+
+    expect(presence.enabled, isTrue);
+    expect(presence.children[6].checked, isTrue);
+  });
 }

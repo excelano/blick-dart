@@ -738,5 +738,38 @@ void main() {
       expect(controller.notificationToOpen.value, isNull);
       await finish(tester);
     });
+
+    testWidgets('with the viewed account signed out, Out of Office follows '
+        'the first open inbox', (tester) async {
+      await open(tester);
+      sessionOf('a').signInRequired();
+      await tester.pump();
+
+      await controller.toggleOutOfOffice();
+
+      expect(inboxOf('b').isOutOfOffice, isTrue);
+      await finish(tester);
+    });
+
+    testWidgets('a notification for a signed-out account views it and opens '
+        'nothing', (tester) async {
+      await open(tester);
+      sessionOf('b').signInRequired();
+      await tester.pump();
+
+      await controller.openNotification(
+        LocalNotification(
+          id: 'blick.reminder.1',
+          title: 'Lunch',
+          body: 'Soon',
+          group: 'blick.reminders',
+          payload: {'account': 'b'},
+        ),
+      );
+
+      expect(accounts.viewed!.account.id, 'b');
+      expect(controller.notificationToOpen.value, isNull);
+      await finish(tester);
+    });
   });
 }
