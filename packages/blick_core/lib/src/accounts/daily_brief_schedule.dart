@@ -12,9 +12,10 @@ import '../model/meeting.dart';
 /// Schedules the one morning brief for its next time from every account's
 /// meetings that day and unread counts, or cancels it when the setting is
 /// off. [notifier] is the shared one, not an account's. A source's [label]
-/// tags its meetings when the brief names the first one. A source whose
-/// calendar read fails adds no meetings; one with no summary yet adds
-/// nothing, and with none the brief is not scheduled.
+/// tags its meetings when the brief names the first one. A source with no
+/// summary yet, or whose calendar read fails or throws (an expired sign-in
+/// included), contributes nothing, unread counts too; with no source left
+/// the brief is not scheduled.
 Future<void> scheduleDailyBrief({
   required Notifier notifier,
   required InboxPreferences preferences,
@@ -23,8 +24,6 @@ Future<void> scheduleDailyBrief({
 }) async {
   await notifier.cancelDailyBrief();
   if (!preferences.morningBrief) return;
-  final summaries = [for (final source in sources) ?source.inbox.summary];
-  if (summaries.isEmpty) return;
   final fire = DailyBrief.nextFireDate(
     now: now,
     minuteOfDay: preferences.morningBriefMinutes,
@@ -33,24 +32,15 @@ Future<void> scheduleDailyBrief({
   if (fire == null) return;
   final day = startOfDay(fire);
   final dayEnd = wallClockAt(day, day.year, day.month, day.day + 1);
-  final briefMeetings = <DailyBriefMeeting>[];
-  for (final source in sources) {
-    final meetings =
-        await source.inbox.meetingsBetween(fire, dayEnd) ?? const <Meeting>[];
-    briefMeetings.addAll([
-      for (final meeting in meetings)
-        if (!meeting.start.isBefore(fire))
-          DailyBriefMeeting(
-            subject: meeting.subject,
-            start: meeting.start,
-            label: source.label,
-          ),
-    ]);
-  }
+  final readings = await Future.wait([
+    for (final source in sources) _read(source, fire, dayEnd),
+  ]);
+  final read = readings.nonNulls.toList();
+  if (read.isEmpty) return;
   final brief = DailyBrief.compose(
-    meetings: briefMeetings,
-    unreadEmails: summaries.fold(0, (sum, s) => sum + s.totalUnreadEmails),
-    unreadChats: summaries.fold(0, (sum, s) => sum + s.chats.length),
+    meetings: [for (final reading in read) ...reading.meetings],
+    unreadEmails: read.fold(0, (sum, r) => sum + r.summary.totalUnreadEmails),
+    unreadChats: read.fold(0, (sum, r) => sum + r.summary.chats.length),
     timeStyle: formatTimeOfDay,
   );
   await notifier.scheduleDailyBrief(
@@ -62,5 +52,36 @@ Future<void> scheduleDailyBrief({
       fireAt: fire,
       expiresAt: dayEnd,
     ),
+  );
+}
+
+/// A source's unread counts and its meetings from [fire] to [dayEnd], or null
+/// when it has no summary or its calendar read fails or throws, so one
+/// account's expired sign-in leaves the others' brief alone.
+Future<({InboxSummary summary, List<DailyBriefMeeting> meetings})?> _read(
+  ({Inbox inbox, String? label}) source,
+  DateTime fire,
+  DateTime dayEnd,
+) async {
+  final summary = source.inbox.summary;
+  if (summary == null) return null;
+  final List<Meeting>? meetings;
+  try {
+    meetings = await source.inbox.meetingsBetween(fire, dayEnd);
+  } on Object {
+    return null;
+  }
+  if (meetings == null) return null;
+  return (
+    summary: summary,
+    meetings: [
+      for (final meeting in meetings)
+        if (!meeting.start.isBefore(fire))
+          DailyBriefMeeting(
+            subject: meeting.subject,
+            start: meeting.start,
+            label: source.label,
+          ),
+    ],
   );
 }

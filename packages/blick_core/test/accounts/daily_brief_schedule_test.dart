@@ -139,7 +139,7 @@ void main() {
 
     final brief = notifier.brief!;
     expect(brief.title, 'First up: Review (contoso) at 11:00 AM');
-    expect(brief.body, '4 unread emails, no unread chats.');
+    expect(brief.body, 'no unread emails, no unread chats.');
   });
 
   test('brief off cancels and schedules nothing', () async {
@@ -168,14 +168,36 @@ void main() {
     expect(notifier.brief, isNull);
   });
 
-  test('SignInRequired from a calendar read propagates', () async {
+  test('an expired sign-in leaves the other accounts their brief', () async {
+    final contoso = FakeGraph()
+      ..calendar = [
+        meeting('a', subject: 'Review', start: friday(11), end: friday(12)),
+      ];
+    final expired = FakeGraph();
+    final expiredInbox = await signedIn(expired, unreadEmails: 4);
+    expired.failures['eventsInRange'] = const SignInRequired();
+
+    await schedule([
+      (inbox: await signedIn(contoso, unreadChats: 1), label: 'contoso'),
+      (inbox: expiredInbox, label: 'fabrikam'),
+    ]);
+
+    final brief = notifier.brief!;
+    expect(brief.title, 'First up: Review (contoso) at 11:00 AM');
+    expect(brief.body, 'no unread emails, 1 unread chat.');
+  });
+
+  test('a lone account whose calendar read fails schedules no brief', () async {
     final graph = FakeGraph();
     final inbox = await signedIn(graph);
-    graph.failures['eventsInRange'] = const SignInRequired();
-
-    await expectLater(
-      schedule([(inbox: inbox, label: null)]),
-      throwsA(isA<SignInRequired>()),
+    graph.failures['eventsInRange'] = GraphError(
+      status: 500,
+      method: 'GET',
+      path: '/me/calendarView',
     );
+
+    await schedule([(inbox: inbox, label: null)]);
+
+    expect(notifier.brief, isNull);
   });
 }
