@@ -8,13 +8,9 @@
   "cancel": "Cancel",
   "waitingForBrowser": "Finish signing in in your browser.",
   "settings": "Settings",
-  "customRegistrationTitle": "Custom Azure registration",
   "clientIdLabel": "Application (client) ID",
   "tenantIdLabel": "Directory (tenant) ID",
-  "saveAndSignIn": "Save and sign in",
-  "resetToDefaults": "Reset to defaults",
   "customRegistrationHelp": "Leave both blank to use Excelano's published registration. Leave the Directory (tenant) ID blank to sign in against any tenant. Your registration must accept http://localhost as a redirect URI under Mobile and desktop applications.",
-  "registrationPublished": "Using the published registration.",
   "registrationCustom": "Using a custom registration: {clientId}",
   "@registrationCustom": {
     "placeholders": {
@@ -31,8 +27,30 @@
   "problemNetwork": "Could not reach Microsoft. Check your connection.",
   "problemBrowserUnavailable": "No web browser could be opened.",
   "problemStorage": "The saved sign-in could not be read. Sign in again.",
+  "problemWrongAccount": "You signed in as a different account. Sign in as {address}.",
+  "@problemWrongAccount": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "problemAlreadyAdded": "That account is already in Blick.",
+  "problemNoIdentity": "Microsoft didn't say which account signed in. Try again.",
   "problemOther": "Sign-in failed.",
-  "signOut": "Sign out",
+  "signIn": "Sign in",
+  "accountsTitle": "Accounts",
+  "addAccount": "Add account",
+  "removeAccount": "Remove account",
+  "removeAccountConfirm": "Remove {address} from Blick?",
+  "@removeAccountConfirm": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSignedOut": "Signed out",
   "moreActions": "More actions",
   "meetingWithOrganizer": "with {organizer}",
   "@meetingWithOrganizer": {
@@ -556,7 +574,6 @@
   "latitudeRange": "Between -90 and 90",
   "longitudeRange": "Between -180 and 180",
   "bogenzeitFooter": "Shows meeting times as Bogenzeit, solar time read from the Sun's arc: spans or kiloseconds before or after solar noon or solar midnight where you are. Enter your latitude and longitude; they stay on this computer.",
-  "signOutConfirmTitle": "Sign out of Blick?",
   "versionLabel": "Version {version}",
   "@versionLabel": {
     "placeholders": {
@@ -588,7 +605,6 @@
   "couldNotLoadDay": "Couldn't load your day. Press F5 to retry.",
   "selectMessage": "Select a message to read it here",
   "actionFailed": "Something went wrong. Try again.",
-  "signOutFailed": "Couldn't sign out. Try again.",
   "removeAccountFailed": "Couldn't remove that account. Try again.",
   "presenceFailedFor": "Couldn't update your status for {accounts}.",
   "@presenceFailedFor": {

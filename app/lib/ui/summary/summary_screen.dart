@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_controller.dart';
+import '../accounts/account_filter.dart';
 import '../brand.dart';
 import 'bulk_actions_menu.dart';
 import 'chat_row.dart';
@@ -240,6 +241,7 @@ class _TopBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
       child: Row(
         children: [
+          AccountFilter(accounts: actions.controller.accounts),
           Text(
             appName,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(

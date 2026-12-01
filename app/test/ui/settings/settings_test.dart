@@ -2,41 +2,38 @@
 // Built with AI assistance (Claude, Anthropic)
 
 import 'package:blick_core/blick_core.dart';
-import 'package:blick_desktop/state/session.dart';
+import 'package:blick_desktop/state/accounts.dart';
 import 'package:blick_desktop/state/settings.dart';
+import 'package:blick_desktop/ui/accounts/accounts_section.dart';
 import 'package:blick_desktop/ui/settings/bogenzeit_section.dart';
 import 'package:blick_desktop/ui/settings/settings_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/accounts.dart';
 import '../screen_test_support.dart';
 
 void main() {
   late Settings settings;
-  late Session session;
+  late Accounts accounts;
 
-  setUp(() {
+  setUp(() async {
     settings = Settings(MemoryKeyValueStore());
-    session = Session(
-      settings: settings,
-      tokenStore: MemoryTokenStore(),
-      openBrowser: (_) async {},
-    );
+    accounts = await loadAccounts([testAccount(northwind)]);
   });
 
   SettingsScreen screen({
     List<StarredSender> senders = const [],
     ValueChanged<StarredSender>? onStar,
     ValueChanged<String>? onUnstar,
-    VoidCallback? onSignOut,
     VoidCallback? onQuit,
   }) => SettingsScreen(
     settings: settings,
-    session: session,
+    accounts: accounts,
     starredSenders: senders,
     onStar: onStar ?? (_) {},
     onUnstar: onUnstar ?? (_) {},
-    onSignOut: onSignOut ?? () {},
+    onRemoveAccount: (_) {},
     onQuit: onQuit,
     onClose: () {},
   );
@@ -69,19 +66,12 @@ void main() {
     expect(settings.newEmailNudge, NudgeScope.everyone);
   });
 
-  testWidgets('signing out asks first', (tester) async {
-    var signedOut = false;
-    session.state = SessionState.signedIn;
-    await pumpScreen(tester, screen(onSignOut: () => signedOut = true));
+  testWidgets('lists the accounts', (tester) async {
+    await pumpScreen(tester, screen());
     await tester.drag(find.byType(ListView), const Offset(0, -2000));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sign out'));
-    await tester.pumpAndSettle();
-    expect(find.text('Sign out of Blick?'), findsOneWidget);
-    expect(signedOut, isFalse);
-    await tester.tap(find.text('Sign out').last);
-    await tester.pumpAndSettle();
-    expect(signedOut, isTrue);
+    expect(find.byType(AccountsSection), findsOneWidget);
+    expect(find.text('alex.morgan@$northwind'), findsOneWidget);
   });
 
   testWidgets('Quit is offered when the app can quit', (tester) async {

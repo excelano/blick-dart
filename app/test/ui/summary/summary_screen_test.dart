@@ -5,8 +5,6 @@ import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/app.dart';
 import 'package:blick_desktop/l10n/app_localizations.dart';
 import 'package:blick_desktop/state/app_controller.dart';
-import 'package:blick_desktop/state/session.dart';
-import 'package:blick_desktop/state/settings.dart';
 import 'package:blick_desktop/ui/app_root.dart';
 import 'package:blick_desktop/ui/compose/composer.dart';
 import 'package:blick_desktop/ui/preview/email_preview.dart';
@@ -17,7 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'summary_test_support.dart';
+import '../../support/accounts.dart';
 
 /// A demo account whose session has expired for bulk mark-read.
 class ExpiringGraph extends DemoGraphApi {
@@ -42,24 +40,11 @@ void main() {
     tester.view.physicalSize = Size(width, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final settings = Settings(MemoryKeyValueStore());
-    final session = Session(
-      settings: settings,
-      tokenStore: MemoryTokenStore(),
-      openBrowser: (_) async {},
+    final controller = startController(
+      await loadAccounts([testAccount(northwind)]),
+      now: _now,
+      graph: graph == null ? null : (_) => graph(),
     );
-    final demo = graph == null;
-    if (!demo) session.state = SessionState.signedIn;
-    final controller = AppController(
-      session: session,
-      settings: settings,
-      l10n: _l10n,
-      notifier: QuietNotifier(),
-      store: MemoryKeyValueStore(),
-      demo: demo,
-      now: () => _now,
-      makeGraph: graph ?? () => DemoGraphApi(now: () => _now),
-    )..start();
     await tester.pumpWidget(BlickApp(home: AppRoot(controller: controller)));
     await tester.pumpAndSettle();
     return controller;

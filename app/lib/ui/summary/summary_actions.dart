@@ -180,7 +180,7 @@ class SummaryActions {
         context,
         (context) => SettingsScreen(
           settings: controller.settings,
-          session: controller.session,
+          accounts: controller.accounts,
           starredSenders: _inbox.starredSenders,
           workingHoursSummary: _inbox.workingHours?.summary(),
           onStar: (sender) => unawaited(
@@ -193,7 +193,7 @@ class SummaryActions {
           ),
           onUnstar: (address) =>
               unawaited(_run((inbox) => inbox.unstar(address))),
-          onSignOut: () => unawaited(controller.signOut()),
+          onRemoveAccount: (id) => unawaited(controller.removeAccount(id)),
           onQuit: controller.onQuit,
           onClose: () => Navigator.of(context).pop(),
         ),
@@ -280,20 +280,17 @@ class SummaryActions {
     showStatusMessageDialog(
       context,
       initialMessage: _inbox.customStatusMessage,
-      onSave: (text) =>
-          unawaited(_run((inbox) => inbox.setCustomStatusMessage(text))),
-      onClear: () =>
-          unawaited(_run((inbox) => inbox.setCustomStatusMessage(''))),
+      onSave: (text) => unawaited(controller.setStatusMessage(text)),
+      onClear: () => unawaited(controller.setStatusMessage('')),
     ),
   );
 
   // Presence
 
   void setPresence(Presence presence) =>
-      unawaited(_run((inbox) => inbox.setPresence(presence)));
+      unawaited(controller.setPresence(presence));
 
-  void toggleOutOfOffice() =>
-      unawaited(_run((inbox) => inbox.setOutOfOffice(!inbox.isOutOfOffice)));
+  void toggleOutOfOffice() => unawaited(controller.toggleOutOfOffice());
 
   // Meetings
 

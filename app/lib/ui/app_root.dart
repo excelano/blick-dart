@@ -1,16 +1,19 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'package:blick_core/blick_core.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../state/app_controller.dart';
+import '../state/session.dart';
 import 'sign_in_screen.dart';
 import 'summary/summary_screen.dart';
 
-/// Sign-in while there is no inbox, the summary while there is one. Losing
-/// the inbox closes every screen opened over the summary. Ctrl+Q quits from
-/// any screen.
+/// First-run sign-in with no account, the viewed account's reconnect screen
+/// while it is signed out, and its summary while it is signed in. A change
+/// of the viewed inbox closes every screen opened over the summary. Ctrl+Q
+/// quits from any screen.
 class AppRoot extends StatefulWidget {
   const AppRoot({super.key, required this.controller});
 
@@ -21,12 +24,14 @@ class AppRoot extends StatefulWidget {
 }
 
 class _AppRootState extends State<AppRoot> {
-  bool _signedIn = false;
+  Inbox? _inbox;
+  Session? _viewed;
 
   @override
   void initState() {
     super.initState();
-    _signedIn = widget.controller.inbox != null;
+    _inbox = widget.controller.inbox;
+    _viewed = widget.controller.accounts.viewed;
     widget.controller.addListener(_changed);
     HardwareKeyboard.instance.addHandler(_onKey);
   }
@@ -51,17 +56,20 @@ class _AppRootState extends State<AppRoot> {
   }
 
   void _changed() {
-    final signedIn = widget.controller.inbox != null;
-    if (signedIn == _signedIn) return;
-    if (!signedIn) Navigator.of(context).popUntil((route) => route.isFirst);
-    setState(() => _signedIn = signedIn);
+    final inbox = widget.controller.inbox;
+    final viewed = widget.controller.accounts.viewed;
+    if (identical(inbox, _inbox) && identical(viewed, _viewed)) return;
+    if (!identical(inbox, _inbox)) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+    setState(() {
+      _inbox = inbox;
+      _viewed = viewed;
+    });
   }
 
   @override
-  Widget build(BuildContext context) => _signedIn
-      ? SummaryScreen(controller: widget.controller)
-      : SignInScreen(
-          session: widget.controller.session,
-          settings: widget.controller.settings,
-        );
+  Widget build(BuildContext context) => _inbox == null
+      ? SignInScreen(accounts: widget.controller.accounts, session: _viewed)
+      : SummaryScreen(controller: widget.controller);
 }
