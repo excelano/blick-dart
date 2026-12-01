@@ -41,11 +41,15 @@ mixin _ChatActions on _InboxCore {
   }
 
   /// Every chat read today goes back to unread. Chats have no batch
-  /// endpoint, so this is one call per chat.
-  Future<void> markTodayChatsUnread() async {
+  /// endpoint, so this is one call per chat. [onNothing] takes the note
+  /// that there is nothing to mark in place of the banner.
+  Future<void> markTodayChatsUnread({
+    void Function(String note)? onNothing,
+  }) async {
     if (!_hasChatIdentity) return;
     await _runBulkUnread(
       BulkActivity.todaysChats,
+      onNothing: onNothing,
       nothing: 'No chats read today to mark unread.',
       failure: "Couldn't mark today's chats unread. Try again.",
       work: () async {

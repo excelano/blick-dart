@@ -60,29 +60,35 @@ mixin _BulkActions on _InboxCore {
   }
 
   /// Every message read today goes back to unread, so a day cleared
-  /// elsewhere shows up again.
-  Future<void> markTodayUnread() => _runBulkUnread(
-    BulkActivity.todaysEmails,
-    nothing: 'No read email from today to mark unread.',
-    failure: "Couldn't mark today's email unread. Try again.",
-    work: () async {
-      final ids = await _graph.idsOfReadEmailsReceivedToday();
-      await _resurfaceAsUnread(ids, (n) => 'Marked $n today unread');
-      return ids.length;
-    },
-  );
+  /// elsewhere shows up again. [onNothing] takes the note that there is
+  /// nothing to mark in place of the banner.
+  Future<void> markTodayUnread({void Function(String note)? onNothing}) =>
+      _runBulkUnread(
+        BulkActivity.todaysEmails,
+        onNothing: onNothing,
+        nothing: 'No read email from today to mark unread.',
+        failure: "Couldn't mark today's email unread. Try again.",
+        work: () async {
+          final ids = await _graph.idsOfReadEmailsReceivedToday();
+          await _resurfaceAsUnread(ids, (n) => 'Marked $n today unread');
+          return ids.length;
+        },
+      );
 
-  /// Every read, flagged Inbox message goes back to unread.
-  Future<void> markFlaggedUnread() => _runBulkUnread(
-    BulkActivity.flaggedEmails,
-    nothing: 'No read flagged email to mark unread.',
-    failure: "Couldn't mark flagged email unread. Try again.",
-    work: () async {
-      final ids = await _graph.idsOfReadFlaggedEmails();
-      await _resurfaceAsUnread(ids, (n) => 'Marked $n flagged unread');
-      return ids.length;
-    },
-  );
+  /// Every read, flagged Inbox message goes back to unread. [onNothing]
+  /// takes the note that there is nothing to mark in place of the banner.
+  Future<void> markFlaggedUnread({void Function(String note)? onNothing}) =>
+      _runBulkUnread(
+        BulkActivity.flaggedEmails,
+        onNothing: onNothing,
+        nothing: 'No read flagged email to mark unread.',
+        failure: "Couldn't mark flagged email unread. Try again.",
+        work: () async {
+          final ids = await _graph.idsOfReadFlaggedEmails();
+          await _resurfaceAsUnread(ids, (n) => 'Marked $n flagged unread');
+          return ids.length;
+        },
+      );
 
   Future<void> _runBulkMarkRead(List<Email> emails) async {
     if (emails.isEmpty) return;

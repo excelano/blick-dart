@@ -1,6 +1,8 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+
 import 'package:blick_core/blick_core.dart';
 import 'package:test/test.dart';
 import 'package:timezone/data/latest.dart';
@@ -236,6 +238,7 @@ void main() {
     late Inbox north;
     late Inbox tail;
     late MergedWorkday both;
+    late List<String> signInNeeded;
 
     setUp(() async {
       northGraph = FakeGraph()
@@ -263,10 +266,12 @@ void main() {
         graph.calls.clear();
         graph.log.clear();
       }
-      both = MergedWorkday([
-        (accountId: 'north', inbox: north),
-        (accountId: 'tail', inbox: tail),
-      ], delay: FakeDelay().call);
+      signInNeeded = [];
+      both = MergedWorkday(
+        [(accountId: 'north', inbox: north), (accountId: 'tail', inbox: tail)],
+        delay: FakeDelay().call,
+        onSignInRequired: signInNeeded.add,
+      );
     });
 
     tearDown(() => both.dispose());
@@ -331,13 +336,12 @@ void main() {
     );
 
     test("a bulk action that fails on one account keeps the other's part "
-        'undoable and reports the error', () async {
+        'undoable and reports the sign-in', () async {
       tailGraph.failures['batchMarkRead'] = const SignInRequired();
 
-      await expectLater(
-        both.markAllVisibleRead(),
-        throwsA(isA<SignInRequired>()),
-      );
+      await both.markAllVisibleRead();
+
+      expect(signInNeeded, ['tail']);
       expect(northGraph.trace, contains('batchMarkRead([n1, n2])'));
       expect(both.pendingUndo?.summary, 'Marked 2 read');
 
@@ -347,13 +351,120 @@ void main() {
       expect(tailGraph.calls, isNot(contains('batchMarkUnread')));
     });
 
-    test('a later single action replaces the combined undo', () async {
+    test('a fan-out reports each sign-in and rethrows the first other '
+        'failure after every account finishes', () async {
+      northGraph.failures['eventsInRange'] = Exception('offline');
+      tailGraph.failures['eventsInRange'] = const SignInRequired();
+
+      await expectLater(both.refreshAgenda(), throwsException);
+
+      expect(signInNeeded, ['tail']);
+    });
+
+    test('without a sign-in callback a fan-out rethrows the sign-in', () async {
+      final unwatched = MergedWorkday([
+        (accountId: 'north', inbox: north),
+        (accountId: 'tail', inbox: tail),
+      ]);
+      addTearDown(unwatched.dispose);
+      tailGraph.failures['eventsInRange'] = const SignInRequired();
+
+      await expectLater(
+        unwatched.refreshAgenda(),
+        throwsA(isA<SignInRequired>()),
+      );
+    });
+
+    test('an action needing sign-in reports its account and fails', () async {
+      tailGraph.failures['markEmailRead'] = const SignInRequired();
+
+      await expectLater(both.markRead('t1'), throwsA(isA<SignInRequired>()));
+
+      expect(signInNeeded, ['tail']);
+    });
+
+    test('a later single action replaces the combined undo, and dismissing '
+        'it leaves no older undo to surface', () async {
       await both.markAllVisibleRead();
       northGraph.emails = [email('n3', received: at)];
       await north.refresh();
       await both.archiveEmail(both.summary!.emails.single);
 
       expect(both.pendingUndo?.summary, 'Archived "Subject"');
+
+      both.dismissUndo();
+
+      expect(both.pendingUndo, isNull);
+    });
+
+    test(
+      'undoing the combined action leaves no older undo to surface',
+      () async {
+        await both.archiveEmail(
+          both.summary!.emails.firstWhere((e) => e.id == 'n2'),
+        );
+        await both.markAllVisibleRead();
+
+        await both.performUndo();
+
+        expect(both.pendingUndo, isNull);
+      },
+    );
+
+    test('an archive during a fan-out keeps its own undo', () async {
+      northGraph.emails = [email('n3', subject: 'North', received: at)];
+      await north.refresh();
+      final gate = Completer<void>();
+      northGraph.gates['batchMarkRead'] = gate;
+      final running = both.markAllWithSubjectRead('North');
+      await pumpEventQueue();
+      await both.archiveEmail(
+        both.summary!.emails.firstWhere((e) => e.id == 't1'),
+      );
+      gate.complete();
+      await running;
+
+      expect(tail.pendingUndo?.summary, 'Archived "Subject"');
+      expect(both.pendingUndo?.summary, 'Marked 1 read');
+    });
+
+    test('a fan-out finishing after dispose offers no combined undo', () async {
+      final gate = Completer<void>();
+      northGraph.gates['batchMarkRead'] = gate;
+      final running = both.markAllVisibleRead();
+      await pumpEventQueue();
+      both.dispose();
+      gate.complete();
+      await running;
+
+      expect(both.pendingUndo?.count, isNot(4));
+    });
+
+    test(
+      'mark unread where one account has nothing offers only the undo',
+      () async {
+        northGraph.readChatsToday = ['north-chat'];
+
+        await both.markTodayChatsUnread();
+
+        expect(both.pendingUndo?.summary, 'Marked 1 chat unread');
+        expect(both.transientMessage, isNull);
+      },
+    );
+
+    test('mark unread where no account has anything says so once', () async {
+      await both.markTodayChatsUnread();
+
+      expect(
+        both.transientMessage,
+        const TransientMessage(
+          'No chats read today to mark unread.',
+          TransientKind.info,
+        ),
+      );
+      expect(north.transientMessage, isNull);
+      expect(tail.transientMessage, isNull);
+      expect(both.pendingUndo, isNull);
     });
 
     test(

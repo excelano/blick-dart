@@ -34,6 +34,14 @@ class StarredSender {
   /// The comparison form of an address: trimmed and lowercased.
   static String normalize(String address) => address.trim().toLowerCase();
 
+  /// Display name order, ignoring case, then address.
+  static int byName(StarredSender a, StarredSender b) {
+    final byName = a.displayName.toLowerCase().compareTo(
+      b.displayName.toLowerCase(),
+    );
+    return byName != 0 ? byName : a.address.compareTo(b.address);
+  }
+
   String get id => address;
 
   Map<String, Object?> toJson() => {
@@ -66,14 +74,7 @@ class StarredSenderStore {
   /// Every starred sender ordered for display: by name, ignoring case, then by
   /// address.
   List<StarredSender> all() {
-    final senders = _load();
-    senders.sort((a, b) {
-      final byName = a.displayName.toLowerCase().compareTo(
-        b.displayName.toLowerCase(),
-      );
-      return byName != 0 ? byName : a.address.compareTo(b.address);
-    });
-    return senders;
+    return _load()..sort(StarredSender.byName);
   }
 
   bool isAddressStarred(String address) {

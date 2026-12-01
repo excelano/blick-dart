@@ -965,5 +965,16 @@ void main() {
       );
       expect(inbox.pendingUndo, isNull);
     });
+
+    test('nothing to mark unread is handed to onNothing instead', () async {
+      final inbox = makeInbox();
+      await inbox.refresh();
+      final notes = <String>[];
+
+      await inbox.markTodayChatsUnread(onNothing: notes.add);
+
+      expect(notes, ['No chats read today to mark unread.']);
+      expect(inbox.transientMessage, isNull);
+    });
   });
 }

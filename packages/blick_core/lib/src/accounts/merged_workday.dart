@@ -4,6 +4,7 @@
 import 'dart:collection';
 import 'dart:typed_data';
 
+import '../auth/auth_session.dart';
 import '../inbox/inbox.dart';
 import '../inbox/inbox_state.dart';
 import '../inbox/undo.dart';
@@ -28,11 +29,15 @@ typedef _Account = ({String accountId, Inbox inbox});
 class MergedWorkday implements Workday {
   /// [accounts] is in account order, holds at least one account and is fixed
   /// for this workday's life. [delay] waits out the lifetime of the banner
-  /// shown through [showTransientMessage].
+  /// shown through [showTransientMessage]. [onSignInRequired] hears of each
+  /// account whose call threw [SignInRequired]; while it is set, an action
+  /// run in every account goes on past that account and does not rethrow.
   MergedWorkday(
     List<({String accountId, Inbox inbox})> accounts, {
     Future<void> Function(Duration)? delay,
-  }) : _accounts = List.unmodifiable(accounts) {
+    void Function(String accountId)? onSignInRequired,
+  }) : _accounts = List.unmodifiable(accounts),
+       _onSignInRequired = onSignInRequired {
     _transient = ExpiringValue(
       Inbox.transientLifetime,
       delay ?? Future<void>.delayed,
@@ -61,7 +66,9 @@ class MergedWorkday implements Workday {
   }
 
   final List<_Account> _accounts;
+  final void Function(String accountId)? _onSignInRequired;
   final List<void Function()> _listeners = [];
+  bool _disposed = false;
   late final ExpiringValue<TransientMessage> _transient;
   late final ExpiringValue<UndoableBulkAction> _combinedUndo;
   late final _MostRecent<TransientMessage> _latestTransient;
@@ -83,6 +90,7 @@ class MergedWorkday implements Workday {
 
   /// Stops listening to the inboxes and lets its own banners go.
   void dispose() {
+    _disposed = true;
     for (final account in _accounts) {
       account.inbox.removeListener(_changed);
     }
@@ -119,15 +127,34 @@ class MergedWorkday implements Workday {
 
   Inbox? _inboxAt(int? index) => index == null ? null : _accounts[index].inbox;
 
-  Inbox _owner(int? index, String id) =>
-      _inboxAt(index) ?? (throw StateError('no account holds $id'));
+  int _owner(int? index, String id) =>
+      index ?? (throw StateError('no account holds $id'));
 
-  Inbox _emailOwner(String emailId) => _owner(_emailIndex(emailId), emailId);
+  Future<T> _inEmailOwner<T>(
+    String emailId,
+    Future<T> Function(Inbox inbox) call,
+  ) async => _in(_owner(_emailIndex(emailId), emailId), call);
 
-  Inbox _chatOwner(String chatKey) => _owner(_chatIndex(chatKey), chatKey);
+  Future<T> _inChatOwner<T>(
+    String chatKey,
+    Future<T> Function(Inbox inbox) call,
+  ) async => _in(_owner(_chatIndex(chatKey), chatKey), call);
 
-  Inbox _meetingOwner(String meetingId) =>
-      _owner(_snapshot.meetingOwners[meetingId], meetingId);
+  Future<T> _inMeetingOwner<T>(
+    String meetingId,
+    Future<T> Function(Inbox inbox) call,
+  ) async => _in(_owner(_snapshot.meetingOwners[meetingId], meetingId), call);
+
+  /// Runs [call] on the inbox of the account at [index], reporting a
+  /// [SignInRequired] for that account before rethrowing it.
+  Future<T> _in<T>(int index, Future<T> Function(Inbox inbox) call) async {
+    try {
+      return await call(_accounts[index].inbox);
+    } on SignInRequired {
+      _onSignInRequired?.call(_accounts[index].accountId);
+      rethrow;
+    }
+  }
 
   @override
   String? accountIdOfEmail(String emailId) => _accountId(_emailIndex(emailId));
@@ -172,12 +199,7 @@ class MergedWorkday implements Workday {
       for (final account in _accounts)
         for (final sender in account.inbox.starredSenders)
           if (seen.add(sender.address)) sender,
-    ]..sort((a, b) {
-      final byName = a.displayName.toLowerCase().compareTo(
-        b.displayName.toLowerCase(),
-      );
-      return byName != 0 ? byName : a.address.compareTo(b.address);
-    });
+    ]..sort(StarredSender.byName);
   }
 
   @override
@@ -270,54 +292,63 @@ class MergedWorkday implements Workday {
 
   @override
   Future<void> markRead(String emailId) async =>
-      _emailOwner(emailId).markRead(emailId);
+      _inEmailOwner(emailId, (inbox) => inbox.markRead(emailId));
 
   @override
   Future<void> markUnread(Email email) async =>
-      _emailOwner(email.id).markUnread(email);
+      _inEmailOwner(email.id, (inbox) => inbox.markUnread(email));
 
   @override
   Future<void> setFlagged(String emailId, {required bool flagged}) async =>
-      _emailOwner(emailId).setFlagged(emailId, flagged: flagged);
+      _inEmailOwner(
+        emailId,
+        (inbox) => inbox.setFlagged(emailId, flagged: flagged),
+      );
 
   @override
   Future<void> archiveEmail(Email email) async =>
-      _emailOwner(email.id).archiveEmail(email);
+      _inEmailOwner(email.id, (inbox) => inbox.archiveEmail(email));
 
   @override
   Future<void> deleteEmail(Email email) async =>
-      _emailOwner(email.id).deleteEmail(email);
+      _inEmailOwner(email.id, (inbox) => inbox.deleteEmail(email));
 
   @override
   Future<void> moveEmail(Email email, MailFolder folder) async =>
-      _emailOwner(email.id).moveEmail(email, folder);
+      _inEmailOwner(email.id, (inbox) => inbox.moveEmail(email, folder));
 
   @override
   Future<EmailContent> fetchEmailContent(String emailId) async =>
-      _emailOwner(emailId).fetchEmailContent(emailId);
+      _inEmailOwner(emailId, (inbox) => inbox.fetchEmailContent(emailId));
 
   @override
   Future<Uint8List> downloadAttachment(
     String emailId,
     String attachmentId,
-  ) async => _emailOwner(emailId).downloadAttachment(emailId, attachmentId);
+  ) async => _inEmailOwner(
+    emailId,
+    (inbox) => inbox.downloadAttachment(emailId, attachmentId),
+  );
 
   @override
-  Future<void> star(Email email) async => _emailOwner(email.id).star(email);
+  Future<void> star(Email email) async =>
+      _inEmailOwner(email.id, (inbox) => inbox.star(email));
 
   @override
   Future<void> remind(Email email, DateTime date) async =>
-      _emailOwner(email.id).remind(email, date);
+      _inEmailOwner(email.id, (inbox) => inbox.remind(email, date));
 
   /// Runs on the inbox holding the reminder, since a reminded email may have
   /// left every list.
   @override
   Future<void> cancelReminder(String emailId) async {
-    final holder = _accounts
-        .where((account) => account.inbox.reminders.containsKey(emailId))
-        .firstOrNull;
-    if (holder == null) throw StateError('no account holds $emailId');
-    await holder.inbox.cancelReminder(emailId);
+    final index = _accounts.indexWhere(
+      (account) => account.inbox.reminders.containsKey(emailId),
+    );
+    await _in(
+      _owner(index < 0 ? null : index, emailId),
+      (inbox) => inbox.cancelReminder(emailId),
+    );
   }
 
   @override
@@ -325,25 +356,34 @@ class MergedWorkday implements Workday {
     String emailId, {
     required bool isRead,
     required bool wasUnread,
-  }) async => _emailOwner(
+  }) async => _inEmailOwner(
     emailId,
-  ).setEmailReadFromBrowse(emailId, isRead: isRead, wasUnread: wasUnread);
+    (inbox) => inbox.setEmailReadFromBrowse(
+      emailId,
+      isRead: isRead,
+      wasUnread: wasUnread,
+    ),
+  );
 
   @override
   Future<void> setEmailFlaggedFromBrowse(
     String emailId, {
     required bool flagged,
-  }) async =>
-      _emailOwner(emailId).setEmailFlaggedFromBrowse(emailId, flagged: flagged);
+  }) async => _inEmailOwner(
+    emailId,
+    (inbox) => inbox.setEmailFlaggedFromBrowse(emailId, flagged: flagged),
+  );
 
   @override
   Future<void> replyAllToEmail(
     String emailId,
     String comment, {
     List<OutgoingAttachment> attachments = const [],
-  }) async => _emailOwner(
+  }) async => _inEmailOwner(
     emailId,
-  ).replyAllToEmail(emailId, comment, attachments: attachments);
+    (inbox) =>
+        inbox.replyAllToEmail(emailId, comment, attachments: attachments),
+  );
 
   @override
   Future<void> forwardEmail(
@@ -351,38 +391,42 @@ class MergedWorkday implements Workday {
     String comment,
     List<String> to, {
     List<OutgoingAttachment> attachments = const [],
-  }) async => _emailOwner(
+  }) async => _inEmailOwner(
     emailId,
-  ).forwardEmail(emailId, comment, to, attachments: attachments);
+    (inbox) =>
+        inbox.forwardEmail(emailId, comment, to, attachments: attachments),
+  );
 
   @override
   Future<List<MailFolder>> mailFoldersFor(Email email) async =>
-      _emailOwner(email.id).mailFoldersFor(email);
+      _inEmailOwner(email.id, (inbox) => inbox.mailFoldersFor(email));
 
   // Actions on one chat
 
   @override
   Future<void> markChatRead(ChatMessage chat) async =>
-      _chatOwner(_chatKey(chat)).markChatRead(chat);
+      _inChatOwner(_chatKey(chat), (inbox) => inbox.markChatRead(chat));
 
   @override
   Future<void> markChatUnread(ChatMessage chat) async =>
-      _chatOwner(_chatKey(chat)).markChatUnread(chat);
+      _inChatOwner(_chatKey(chat), (inbox) => inbox.markChatUnread(chat));
 
   @override
   Future<void> setChatReadFromBrowse(
     ChatMessage chat, {
     required bool isRead,
-  }) async =>
-      _chatOwner(_chatKey(chat)).setChatReadFromBrowse(chat, isRead: isRead);
+  }) async => _inChatOwner(
+    _chatKey(chat),
+    (inbox) => inbox.setChatReadFromBrowse(chat, isRead: isRead),
+  );
 
   @override
   Future<ChatThread> fetchChatThread(String chatId) async =>
-      _chatOwner(chatId).fetchChatThread(chatId);
+      _inChatOwner(chatId, (inbox) => inbox.fetchChatThread(chatId));
 
   @override
   Future<void> sendChatMessage(String chatId, String content) async =>
-      _chatOwner(chatId).sendChatMessage(chatId, content);
+      _inChatOwner(chatId, (inbox) => inbox.sendChatMessage(chatId, content));
 
   // Actions on one meeting
 
@@ -394,14 +438,15 @@ class MergedWorkday implements Workday {
     if (meetingId == null) {
       throw StateError('a merged workday answers only a named meeting');
     }
-    await _meetingOwner(
+    await _inMeetingOwner(
       meetingId,
-    ).respondToMeeting(response, meetingId: meetingId);
+      (inbox) => inbox.respondToMeeting(response, meetingId: meetingId),
+    );
   }
 
   @override
   Future<void> deleteMeeting(String meetingId) async =>
-      _meetingOwner(meetingId).deleteMeeting(meetingId);
+      _inMeetingOwner(meetingId, (inbox) => inbox.deleteMeeting(meetingId));
 
   // Starred senders
 
@@ -418,11 +463,11 @@ class MergedWorkday implements Workday {
   @override
   Future<void> unstar(String address) {
     final normalized = StarredSender.normalize(address);
-    return _all([
-      for (final account in _accounts)
+    return _settle({
+      for (final (index, account) in _accounts.indexed)
         if (account.inbox.starredSenders.any((s) => s.address == normalized))
-          () => account.inbox.unstar(address),
-    ]);
+          index: (inbox) => inbox.unstar(address),
+    });
   }
 
   // Bulk actions
@@ -460,25 +505,43 @@ class MergedWorkday implements Workday {
       _bulk((inbox) => inbox.setFlaggedAllVisible(flagged: flagged));
 
   @override
-  Future<void> markTodayUnread() => _bulk((inbox) => inbox.markTodayUnread());
+  Future<void> markTodayUnread() => _bulkUnread(
+    (inbox, onNothing) => inbox.markTodayUnread(onNothing: onNothing),
+  );
 
   @override
-  Future<void> markFlaggedUnread() =>
-      _bulk((inbox) => inbox.markFlaggedUnread());
+  Future<void> markFlaggedUnread() => _bulkUnread(
+    (inbox, onNothing) => inbox.markFlaggedUnread(onNothing: onNothing),
+  );
 
   @override
-  Future<void> markTodayChatsUnread() =>
-      _bulk((inbox) => inbox.markTodayChatsUnread());
+  Future<void> markTodayChatsUnread() => _bulkUnread(
+    (inbox, onNothing) => inbox.markTodayChatsUnread(onNothing: onNothing),
+  );
 
-  /// Runs [action] in every account, then offers the undos it left in more
-  /// than one account as one, with their counts summed. A failure in one
-  /// account is rethrown once that undo is offered.
+  /// Runs [action] in every account, then offers the bulk undos it left in
+  /// more than one account as one, with their counts summed. A failure in
+  /// one account is rethrown once that undo is offered.
   Future<void> _bulk(Future<void> Function(Inbox inbox) action) async {
     final before = [for (final account in _accounts) account.inbox.pendingUndo];
     try {
       await _everyInbox(action);
     } finally {
-      _combineUndos(before);
+      if (!_disposed) _combineUndos(before);
+    }
+  }
+
+  /// [_bulk] for an action that may find nothing to do: the accounts keep
+  /// their "nothing" notes to themselves, and one shows only when every
+  /// account had nothing.
+  Future<void> _bulkUnread(
+    Future<void> Function(Inbox inbox, void Function(String note) onNothing)
+    action,
+  ) async {
+    final notes = <String>[];
+    await _bulk((inbox) => action(inbox, notes.add));
+    if (notes.length == _accounts.length && !_disposed) {
+      showTransientMessage(notes.first, TransientKind.info);
     }
   }
 
@@ -486,50 +549,62 @@ class MergedWorkday implements Workday {
     final parts = [
       for (final (index, account) in _accounts.indexed)
         if (account.inbox.pendingUndo case final undo?
-            when !identical(undo, before[index]))
-          (inbox: account.inbox, undo: undo),
+            when undo.describe != null && !identical(undo, before[index]))
+          (index: index, undo: undo),
     ];
     if (parts.length < 2) return;
     final first = parts.first.undo;
     final count = parts.fold(0, (total, part) => total + part.undo.count);
     _combinedUndo.set(
       UndoableBulkAction(
-        summary: first.describe?.call(count) ?? first.summary,
+        summary: first.describe!(count),
         count: count,
         describe: first.describe,
-        undo: () => _all([for (final part in parts) part.undo.undo]),
+        undo: () => _settle({
+          for (final part in parts) part.index: (_) => part.undo.undo(),
+        }),
       ),
     );
     for (final part in parts) {
-      part.inbox.dismissUndo();
+      _accounts[part.index].inbox.dismissUndo();
     }
   }
 
-  /// Runs [action] in every account at once.
-  Future<void> _everyInbox(Future<void> Function(Inbox inbox) action) =>
-      _all([for (final account in _accounts) () => action(account.inbox)]);
+  /// [_settle] with [call] in every account.
+  Future<List<T?>> _everyInbox<T>(Future<T> Function(Inbox inbox) call) =>
+      _settle({for (final (index, _) in _accounts.indexed) index: call});
 
-  /// Runs every one of [runs] at once and, when all have finished, rethrows
-  /// the first failure in their order.
-  static Future<void> _all(List<Future<void> Function()> runs) async {
-    final failures = await Future.wait([
-      for (final run in runs) _failureOf(run),
+  /// Runs each of [calls] in the account at its index, all at once. When all
+  /// have finished, rethrows the first failure in account order, leaving out
+  /// a [SignInRequired] already reported through the sign-in callback;
+  /// otherwise returns each account's result, null where none.
+  Future<List<T?>> _settle<T>(
+    Map<int, Future<T> Function(Inbox inbox)> calls,
+  ) async {
+    final results = List<T?>.filled(_accounts.length, null);
+    final failures = List<({Object error, StackTrace stack})?>.filled(
+      _accounts.length,
+      null,
+    );
+    Future<void> run(int index, Future<T> Function(Inbox inbox) call) async {
+      try {
+        results[index] = await _in(index, call);
+      } catch (error, stack) {
+        failures[index] = (error: error, stack: stack);
+      }
+    }
+
+    await Future.wait([
+      for (final MapEntry(key: index, value: call) in calls.entries)
+        run(index, call),
     ]);
-    final failure = failures.nonNulls.firstOrNull;
+    final failure = failures.nonNulls
+        .where((f) => f.error is! SignInRequired || _onSignInRequired == null)
+        .firstOrNull;
     if (failure != null) {
       Error.throwWithStackTrace(failure.error, failure.stack);
     }
-  }
-
-  static Future<({Object error, StackTrace stack})?> _failureOf(
-    Future<void> Function() run,
-  ) async {
-    try {
-      await run();
-      return null;
-    } catch (error, stack) {
-      return (error: error, stack: stack);
-    }
+    return results;
   }
 
   // Lists
@@ -544,10 +619,12 @@ class MergedWorkday implements Workday {
   /// none of any account's mail.
   @override
   Future<List<Email>> recentInbox({DateTime? before}) async {
-    final pages = await Future.wait([
-      for (final account in _accounts)
-        account.inbox.recentInbox(before: before),
-    ]);
+    final pages = [
+      for (final page in await _everyInbox(
+        (inbox) => inbox.recentInbox(before: before),
+      ))
+        page ?? const <Email>[],
+    ];
     final fullPageEnds = [
       for (final page in pages)
         if (page.length >= Inbox.recentPageSize) page.last.received,
@@ -565,11 +642,10 @@ class MergedWorkday implements Workday {
   }
 
   @override
-  Future<List<Email>> searchEmails(String query) async => _mergedEmails(
-    await Future.wait([
-      for (final account in _accounts) account.inbox.searchEmails(query),
-    ]),
-  );
+  Future<List<Email>> searchEmails(String query) async => _mergedEmails([
+    for (final page in await _everyInbox((inbox) => inbox.searchEmails(query)))
+      page ?? const <Email>[],
+  ]);
 
   /// [pages], one per account, merged newest first, their owners noted.
   List<Email> _mergedEmails(List<List<Email>> pages) {
@@ -594,15 +670,16 @@ class MergedWorkday implements Workday {
         ? null
         : _chatPageLinks[after] ??
               (throw ArgumentError.value(after, 'after', 'was not handed out'));
-    final pages = await Future.wait([
-      for (final (index, account) in _accounts.indexed)
-        if (links == null)
-          account.inbox.recentChats()
-        else if (links[index] case final link?)
-          account.inbox.recentChats(after: link)
-        else
-          Future.value((chats: <ChatMessage>[], nextLink: null)),
-    ]);
+    final pages = [
+      for (final page in await _settle({
+        for (final (index, _) in _accounts.indexed)
+          if (links == null)
+            index: (inbox) => inbox.recentChats()
+          else if (links[index] case final link?)
+            index: (inbox) => inbox.recentChats(after: link),
+      }))
+        page ?? (chats: const <ChatMessage>[], nextLink: null),
+    ];
     for (final (index, page) in pages.indexed) {
       for (final chat in page.chats) {
         _listedChatOwners.putIfAbsent(_chatKey(chat), () => index);
@@ -631,26 +708,27 @@ class MergedWorkday implements Workday {
 
   // Banners
 
+  /// Runs the undo [pendingUndo] shows, clearing every other as
+  /// [dismissUndo] does.
   @override
   Future<void> performUndo() async {
     final latest = _latestUndo.current;
     if (latest == null) return;
+    dismissUndo();
     if (latest.source == _accounts.length) {
-      _combinedUndo.clear();
       await latest.value.undo();
     } else {
-      await _accounts[latest.source].inbox.performUndo();
+      await _in(latest.source, (_) => latest.value.undo());
     }
   }
 
+  /// Clears every pending undo, so an older one does not surface in its
+  /// place.
   @override
   void dismissUndo() {
-    final latest = _latestUndo.current;
-    if (latest == null) return;
-    if (latest.source == _accounts.length) {
-      _combinedUndo.clear();
-    } else {
-      _accounts[latest.source].inbox.dismissUndo();
+    _combinedUndo.clear();
+    for (final account in _accounts) {
+      account.inbox.dismissUndo();
     }
   }
 

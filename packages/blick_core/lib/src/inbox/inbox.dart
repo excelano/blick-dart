@@ -469,10 +469,11 @@ abstract class _InboxCore {
   /// Runs a fetch-first "mark unread" action behind [activeBulkActivity],
   /// for at least [Inbox.spinnerFloor] so a fast answer does not strobe the
   /// spinner. [work] returns how many items it flipped: none shows
-  /// [nothing], a failure shows [failure]. A second tap while one runs is
-  /// dropped.
+  /// [nothing], or hands it to [onNothing] when given; a failure shows
+  /// [failure]. A second tap while one runs is dropped.
   Future<void> _runBulkUnread(
     BulkActivity activity, {
+    void Function(String note)? onNothing,
     required String nothing,
     required String failure,
     required Future<int> Function() work,
@@ -486,7 +487,11 @@ abstract class _InboxCore {
       await _enforceSpinnerFloor(start);
       _activeBulkActivity = null;
       _changed();
-      if (count == 0) showTransientMessage(nothing, TransientKind.info);
+      if (count == 0 && onNothing != null) {
+        onNothing(nothing);
+      } else if (count == 0) {
+        showTransientMessage(nothing, TransientKind.info);
+      }
     } catch (error, stack) {
       await _enforceSpinnerFloor(start);
       _activeBulkActivity = null;
