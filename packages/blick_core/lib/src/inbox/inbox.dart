@@ -248,7 +248,7 @@ abstract class _InboxCore {
   }
 
   static const _showingAllEmailsKey = 'showingAllEmails';
-  static const _remindersKey = 'scheduled';
+  static const _remindersKey = 'emailReminders';
 
   final GraphApi _graph;
   final Notifier _notifier;
