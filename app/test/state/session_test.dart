@@ -6,54 +6,99 @@ import 'dart:async';
 import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/platform/browser.dart';
 import 'package:blick_desktop/state/session.dart';
-import 'package:blick_desktop/state/settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-final _tokens = TokenSet(
+import '../support/id_token.dart';
+
+const _account = Account(
+  id: 'acct',
+  registration: Registration.published,
+  tenantId: 'tid-1',
+  objectId: 'oid-1',
+  address: 'ann@contoso.com',
+  name: 'Ann',
+);
+
+TokenSet _tokens({String? idToken}) => TokenSet(
   accessToken: 'a',
   refreshToken: 'r',
   expiresAt: DateTime.utc(2030),
+  idToken: idToken,
+);
+
+String _idToken({String oid = 'oid-1'}) =>
+    fakeIdToken({'tid': 'tid-1', 'oid': oid});
+
+Session _session({
+  TokenStore? store,
+  SignIn? signIn,
+  Future<void> Function(Uri url)? openBrowser,
+}) => Session(
+  account: _account,
+  tokenStore: store ?? MemoryTokenStore(),
+  openBrowser: openBrowser ?? (_) async {},
+  signIn:
+      signIn ??
+      (registration, {required openBrowser, loginHint, cancel}) async =>
+          _tokens(),
 );
 
 void main() {
-  late Settings settings;
-  late MemoryTokenStore tokens;
-  late Session session;
+  test('restore takes the state from that account\'s tokens', () async {
+    final signedIn = _session(store: MemoryTokenStore(_tokens()));
+    expect(signedIn.state, SessionState.signedOut);
+    await signedIn.restore();
+    expect(signedIn.state, SessionState.signedIn);
 
-  setUp(() {
-    settings = Settings(MemoryKeyValueStore());
-    tokens = MemoryTokenStore(_tokens);
-    session = Session(
-      settings: settings,
-      tokenStore: tokens,
-      openBrowser: (_) async {},
-    );
+    final signedOut = _session();
+    await signedOut.restore();
+    expect(signedOut.state, SessionState.signedOut);
+    expect(signedOut.error, isNull);
   });
 
-  test('restore takes the state from the stored tokens', () async {
-    expect(session.state, SessionState.signedOut);
-    await session.restore();
+  test('sign-in sends the account address as the login hint', () async {
+    String? hint;
+    Registration? used;
+    final session = _session(
+      signIn: (registration, {required openBrowser, loginHint, cancel}) async {
+        used = registration;
+        hint = loginHint;
+        return _tokens(idToken: _idToken());
+      },
+    );
+    await session.signIn();
+    expect(hint, 'ann@contoso.com');
+    expect(used, same(_account.registration));
     expect(session.state, SessionState.signedIn);
   });
 
-  test('applyRegistration saves, signs out and rebuilds', () async {
-    await session.restore();
-    final before = session.auth;
-    await session.applyRegistration(' my-client ', 'my-tenant');
-    expect(settings.customClientId, 'my-client');
-    expect(settings.customTenantId, 'my-tenant');
+  test('a sign-in as someone else is rejected and stores nothing', () async {
+    final store = MemoryTokenStore();
+    final session = _session(
+      store: store,
+      signIn: (registration, {required openBrowser, loginHint, cancel}) async =>
+          _tokens(idToken: _idToken(oid: 'oid-2')),
+    );
+    await session.signIn();
     expect(session.state, SessionState.signedOut);
-    expect(await tokens.read(), isNull);
-    expect(session.auth, isNot(same(before)));
+    expect(session.error!.problem, SessionProblem.wrongAccount);
+    expect(await store.read(), isNull);
   });
 
-  test('resetRegistration returns to the published registration', () async {
-    await session.applyRegistration('x', 'y');
-    await session.resetRegistration();
-    expect(settings.registration.isPublished, true);
-  });
+  test(
+    'a sign-in without an ID token is rejected and stores nothing',
+    () async {
+      final store = MemoryTokenStore();
+      final session = _session(store: store);
+      await session.signIn();
+      expect(session.state, SessionState.signedOut);
+      expect(session.error!.problem, SessionProblem.noIdentity);
+      expect(await store.read(), isNull);
+    },
+  );
 
   test('signInRequired signs out with the session-expired problem', () async {
+    final session = _session(store: MemoryTokenStore(_tokens()));
     await session.restore();
     session.signInRequired();
     expect(session.state, SessionState.signedOut);
@@ -62,71 +107,46 @@ void main() {
 
   test('cancelling a sign-in returns to signed out without an error', () async {
     final opened = Completer<void>();
-    final cancelling = Session(
-      settings: settings,
-      tokenStore: MemoryTokenStore(),
-      openBrowser: (_) async => opened.complete(),
+    final session = _session(
+      signIn: (registration, {required openBrowser, loginHint, cancel}) async {
+        opened.complete();
+        await cancel;
+        throw const OAuthException('cancelled');
+      },
     );
-    final done = cancelling.signIn();
-    expect(cancelling.state, SessionState.signingIn);
+    final done = session.signIn();
+    expect(session.state, SessionState.signingIn);
     await opened.future;
-    cancelling.cancelSignIn();
+    session.cancelSignIn();
     await done;
-    expect(cancelling.state, SessionState.signedOut);
-    expect(cancelling.error, isNull);
+    expect(session.state, SessionState.signedOut);
+    expect(session.error, isNull);
   });
 
   test('a browser that cannot open reports the error', () async {
-    final failing = Session(
-      settings: settings,
-      tokenStore: MemoryTokenStore(),
-      openBrowser: (_) async => throw const BrowserUnavailable(),
+    final session = _session(
+      signIn: (registration, {required openBrowser, loginHint, cancel}) async =>
+          throw const BrowserUnavailable(),
     );
-    await failing.signIn();
-    expect(failing.state, SessionState.signedOut);
-    expect(failing.error!.problem, SessionProblem.browserUnavailable);
-  });
-
-  test('a stale sign-in does not disturb the one that replaced it', () async {
-    final racing = Session(
-      settings: settings,
-      tokenStore: MemoryTokenStore(),
-      openBrowser: (_) async {},
-    );
-    final first = racing.signIn();
-    await Future<void>.delayed(Duration.zero);
-    await racing.applyRegistration('c', 't');
-    final second = racing.signIn();
-    await first;
-    expect(racing.state, SessionState.signingIn);
-    racing.cancelSignIn();
-    await second;
-    expect(racing.state, SessionState.signedOut);
-    expect(racing.error, isNull);
+    await session.signIn();
+    expect(session.state, SessionState.signedOut);
+    expect(session.error!.problem, SessionProblem.browserUnavailable);
   });
 
   test('unreadable storage leaves the app signed out and is cleared', () async {
     final broken = _BrokenStore(const FormatException('bad'));
-    final restoring = Session(
-      settings: settings,
-      tokenStore: broken,
-      openBrowser: (_) async {},
-    );
-    await restoring.restore();
-    expect(restoring.state, SessionState.signedOut);
-    expect(restoring.error!.problem, SessionProblem.storage);
+    final session = _session(store: broken);
+    await session.restore();
+    expect(session.state, SessionState.signedOut);
+    expect(session.error!.problem, SessionProblem.storage);
     expect(broken.cleared, true);
   });
 
   test('a missing secret service leaves the app signed out', () async {
-    final restoring = Session(
-      settings: settings,
-      tokenStore: _BrokenStore(StateError('no keyring')),
-      openBrowser: (_) async {},
-    );
-    await restoring.restore();
-    expect(restoring.state, SessionState.signedOut);
-    expect(restoring.error!.problem, SessionProblem.storage);
+    final session = _session(store: _BrokenStore(StateError('no keyring')));
+    await session.restore();
+    expect(session.state, SessionState.signedOut);
+    expect(session.error!.problem, SessionProblem.storage);
   });
 }
 
