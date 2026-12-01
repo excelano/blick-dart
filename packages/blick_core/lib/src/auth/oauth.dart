@@ -31,10 +31,12 @@ String _page(String message) =>
 
 /// Signs in through the system browser: PKCE, and a redirect to a free port
 /// on localhost that this function listens on at 127.0.0.1. [openBrowser]
-/// shows the Microsoft page; completing [cancel] stops the wait.
+/// shows the Microsoft page; completing [cancel] stops the wait. A
+/// [loginHint] names the account to sign in and replaces the account picker.
 Future<TokenSet> signInInteractive(
   Registration registration, {
   required Future<void> Function(Uri url) openBrowser,
+  String? loginHint,
   http.Client? client,
   DateTime Function()? now,
   Duration timeout = const Duration(minutes: 5),
@@ -54,7 +56,10 @@ Future<TokenSet> signInInteractive(
         'code_challenge': pkceChallenge(verifier),
         'code_challenge_method': 'S256',
         'state': state,
-        'prompt': 'select_account',
+        if (loginHint != null)
+          'login_hint': loginHint
+        else
+          'prompt': 'select_account',
       },
     );
 

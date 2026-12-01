@@ -207,6 +207,32 @@ void main() {
       );
     });
 
+    Future<Map<String, String>> authorizeQuery({String? loginHint}) async {
+      late Uri authorization;
+      await expectLater(
+        signInInteractive(
+          Registration.published,
+          loginHint: loginHint,
+          openBrowser: (url) async => authorization = url,
+          cancel: Future<void>.delayed(Duration.zero),
+        ),
+        throwsA(isA<OAuthException>()),
+      );
+      return authorization.queryParameters;
+    }
+
+    test('a login hint replaces the account picker', () async {
+      final q = await authorizeQuery(loginHint: 'david@contoso.com');
+      expect(q['login_hint'], 'david@contoso.com');
+      expect(q.containsKey('prompt'), isFalse);
+    });
+
+    test('without a hint the picker is requested', () async {
+      final q = await authorizeQuery();
+      expect(q['prompt'], 'select_account');
+      expect(q.containsKey('login_hint'), isFalse);
+    });
+
     test('the wait can be cancelled', () async {
       final cancelled = Future<void>.value();
       await expectLater(
