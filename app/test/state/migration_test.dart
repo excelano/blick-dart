@@ -5,6 +5,7 @@ import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/state/migration.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/accounts.dart';
 import '../support/id_token.dart';
 
 TokenSet _tokens({String? idToken}) => TokenSet(
@@ -35,17 +36,32 @@ class _FailingStore extends MemoryKeyValueStore {
   }
 }
 
-class _CorruptTokenStore implements TokenStore {
+/// A legacy token entry that cannot be read, failing with [error].
+class _UnreadableTokenStore implements TokenStore {
+  _UnreadableTokenStore(this.error);
+
+  final Object error;
   bool cleared = false;
 
   @override
-  Future<TokenSet?> read() async => throw const FormatException('corrupt');
+  Future<TokenSet?> read() async => throw error;
 
   @override
   Future<void> write(TokenSet tokens) async {}
 
   @override
   Future<void> clear() async => cleared = true;
+}
+
+class _LockedTokenStore implements TokenStore {
+  @override
+  Future<TokenSet?> read() async => _signedInTokens;
+
+  @override
+  Future<void> write(TokenSet tokens) async {}
+
+  @override
+  Future<void> clear() async => throw StateError('keyring locked');
 }
 
 void main() {
@@ -121,7 +137,33 @@ void main() {
     await migrate();
 
     expect(AccountList(store).accounts, hasLength(1));
-    expect(await legacy.read(), _signedInTokens);
+    expect(perAccount, hasLength(1));
+  });
+
+  test('once the account list exists, legacy leftovers are cleared', () async {
+    await AccountList(store).add(testAccount(northwind));
+    await store.setString('blick.customClientId', 'client');
+    await store.setString('blick.customTenantId', 'tenant');
+    await migrate();
+
+    expect(await legacy.read(), isNull);
+    expect(store.getString('blick.customClientId'), isNull);
+    expect(store.getString('blick.customTenantId'), isNull);
+    expect(AccountList(store).accounts.map((a) => a.id), [northwind]);
+    expect(perAccount, isEmpty);
+  });
+
+  test('a legacy entry the keyring will not clear does not block', () async {
+    await AccountList(store).add(testAccount(northwind));
+    await store.setString('blick.customClientId', 'client');
+    await migrateSingleAccount(
+      store: store,
+      legacyTokens: _LockedTokenStore(),
+      tokenStoreFor: (id) => MemoryTokenStore(),
+    );
+
+    expect(AccountList(store).accounts.map((a) => a.id), [northwind]);
+    expect(store.getString('blick.customClientId'), isNull);
   });
 
   test('without legacy tokens there is nothing to migrate', () async {
@@ -146,7 +188,7 @@ void main() {
   });
 
   test('a corrupt legacy token entry is cleared and does not block', () async {
-    final corrupt = _CorruptTokenStore();
+    final corrupt = _UnreadableTokenStore(const FormatException('corrupt'));
     await migrateSingleAccount(
       store: store,
       legacyTokens: corrupt,
@@ -155,5 +197,18 @@ void main() {
 
     expect(corrupt.cleared, isTrue);
     expect(AccountList(store).accounts, isEmpty);
+  });
+  test('a keyring that cannot be read skips migration for this launch', () async {
+    final locked = _UnreadableTokenStore(StateError('keyring locked'));
+    await store.setString('blick.customClientId', 'client');
+    await migrateSingleAccount(
+      store: store,
+      legacyTokens: locked,
+      tokenStoreFor: (id) => MemoryTokenStore(),
+    );
+
+    expect(locked.cleared, isFalse);
+    expect(store.getString(AccountList.accountsKey), isNull);
+    expect(store.getString('blick.customClientId'), 'client');
   });
 }

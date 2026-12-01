@@ -44,7 +44,7 @@ Future<void> main() async {
       store: prefs,
       legacyTokens: const SecureTokenStore(key: SecureTokenStore.legacyKey),
       tokenStoreFor: accounts.tokenStoreFor,
-    );
+    ).catchError((Object _) {});
   }
   await accounts.load();
 

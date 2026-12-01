@@ -10,19 +10,22 @@ const _globalInboxKeys = {'showingAllEmails'};
 /// Turns the single-account install into the first of the account list: its
 /// tokens, custom registration and inbox data move under a new account id.
 /// Tokens whose claims cannot be read are dropped and the user signs in
-/// again. Does nothing once the account list exists.
+/// again; a keyring that cannot be read leaves them for the next launch.
+/// Once the account list exists, only clears what an interrupted run left.
 Future<void> migrateSingleAccount({
   required KeyValueStore store,
   required TokenStore legacyTokens,
   required TokenStore Function(String accountId) tokenStoreFor,
 }) async {
-  if (store.getString(AccountList.accountsKey) != null) return;
+  if (store.getString(AccountList.accountsKey) != null) {
+    await _clearLegacy(store, legacyTokens).catchError((Object _) {});
+    return;
+  }
   final TokenSet? tokens;
   try {
     tokens = await legacyTokens.read();
   } on Object catch (e) {
-    if (e is! FormatException && e is! TypeError) rethrow;
-    await legacyTokens.clear();
+    if (e is FormatException || e is TypeError) await legacyTokens.clear();
     return;
   }
   if (tokens == null) return;
@@ -53,7 +56,11 @@ Future<void> migrateSingleAccount({
       await store.remove(key);
     }
   }
-  await legacyTokens.clear();
+  await _clearLegacy(store, legacyTokens);
+}
+
+Future<void> _clearLegacy(KeyValueStore store, TokenStore legacyTokens) async {
   await store.remove(_clientIdKey);
   await store.remove(_tenantIdKey);
+  await legacyTokens.clear();
 }
