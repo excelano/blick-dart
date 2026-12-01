@@ -5,6 +5,8 @@
 /// logic behind Blick, with no Flutter dependency.
 library;
 
+export 'src/accounts/account.dart';
+export 'src/accounts/id_token.dart';
 export 'src/auth/auth_session.dart';
 export 'src/auth/oauth.dart';
 export 'src/auth/pkce.dart';
