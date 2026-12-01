@@ -88,4 +88,37 @@ void main() {
       contains(first.subject),
     );
   });
+
+  test('the second demo account has its own domain and workday', () async {
+    final second = DemoGraphApi(
+      now: () => now,
+      domain: 'fabrikam.example',
+      second: true,
+    );
+    await second.fetchUserId();
+    final secondInbox = Inbox(
+      graph: second,
+      notifier: FakeNotifier(),
+      store: MemoryKeyValueStore(),
+      now: () => now,
+      delay: FakeDelay().call,
+    );
+    await secondInbox.refresh();
+
+    expect(second.userMailDomain, 'fabrikam.example');
+    expect(second.currentUserMail, endsWith('@fabrikam.example'));
+    expect(secondInbox.lastRefreshFailed, isFalse);
+    expect([?secondInbox.nextMeeting, ...secondInbox.laterToday], hasLength(2));
+    expect(secondInbox.summary!.emails, hasLength(3));
+    expect(secondInbox.summary!.chats, hasLength(1));
+
+    final firstSubjects = {for (final e in inbox.summary!.emails) e.subject};
+    final secondSubjects = {
+      for (final e in secondInbox.summary!.emails) e.subject,
+    };
+    expect(firstSubjects.intersection(secondSubjects), isEmpty);
+    final firstSenders = {for (final e in inbox.summary!.emails) e.from};
+    final secondSenders = {for (final e in secondInbox.summary!.emails) e.from};
+    expect(firstSenders.intersection(secondSenders), isEmpty);
+  });
 }

@@ -127,14 +127,16 @@ mixin _PresenceActions on _InboxCore {
     }
   }
 
-  /// Sets or clears the Teams status message, optimistically.
-  Future<void> setCustomStatusMessage(String message) async {
+  /// Sets or clears the Teams status message, optimistically. Returns false
+  /// when Graph failed.
+  Future<bool> setCustomStatusMessage(String message) async {
     final trimmed = message.trim();
     final previous = _customStatusMessage;
     _customStatusMessage = trimmed;
     _changed();
     try {
       await _graph.setStatusMessage(trimmed);
+      return true;
     } catch (error, stack) {
       _customStatusMessage = previous;
       _changed();
@@ -143,6 +145,7 @@ mixin _PresenceActions on _InboxCore {
         "Couldn't update your status. Try again.",
         TransientKind.error,
       );
+      return false;
     }
   }
 }

@@ -23,13 +23,21 @@ import '../model/recipient.dart';
 /// created, for running the app without an account. Every call succeeds and
 /// mutations change what later reads return. No network.
 class DemoGraphApi implements GraphApi {
-  DemoGraphApi({DateTime Function()? now}) : _now = now ?? DateTime.now {
+  DemoGraphApi({
+    DateTime Function()? now,
+    String domain = 'northwind.example',
+    bool second = false,
+  }) : _now = now ?? DateTime.now,
+       _domain = domain,
+       _second = second {
     _meetings = _seedMeetings();
     _messages = _seedMessages();
     _chats = _seedChats();
   }
 
   final DateTime Function() _now;
+  final String _domain;
+  final bool _second;
   late final List<Meeting> _meetings;
   late final List<_DemoMessage> _messages;
   late final List<_DemoChat> _chats;
@@ -39,7 +47,6 @@ class DemoGraphApi implements GraphApi {
   var _nextId = 1;
   var _userLoaded = false;
 
-  static const _domain = 'northwind.example';
   static const _me = 'Alex Morgan';
 
   String _newId(String prefix) => 'demo-$prefix-${_nextId++}';
@@ -524,10 +531,31 @@ class DemoGraphApi implements GraphApi {
     hasConflict: false,
   );
 
-  static String _address(String name) =>
+  String _address(String name) =>
       '${name.toLowerCase().replaceAll(' ', '.')}@$_domain';
 
-  List<Meeting> _seedMeetings() => [
+  List<Meeting> _seedMeetings() =>
+      _second ? _secondMeetings() : _firstMeetings();
+
+  List<Meeting> _secondMeetings() => [
+    _meeting(
+      'demo-mtg-21',
+      'Store Layout Planning',
+      'Hannah Brooks',
+      _fromNow(40),
+      _fromNow(70),
+    ),
+    _meeting(
+      'demo-mtg-22',
+      'Supplier Onboarding Call',
+      'Luis Ortega',
+      _fromNow(240),
+      _fromNow(270),
+      response: MeetingResponse.tentativelyAccepted,
+    ),
+  ];
+
+  List<Meeting> _firstMeetings() => [
     _meeting(
       'demo-mtg-1',
       'Portfolio Review — Steering Committee',
@@ -626,9 +654,7 @@ class DemoGraphApi implements GraphApi {
       meetingStart: meeting?.start,
       meetingEnd: meeting?.end,
       isMailingList: isMailingList,
-      toRecipients: const [
-        Recipient(name: _me, address: 'alex.morgan@$_domain'),
-      ],
+      toRecipients: [Recipient(name: _me, address: 'alex.morgan@$_domain')],
       ccRecipients: [
         if (id == 'demo-mail-2')
           Recipient(name: 'Sofia Delgado', address: _address('Sofia Delgado')),
@@ -637,7 +663,38 @@ class DemoGraphApi implements GraphApi {
     body: body,
   );
 
-  List<_DemoMessage> _seedMessages() {
+  List<_DemoMessage> _seedMessages() =>
+      _second ? _secondMessages() : _firstMessages();
+
+  List<_DemoMessage> _secondMessages() => [
+    _mail(
+      'demo-mail-21',
+      'Hannah Brooks',
+      'Spring catalogue proofs',
+      'The printer sent proofs for pages 12 to 40. Colour on the garden '
+          'range looks off to me.',
+      18,
+    ),
+    _mail(
+      'demo-mail-22',
+      'Luis Ortega',
+      'Pallet shipment delayed to Friday',
+      'The carrier missed the dock slot. I have asked for a revised '
+          'delivery window.',
+      75,
+      isFlagged: true,
+    ),
+    _mail(
+      'demo-mail-23',
+      'Mei Tanaka',
+      'Weekend rota swap',
+      'Could you cover my Saturday shift? Happy to take your Sunday in '
+          'return.',
+      190,
+    ),
+  ];
+
+  List<_DemoMessage> _firstMessages() {
     final governanceBoard = _meetings.firstWhere((m) => m.id == 'demo-mtg-5');
     return [
       _mail(
@@ -792,7 +849,20 @@ class DemoGraphApi implements GraphApi {
         hasFile: false,
       );
 
-  List<_DemoChat> _seedChats() => [
+  List<_DemoChat> _seedChats() => _second ? _secondChats() : _firstChats();
+
+  List<_DemoChat> _secondChats() => [
+    _DemoChat(
+      chatId: 'demo-chat-21',
+      topic: '',
+      otherParticipants: const [],
+      thread: [
+        _line('Hannah Brooks', 'Can you look at the proofs before lunch?', 12),
+      ],
+    ),
+  ];
+
+  List<_DemoChat> _firstChats() => [
     _DemoChat(
       chatId: 'demo-chat-1',
       topic: '',

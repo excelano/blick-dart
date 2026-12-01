@@ -672,6 +672,21 @@ void main() {
       expect(inbox.customStatusMessage, '');
       expect(inbox.transientMessage?.kind, TransientKind.error);
     });
+
+    test('a failed status message returns false', () async {
+      final inbox = makeInbox();
+      await inbox.refresh();
+
+      expect(await inbox.setCustomStatusMessage('Out for lunch'), isTrue);
+
+      graph.failures['setStatusMessage'] = GraphError(
+        status: 500,
+        method: 'POST',
+        path: '/me/presence/setStatusMessage',
+      );
+      expect(await inbox.setCustomStatusMessage('Back soon'), isFalse);
+      expect(inbox.customStatusMessage, 'Out for lunch');
+    });
   });
 
   group('notifications', () {
