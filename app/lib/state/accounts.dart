@@ -1,0 +1,132 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'dart:async';
+
+import 'package:blick_core/blick_core.dart';
+import 'package:flutter/foundation.dart';
+
+import 'session.dart';
+
+/// The signed-in accounts, a [Session] each, and the one being viewed.
+class Accounts extends ChangeNotifier {
+  Accounts({
+    required this.store,
+    required this.tokenStoreFor,
+    required this.openBrowser,
+    this.signIn = signInInteractive,
+  }) : _list = AccountList(store);
+
+  final KeyValueStore store;
+  final TokenStore Function(String accountId) tokenStoreFor;
+  final Future<void> Function(Uri url) openBrowser;
+  final SignIn signIn;
+
+  AccountList _list;
+  List<Session> _sessions = [];
+  Completer<void>? _cancelAdd;
+  bool _adding = false;
+  SessionError? _addError;
+
+  List<Session> get sessions => List.unmodifiable(_sessions);
+
+  Session? get viewed {
+    for (final session in _sessions) {
+      if (session.account.id == _list.viewedId) return session;
+    }
+    return null;
+  }
+
+  bool get adding => _adding;
+
+  SessionError? get addError => _addError;
+
+  Future<void> load() async {
+    _list = AccountList(store);
+    _sessions = [for (final account in _list.accounts) _sessionFor(account)];
+    await Future.wait(_sessions.map((session) => session.restore()));
+    notifyListeners();
+  }
+
+  Future<void> view(String id) async {
+    await _list.setViewed(id);
+    notifyListeners();
+  }
+
+  Future<void> add({String clientId = '', String tenantId = ''}) async {
+    if (_adding) return;
+    final cancel = _cancelAdd = Completer<void>();
+    _adding = true;
+    _addError = null;
+    notifyListeners();
+    try {
+      final tokens = await signIn(
+        Registration.custom(clientId: clientId, tenant: tenantId),
+        openBrowser: openBrowser,
+        cancel: cancel.future,
+      );
+      _addError = await _admit(tokens, clientId, tenantId);
+    } on Object catch (e) {
+      _addError = sessionErrorFor(e);
+    } finally {
+      _cancelAdd = null;
+      _adding = false;
+      notifyListeners();
+    }
+  }
+
+  void cancelAdd() => _cancelAdd?.complete();
+
+  /// Clears the account's tokens and stored data and drops its session; the
+  /// caller ends whatever else runs for it.
+  Future<void> remove(String id) async {
+    await tokenStoreFor(id).clear();
+    await NamespacedStore(store, id).clear();
+    await _list.remove(id);
+    final index = _sessions.indexWhere((s) => s.account.id == id);
+    if (index >= 0) _sessions.removeAt(index).dispose();
+    notifyListeners();
+  }
+
+  String? labelFor(String id) {
+    final all = _list.accounts;
+    if (all.length < 2) return null;
+    for (final account in all) {
+      if (account.id == id) return accountShortName(account, all);
+    }
+    return null;
+  }
+
+  Future<SessionError?> _admit(
+    TokenSet tokens,
+    String clientId,
+    String tenantId,
+  ) async {
+    final claims = IdTokenClaims.parse(tokens.idToken);
+    if (claims == null) return SessionError(SessionProblem.noIdentity);
+    final duplicate = _list.accounts.any((a) => a.isIdentity(claims));
+    if (duplicate) return SessionError(SessionProblem.alreadyAdded);
+    final account = Account(
+      id: Account.newId(),
+      registration: Registration.custom(clientId: clientId, tenant: tenantId),
+      tenantId: claims.tenantId,
+      objectId: claims.objectId,
+      address: claims.address,
+      name: claims.name,
+    );
+    await tokenStoreFor(account.id).write(tokens);
+    await _list.add(account);
+    final session = _sessionFor(account);
+    _sessions = [..._sessions, session];
+    await session.restore();
+    await _list.setViewed(account.id);
+    return null;
+  }
+
+  Session _sessionFor(Account account) => Session(
+    account: account,
+    tokenStore: tokenStoreFor(account.id),
+    openBrowser: openBrowser,
+    signIn: signIn,
+  );
+}

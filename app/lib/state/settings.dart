@@ -11,12 +11,6 @@ class Settings extends ChangeNotifier {
 
   final KeyValueStore _store;
 
-  String get customClientId => _string('customClientId', '');
-  set customClientId(String value) => _set('customClientId', value);
-
-  String get customTenantId => _string('customTenantId', '');
-  set customTenantId(String value) => _set('customTenantId', value);
-
   bool get meetingReminders => _bool('meetingReminders', false);
   set meetingReminders(bool value) => _set('meetingReminders', value);
 
@@ -57,9 +51,6 @@ class Settings extends ChangeNotifier {
 
   bool get showAllEmails => _bool('showAllEmails', false);
   set showAllEmails(bool value) => _set('showAllEmails', value);
-
-  Registration get registration =>
-      Registration.custom(clientId: customClientId, tenant: customTenantId);
 
   String _key(String name) => 'blick.$name';
 

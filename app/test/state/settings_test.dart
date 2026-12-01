@@ -8,8 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('defaults', () {
     final s = Settings(MemoryKeyValueStore());
-    expect(s.customClientId, '');
-    expect(s.customTenantId, '');
     expect(s.meetingReminders, false);
     expect(s.newEmailNudge, NudgeScope.starred);
     expect(s.newChatNudge, NudgeScope.starred);
@@ -22,14 +20,11 @@ void main() {
     expect(s.bogenzeitLatitude, isNull);
     expect(s.bogenzeitLongitude, isNull);
     expect(s.showAllEmails, false);
-    expect(s.registration.isPublished, true);
   });
 
   test('every key round-trips through a new Settings on the same store', () {
     final store = MemoryKeyValueStore();
     Settings(store)
-      ..customClientId = 'client'
-      ..customTenantId = 'tenant'
       ..meetingReminders = true
       ..newEmailNudge = NudgeScope.everyone
       ..newChatNudge = NudgeScope.off
@@ -43,8 +38,6 @@ void main() {
       ..bogenzeitLongitude = -13.4
       ..showAllEmails = true;
     final s = Settings(store);
-    expect(s.customClientId, 'client');
-    expect(s.customTenantId, 'tenant');
     expect(s.meetingReminders, true);
     expect(s.newEmailNudge, NudgeScope.everyone);
     expect(s.newChatNudge, NudgeScope.off);
@@ -57,9 +50,6 @@ void main() {
     expect(s.bogenzeitLatitude, 52.5);
     expect(s.bogenzeitLongitude, -13.4);
     expect(s.showAllEmails, true);
-    expect(store.getString('blick.customClientId'), 'client');
-    expect(s.registration.clientId, 'client');
-    expect(s.registration.tenant, 'tenant');
   });
 
   test('clearing a coordinate removes it', () {
