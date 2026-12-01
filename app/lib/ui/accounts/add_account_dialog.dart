@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../state/accounts.dart';
-import '../sign_in_screen.dart';
+import 'session_error_text.dart';
 
 Future<void> showAddAccountDialog(BuildContext context, Accounts accounts) =>
     showDialog<void>(

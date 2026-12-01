@@ -8,8 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/accounts.dart';
 import '../../state/session.dart';
-import '../sign_in_screen.dart';
 import 'add_account_dialog.dart';
+import 'session_error_text.dart';
 
 /// The accounts in Blick, each with its sign-in and removal, and a way to
 /// add another.
