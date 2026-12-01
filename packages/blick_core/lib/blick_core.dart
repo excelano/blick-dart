@@ -10,6 +10,7 @@ export 'src/accounts/account_list.dart';
 export 'src/accounts/account_notifier.dart';
 export 'src/accounts/daily_brief_schedule.dart';
 export 'src/accounts/id_token.dart';
+export 'src/accounts/merged_workday.dart';
 export 'src/accounts/namespaced_store.dart';
 export 'src/auth/auth_session.dart';
 export 'src/auth/oauth.dart';
