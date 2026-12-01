@@ -1,6 +1,7 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import '../logic/conflicts.dart';
 import '../model/email.dart';
 import '../model/meeting.dart';
 
@@ -119,14 +120,11 @@ class MeetingsStore {
     };
   }
 
-  /// Sets `hasConflict` on every meeting that overlaps another. Declined
-  /// meetings count on neither side: the user is not going.
+  /// Sets `hasConflict` on every meeting that overlaps another; see
+  /// [markConflicts].
   void recomputeConflicts() {
-    final pool = _byId.values.toList();
-    for (final meeting in pool) {
-      _byId[meeting.id] = meeting.copyWith(
-        hasConflict: _overlapsAny(meeting, pool),
-      );
+    for (final meeting in markConflicts(_byId.values)) {
+      _byId[meeting.id] = meeting;
     }
   }
 
@@ -136,17 +134,6 @@ class MeetingsStore {
     _agendaIds = [];
     _inviteMeetingIds = {};
     _referenceIds = {};
-  }
-
-  static bool _overlapsAny(Meeting meeting, List<Meeting> pool) {
-    if (meeting.responseStatus == MeetingResponse.declined) return false;
-    return pool.any(
-      (other) =>
-          other.id != meeting.id &&
-          other.responseStatus != MeetingResponse.declined &&
-          other.start.isBefore(meeting.end) &&
-          meeting.start.isBefore(other.end),
-    );
   }
 
   List<Meeting> _resolve(Iterable<String> ids) => [

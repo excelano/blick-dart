@@ -40,6 +40,7 @@ export 'src/logic/bogenzeit_calendar.dart';
 export 'src/logic/bogenzeit_display.dart';
 export 'src/logic/bogenzeit_reading.dart';
 export 'src/logic/bogenzeit_solar.dart';
+export 'src/logic/conflicts.dart';
 export 'src/logic/daily_brief.dart';
 export 'src/logic/email_address_validation.dart';
 export 'src/logic/free_busy.dart';
