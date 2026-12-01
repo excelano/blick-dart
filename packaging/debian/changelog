@@ -1,3 +1,9 @@
+blick-desktop (0.2.0) unstable; urgency=medium
+
+  * Sign in to several Microsoft 365 accounts and switch between them
+
+ -- David M. Anderson <david.anderson@excelano.com>  Tue, 01 Dec 2026 16:02:21 -0600
+
 blick-desktop (0.1.4) unstable; urgency=medium
 
   * A new app icon, its rays fanned across the top
