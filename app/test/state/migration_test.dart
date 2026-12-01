@@ -23,6 +23,31 @@ final _signedInTokens = _tokens(
   }),
 );
 
+class _FailingStore extends MemoryKeyValueStore {
+  bool failAccountsWrite = true;
+
+  @override
+  Future<void> setString(String key, String value) async {
+    if (failAccountsWrite && key == AccountList.accountsKey) {
+      throw StateError('killed');
+    }
+    await super.setString(key, value);
+  }
+}
+
+class _CorruptTokenStore implements TokenStore {
+  bool cleared = false;
+
+  @override
+  Future<TokenSet?> read() async => throw const FormatException('corrupt');
+
+  @override
+  Future<void> write(TokenSet tokens) async {}
+
+  @override
+  Future<void> clear() async => cleared = true;
+}
+
 void main() {
   late MemoryKeyValueStore store;
   late MemoryTokenStore legacy;
@@ -102,6 +127,33 @@ void main() {
   test('without legacy tokens there is nothing to migrate', () async {
     legacy = MemoryTokenStore();
     await migrate();
+    expect(AccountList(store).accounts, isEmpty);
+  });
+
+  test('an interrupted migration reruns and keeps the inbox data', () async {
+    final failing = _FailingStore();
+    store = failing;
+    await store.setString('starredSenders', '["a@b.c"]');
+    await expectLater(migrate(), throwsStateError);
+
+    failing.failAccountsWrite = false;
+    await migrate();
+
+    final id = AccountList(store).accounts.single.id;
+    expect(NamespacedStore(store, id).getString('starredSenders'), '["a@b.c"]');
+    expect(store.getString('starredSenders'), isNull);
+    expect(await legacy.read(), isNull);
+  });
+
+  test('a corrupt legacy token entry is cleared and does not block', () async {
+    final corrupt = _CorruptTokenStore();
+    await migrateSingleAccount(
+      store: store,
+      legacyTokens: corrupt,
+      tokenStoreFor: (id) => MemoryTokenStore(),
+    );
+
+    expect(corrupt.cleared, isTrue);
     expect(AccountList(store).accounts, isEmpty);
   });
 }

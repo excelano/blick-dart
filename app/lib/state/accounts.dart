@@ -43,6 +43,9 @@ class Accounts extends ChangeNotifier {
 
   Future<void> load() async {
     _list = AccountList(store);
+    for (final session in _sessions) {
+      session.dispose();
+    }
     _sessions = [for (final account in _list.accounts) _sessionFor(account)];
     await Future.wait(_sessions.map((session) => session.restore()));
     notifyListeners();
@@ -60,12 +63,16 @@ class Accounts extends ChangeNotifier {
     _addError = null;
     notifyListeners();
     try {
+      final registration = Registration.custom(
+        clientId: clientId,
+        tenant: tenantId,
+      );
       final tokens = await signIn(
-        Registration.custom(clientId: clientId, tenant: tenantId),
+        registration,
         openBrowser: openBrowser,
         cancel: cancel.future,
       );
-      _addError = await _admit(tokens, clientId, tenantId);
+      _addError = await _admit(tokens, registration);
     } on Object catch (e) {
       _addError = sessionErrorFor(e);
     } finally {
@@ -99,8 +106,7 @@ class Accounts extends ChangeNotifier {
 
   Future<SessionError?> _admit(
     TokenSet tokens,
-    String clientId,
-    String tenantId,
+    Registration registration,
   ) async {
     final claims = IdTokenClaims.parse(tokens.idToken);
     if (claims == null) return SessionError(SessionProblem.noIdentity);
@@ -108,14 +114,21 @@ class Accounts extends ChangeNotifier {
     if (duplicate) return SessionError(SessionProblem.alreadyAdded);
     final account = Account(
       id: Account.newId(),
-      registration: Registration.custom(clientId: clientId, tenant: tenantId),
+      registration: registration,
       tenantId: claims.tenantId,
       objectId: claims.objectId,
       address: claims.address,
       name: claims.name,
     );
-    await tokenStoreFor(account.id).write(tokens);
-    await _list.add(account);
+    final tokenStore = tokenStoreFor(account.id);
+    await tokenStore.write(tokens);
+    try {
+      await _list.add(account);
+    } on Object {
+      await tokenStore.clear();
+      _list = AccountList(store);
+      rethrow;
+    }
     final session = _sessionFor(account);
     _sessions = [..._sessions, session];
     await session.restore();

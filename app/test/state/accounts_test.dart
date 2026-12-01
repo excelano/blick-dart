@@ -36,6 +36,27 @@ class _ThrowingTokenStore implements TokenStore {
   Future<void> clear() async {}
 }
 
+class _FailingStore implements KeyValueStore {
+  _FailingStore(this._inner);
+
+  final KeyValueStore _inner;
+  bool failAccountsWrite = false;
+
+  @override
+  String? getString(String key) => _inner.getString(key);
+
+  @override
+  Future<void> setString(String key, String value) async {
+    if (failAccountsWrite && key == AccountList.accountsKey) {
+      throw StateError('disk full');
+    }
+    await _inner.setString(key, value);
+  }
+
+  @override
+  Future<void> remove(String key) => _inner.remove(key);
+}
+
 void main() {
   late MemoryKeyValueStore store;
   late Map<String, TokenStore> tokenStores;
@@ -106,18 +127,39 @@ void main() {
     expect(tokenStores, isEmpty);
   });
 
-  test(
-    'a cancelled sign-in sets no error and a later add clears an old one',
-    () async {
-      signIns = [_tokens()];
-      await accounts.add();
-      expect(accounts.addError, isNotNull);
-      await accounts.add();
-      expect(accounts.addError, isNull);
-      expect(accounts.adding, isFalse);
-      expect(accounts.sessions, isEmpty);
-    },
-  );
+  test('a cancelled sign-in sets no error', () async {
+    await accounts.add();
+
+    expect(accounts.addError, isNull);
+    expect(accounts.adding, isFalse);
+    expect(accounts.sessions, isEmpty);
+  });
+
+  test('a later add clears the previous add error', () async {
+    signIns = [_tokens()];
+    await accounts.add();
+    expect(accounts.addError, isNotNull);
+    await accounts.add();
+
+    expect(accounts.addError, isNull);
+  });
+
+  test('a failed list write leaves no orphaned tokens', () async {
+    final failing = _FailingStore(MemoryKeyValueStore());
+    final accounts = Accounts(
+      store: failing,
+      tokenStoreFor: (id) => tokenStores.putIfAbsent(id, MemoryTokenStore.new),
+      openBrowser: (_) async {},
+      signIn: (registration, {required openBrowser, loginHint, cancel}) async =>
+          _tokensFor('a'),
+    );
+    failing.failAccountsWrite = true;
+    await accounts.add();
+
+    expect(accounts.addError!.problem, SessionProblem.other);
+    expect(accounts.sessions, isEmpty);
+    expect(await tokenStores.values.single.read(), isNull);
+  });
 
   test('a failed sign-in is classified', () async {
     accounts = Accounts(

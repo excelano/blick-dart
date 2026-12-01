@@ -3,7 +3,6 @@
 
 import 'package:blick_core/blick_core.dart';
 
-const _accountsKey = 'blick.accounts';
 const _clientIdKey = 'blick.customClientId';
 const _tenantIdKey = 'blick.customTenantId';
 const _globalInboxKeys = {'showingAllEmails'};
@@ -17,10 +16,21 @@ Future<void> migrateSingleAccount({
   required TokenStore legacyTokens,
   required TokenStore Function(String accountId) tokenStoreFor,
 }) async {
-  if (store.getString(_accountsKey) != null) return;
-  final tokens = await legacyTokens.read();
+  if (store.getString(AccountList.accountsKey) != null) return;
+  final TokenSet? tokens;
+  try {
+    tokens = await legacyTokens.read();
+  } on Object catch (e) {
+    if (e is! FormatException && e is! TypeError) rethrow;
+    await legacyTokens.clear();
+    return;
+  }
   if (tokens == null) return;
   final claims = IdTokenClaims.parse(tokens.idToken);
+  final inboxKeys = [
+    for (final key in inboxStoreKeys)
+      if (!_globalInboxKeys.contains(key) && store.getString(key) != null) key,
+  ];
   if (claims != null) {
     final account = Account(
       id: Account.newId(),
@@ -35,15 +45,13 @@ Future<void> migrateSingleAccount({
     );
     await tokenStoreFor(account.id).write(tokens);
     final namespaced = NamespacedStore(store, account.id);
-    for (final key in inboxStoreKeys.where(
-      (k) => !_globalInboxKeys.contains(k),
-    )) {
-      final value = store.getString(key);
-      if (value == null) continue;
-      await namespaced.setString(key, value);
-      await store.remove(key);
+    for (final key in inboxKeys) {
+      await namespaced.setString(key, store.getString(key)!);
     }
     await AccountList(store).add(account);
+    for (final key in inboxKeys) {
+      await store.remove(key);
+    }
   }
   await legacyTokens.clear();
   await store.remove(_clientIdKey);

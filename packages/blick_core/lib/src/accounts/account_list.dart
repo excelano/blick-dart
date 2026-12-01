@@ -12,7 +12,7 @@ class AccountList {
     : _accounts = _read(_store),
       _viewedId = _store.getString(_viewedKey);
 
-  static const _accountsKey = 'blick.accounts';
+  static const accountsKey = 'blick.accounts';
   static const _viewedKey = 'blick.viewedAccount';
 
   final KeyValueStore _store;
@@ -51,12 +51,12 @@ class AccountList {
   }
 
   Future<void> _writeAccounts() => _store.setString(
-    _accountsKey,
+    accountsKey,
     jsonEncode([for (final account in _accounts) account.toJson()]),
   );
 
   static List<Account> _read(KeyValueStore store) {
-    final text = store.getString(_accountsKey);
+    final text = store.getString(accountsKey);
     if (text == null) return [];
     try {
       return [
