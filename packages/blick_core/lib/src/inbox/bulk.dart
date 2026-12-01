@@ -52,11 +52,10 @@ mixin _BulkActions on _InboxCore {
     ];
     if (ids.isEmpty) return;
     await _batchFlipFlagged(ids, flagged: flagged);
-    _setPendingUndo(
-      UndoableBulkAction(
-        summary: '${flagged ? 'Flagged' : 'Unflagged'} ${ids.length}',
-        undo: () => _batchFlipFlagged(ids, flagged: !flagged),
-      ),
+    _setCountedUndo(
+      ids.length,
+      (n) => '${flagged ? 'Flagged' : 'Unflagged'} $n',
+      () => _batchFlipFlagged(ids, flagged: !flagged),
     );
   }
 
@@ -68,7 +67,7 @@ mixin _BulkActions on _InboxCore {
     failure: "Couldn't mark today's email unread. Try again.",
     work: () async {
       final ids = await _graph.idsOfReadEmailsReceivedToday();
-      await _resurfaceAsUnread(ids, 'Marked ${ids.length} today unread');
+      await _resurfaceAsUnread(ids, (n) => 'Marked $n today unread');
       return ids.length;
     },
   );
@@ -80,7 +79,7 @@ mixin _BulkActions on _InboxCore {
     failure: "Couldn't mark flagged email unread. Try again.",
     work: () async {
       final ids = await _graph.idsOfReadFlaggedEmails();
-      await _resurfaceAsUnread(ids, 'Marked ${ids.length} flagged unread');
+      await _resurfaceAsUnread(ids, (n) => 'Marked $n flagged unread');
       return ids.length;
     },
   );
@@ -89,11 +88,10 @@ mixin _BulkActions on _InboxCore {
     if (emails.isEmpty) return;
     final ids = [for (final email in emails) email.id];
     await _performMarkRead(emails);
-    _setPendingUndo(
-      UndoableBulkAction(
-        summary: 'Marked ${ids.length} read',
-        undo: () => _undoMarkRead(ids),
-      ),
+    _setCountedUndo(
+      ids.length,
+      (n) => 'Marked $n read',
+      () => _undoMarkRead(ids),
     );
   }
 
@@ -146,24 +144,23 @@ mixin _BulkActions on _InboxCore {
   }
 
   /// Marks [ids] unread, refetches the glance they now belong on, and offers
-  /// marking them read again as undo. Nothing to flip, no undo.
-  Future<void> _resurfaceAsUnread(List<String> ids, String label) async {
+  /// marking them read again as undo, summarized by [describe]. Nothing to
+  /// flip, no undo.
+  Future<void> _resurfaceAsUnread(
+    List<String> ids,
+    String Function(int count) describe,
+  ) async {
     if (ids.isEmpty) return;
     await _graph.batchMarkUnread(ids);
     await _reloadEmails();
-    _setPendingUndo(
-      UndoableBulkAction(
-        summary: label,
-        undo: () async {
-          try {
-            await _graph.batchMarkRead(ids);
-          } catch (error, stack) {
-            _rethrowSignIn(error, stack);
-          }
-          await _reloadEmails();
-        },
-      ),
-    );
+    _setCountedUndo(ids.length, describe, () async {
+      try {
+        await _graph.batchMarkRead(ids);
+      } catch (error, stack) {
+        _rethrowSignIn(error, stack);
+      }
+      await _reloadEmails();
+    });
   }
 
   Future<void> _batchFlipFlagged(

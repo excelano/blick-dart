@@ -218,6 +218,35 @@ class FakeGraph implements GraphApi {
   Future<void> setStatusMessage(String content) =>
       _call('setStatusMessage', [content]);
 
+  /// The Inbox, read and unread, newest first, for browse and search.
+  List<Email> recent = [];
+
+  @override
+  Future<List<Email>> recentInbox({DateTime? before, int top = 50}) async {
+    await _call('recentInbox', [before]);
+    return recent
+        .where((e) => before == null || e.received.isBefore(before))
+        .take(top)
+        .toList();
+  }
+
+  @override
+  Future<List<Email>> searchEmails(String query, {int top = 25}) async {
+    await _call('searchEmails', [query]);
+    return recent.where((e) => e.subject.contains(query)).take(top).toList();
+  }
+
+  /// Chat pages by the link that asks for them; null asks for the first.
+  Map<Uri?, ({List<ChatMessage> chats, Uri? nextLink})> chatPages = {};
+
+  @override
+  Future<({List<ChatMessage> chats, Uri? nextLink})> recentChatsPage(
+    Uri? nextLink,
+  ) async {
+    await _call('recentChatsPage', [nextLink]);
+    return chatPages[nextLink] ?? (chats: <ChatMessage>[], nextLink: null);
+  }
+
   @override
   Future<List<MailFolder>> fetchMailFolders() async {
     await _call('fetchMailFolders');

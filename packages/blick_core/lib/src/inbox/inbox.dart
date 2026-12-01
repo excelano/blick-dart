@@ -439,6 +439,20 @@ abstract class _InboxCore {
 
   void _setPendingUndo(UndoableBulkAction action) => _undo.set(action);
 
+  /// Offers [undo] for an action on [count] items, summarized by [describe].
+  void _setCountedUndo(
+    int count,
+    String Function(int count) describe,
+    Future<void> Function() undo,
+  ) => _setPendingUndo(
+    UndoableBulkAction(
+      summary: describe(count),
+      undo: undo,
+      count: count,
+      describe: describe,
+    ),
+  );
+
   void dismissUndo() => _undo.clear();
 
   Future<void> performUndo() async {

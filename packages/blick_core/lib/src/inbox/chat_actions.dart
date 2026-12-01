@@ -53,15 +53,13 @@ mixin _ChatActions on _InboxCore {
         if (ids.isEmpty) return 0;
         await _forEachChat(ids, _graph.markChatUnread);
         await _refreshChats();
-        _setPendingUndo(
-          UndoableBulkAction(
-            summary:
-                'Marked ${ids.length} chat${ids.length == 1 ? '' : 's'} unread',
-            undo: () async {
-              await _forEachChat(ids, _graph.markChatRead);
-              await _refreshChats();
-            },
-          ),
+        _setCountedUndo(
+          ids.length,
+          (n) => 'Marked $n chat${n == 1 ? '' : 's'} unread',
+          () async {
+            await _forEachChat(ids, _graph.markChatRead);
+            await _refreshChats();
+          },
         );
         return ids.length;
       },

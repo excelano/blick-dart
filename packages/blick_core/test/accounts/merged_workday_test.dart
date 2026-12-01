@@ -194,7 +194,21 @@ void main() {
     merged.dispose();
     final before = notified;
     northwind.showTransientMessage('Later', TransientKind.info);
+    await tailspin.markRead('demo-mail-22');
     expect(notified, before);
+  });
+
+  test('the starred senders of every account show once, by name', () async {
+    await tailspin.starSender(displayName: 'Zoe', address: 'zoe@x.example');
+    await northwind.starSender(displayName: 'amy', address: 'amy@x.example');
+    await northwind.starSender(displayName: 'Zoe', address: 'ZOE@x.example');
+    await tailspin.starSender(displayName: 'Bo', address: 'bo@x.example');
+
+    expect(merged.starredSenders.map((s) => s.address), [
+      'amy@x.example',
+      'bo@x.example',
+      'zoe@x.example',
+    ]);
   });
 
   test('the newest banner from any account or its own shows', () {
@@ -214,4 +228,299 @@ void main() {
     merged.dismissTransientMessage();
     expect(merged.transientMessage, isNull);
   });
+
+  group('acting', () {
+    final at = DateTime(2026, 11, 26, 8);
+    late FakeGraph northGraph;
+    late FakeGraph tailGraph;
+    late Inbox north;
+    late Inbox tail;
+    late MergedWorkday both;
+
+    setUp(() async {
+      northGraph = FakeGraph()
+        ..emails = [
+          email('n1', received: at),
+          email('n2', received: at.subtract(const Duration(hours: 2))),
+        ]
+        ..chats = [chat('north-chat', sent: at)]
+        ..next = meeting(
+          'north-meeting',
+          start: at.add(const Duration(hours: 3)),
+          end: at.add(const Duration(hours: 4)),
+        );
+      tailGraph = FakeGraph()
+        ..emails = [
+          email('t1', received: at.subtract(const Duration(hours: 1))),
+          email('t2', received: at.subtract(const Duration(hours: 3))),
+        ]
+        ..chats = [chat('tail-chat', sent: at)];
+      north = inboxOver(northGraph);
+      tail = inboxOver(tailGraph);
+      await north.refresh();
+      await tail.refresh();
+      for (final graph in [northGraph, tailGraph]) {
+        graph.calls.clear();
+        graph.log.clear();
+      }
+      both = MergedWorkday([
+        (accountId: 'north', inbox: north),
+        (accountId: 'tail', inbox: tail),
+      ], delay: FakeDelay().call);
+    });
+
+    tearDown(() => both.dispose());
+
+    test('marking an email read goes to its own account only', () async {
+      await both.markRead('t1');
+
+      expect(tailGraph.trace, contains('markEmailRead(t1)'));
+      expect(northGraph.calls, isEmpty);
+    });
+
+    test('a single-item action reaches only its owner for an email, a chat and '
+        'a meeting', () async {
+      await both.markRead('n1');
+      await both.markChatRead(
+        both.summary!.chats.firstWhere((c) => c.chatId == 'tail-chat'),
+      );
+      await both.deleteMeeting('north-meeting');
+
+      expect(
+        northGraph.trace,
+        containsAll(['markEmailRead(n1)', 'deleteEvent(north-meeting)']),
+      );
+      expect(northGraph.calls, isNot(contains('markChatRead')));
+      expect(tailGraph.trace, contains('markChatRead(tail-chat)'));
+      expect(
+        tailGraph.calls,
+        isNot(anyOf(contains('markEmailRead'), contains('deleteEvent'))),
+      );
+    });
+
+    test('an action on an email no account holds fails without touching any '
+        'account', () async {
+      await expectLater(both.markRead('nowhere'), throwsStateError);
+      await expectLater(both.fetchChatThread('nowhere'), throwsStateError);
+      await expectLater(
+        both.sendChatMessage('nowhere', 'Hello'),
+        throwsStateError,
+      );
+      await expectLater(both.cancelReminder('nowhere'), throwsStateError);
+
+      expect(northGraph.calls, isEmpty);
+      expect(tailGraph.calls, isEmpty);
+    });
+
+    test(
+      'mark all read fans out and one undo restores both accounts',
+      () async {
+        await both.markAllVisibleRead();
+
+        expect(northGraph.trace, contains('batchMarkRead([n1, n2])'));
+        expect(tailGraph.trace, contains('batchMarkRead([t1, t2])'));
+        expect(both.pendingUndo?.summary, 'Marked 4 read');
+        expect(both.pendingUndo?.count, 4);
+
+        await both.performUndo();
+
+        expect(northGraph.trace, contains('batchMarkUnread([n1, n2])'));
+        expect(tailGraph.trace, contains('batchMarkUnread([t1, t2])'));
+        expect(both.pendingUndo, isNull);
+      },
+    );
+
+    test("a bulk action that fails on one account keeps the other's part "
+        'undoable and reports the error', () async {
+      tailGraph.failures['batchMarkRead'] = const SignInRequired();
+
+      await expectLater(
+        both.markAllVisibleRead(),
+        throwsA(isA<SignInRequired>()),
+      );
+      expect(northGraph.trace, contains('batchMarkRead([n1, n2])'));
+      expect(both.pendingUndo?.summary, 'Marked 2 read');
+
+      await both.performUndo();
+
+      expect(northGraph.trace, contains('batchMarkUnread([n1, n2])'));
+      expect(tailGraph.calls, isNot(contains('batchMarkUnread')));
+    });
+
+    test('a later single action replaces the combined undo', () async {
+      await both.markAllVisibleRead();
+      northGraph.emails = [email('n3', received: at)];
+      await north.refresh();
+      await both.archiveEmail(both.summary!.emails.single);
+
+      expect(both.pendingUndo?.summary, 'Archived "Subject"');
+    });
+
+    test(
+      "archive in one account shows that account's undo in the merged view",
+      () async {
+        await both.archiveEmail(
+          both.summary!.emails.firstWhere((e) => e.id == 't1'),
+        );
+
+        expect(both.pendingUndo?.summary, 'Archived "Subject"');
+
+        await both.performUndo();
+
+        expect(tailGraph.trace, [
+          'moveMessage(t1, archive)',
+          'moveMessage(t1-moved, inbox)',
+        ]);
+        expect(northGraph.calls, isEmpty);
+        expect(both.pendingUndo, isNull);
+      },
+    );
+
+    test('search merges both accounts newest first', () async {
+      northGraph.recent = [
+        email('n-old', subject: 'Budget', received: at.subtract(_hours(5))),
+      ];
+      tailGraph.recent = [
+        email('t-new', subject: 'Budget', received: at),
+        email('t-mid', subject: 'Budget', received: at.subtract(_hours(2))),
+      ];
+
+      final found = await both.searchEmails('Budget');
+
+      expect(found.map((e) => e.id), ['t-new', 't-mid', 'n-old']);
+    });
+
+    test('show older pages both accounts by one cursor', () async {
+      DateTime minutesAgo(num minutes) =>
+          at.subtract(Duration(seconds: (minutes * 60).round()));
+      northGraph.recent = [
+        for (var i = 0; i < 60; i++) email('n$i', received: minutesAgo(i)),
+      ];
+      tailGraph.recent = [
+        email('t-a', received: minutesAgo(10.5)),
+        email('t-b', received: minutesAgo(30.5)),
+        email('t-c', received: minutesAgo(70)),
+      ];
+
+      final first = await both.recentInbox();
+      final cursor = first.last.received;
+      final second = await both.recentInbox(before: cursor);
+
+      expect(first, hasLength(52));
+      expect(first.map((e) => e.id), containsAll(['t-a', 't-b', 'n49']));
+      expect(first.map((e) => e.id), isNot(contains('t-c')));
+      expect(cursor, minutesAgo(49));
+      expect(second.map((e) => e.id), [
+        for (var i = 50; i < 60; i++) 'n$i',
+        't-c',
+      ]);
+      expect(northGraph.trace.last, 'recentInbox($cursor)');
+      expect(tailGraph.trace.last, 'recentInbox($cursor)');
+    });
+
+    test('older chats page each account by its own link', () async {
+      final northNext = Uri.parse('https://graph.example/north/2');
+      northGraph.chatPages = {
+        null: (chats: [chat('n-recent', sent: at)], nextLink: northNext),
+        northNext: (
+          chats: [chat('n-older', sent: at.subtract(_hours(9)))],
+          nextLink: null,
+        ),
+      };
+      tailGraph.chatPages = {
+        null: (
+          chats: [chat('t-recent', sent: at.subtract(_hours(1)))],
+          nextLink: null,
+        ),
+      };
+
+      final first = await both.recentChats();
+      expect(first.chats.map((c) => c.chatId), ['n-recent', 't-recent']);
+      expect(first.nextLink, isNotNull);
+
+      final second = await both.recentChats(after: first.nextLink);
+      expect(second.chats.map((c) => c.chatId), ['n-older']);
+      expect(second.nextLink, isNull);
+      expect(northGraph.trace.last, 'recentChatsPage($northNext)');
+      expect(tailGraph.calls, ['recentChatsPage']);
+    });
+
+    test('a browsed, found or listed item belongs to its account', () async {
+      final browsed = email(
+        't-browsed',
+        fromAddress: 'pat@tail.example',
+        received: at,
+        isRead: true,
+      );
+      tailGraph
+        ..recent = [browsed]
+        ..chatPages = {
+          null: (chats: [chat('t-listed', sent: at)], nextLink: null),
+        };
+      await tail.starSender(displayName: 'Pat', address: 'pat@tail.example');
+
+      await both.recentInbox();
+      await both.recentChats();
+      north.showTransientMessage(
+        'A change rebuilds the index',
+        TransientKind.info,
+      );
+
+      expect(both.accountIdOfEmail('t-browsed'), 'tail');
+      expect(both.isStarred(browsed), isTrue);
+      await both.setEmailReadFromBrowse(
+        't-browsed',
+        isRead: false,
+        wasUnread: false,
+      );
+      await both.setChatReadFromBrowse(
+        chat('t-listed', sent: at),
+        isRead: true,
+      );
+      expect(
+        tailGraph.trace,
+        containsAll(['markEmailUnread(t-browsed)', 'markChatRead(t-listed)']),
+      );
+      expect(
+        northGraph.calls,
+        isNot(anyOf(contains('markEmailUnread'), contains('markChatRead'))),
+      );
+    });
+
+    test('an item live in one account belongs to it before any list', () async {
+      tailGraph.recent = [email('n1', received: at)];
+      await both.recentInbox();
+
+      expect(both.accountIdOfEmail('n1'), 'north');
+    });
+
+    test(
+      'starring from Settings reaches every account; unstarring each holder',
+      () async {
+        await both.starSender(displayName: 'Pat', address: 'pat@x.example');
+        expect(north.starredSenders.map((s) => s.address), ['pat@x.example']);
+        expect(tail.starredSenders.map((s) => s.address), ['pat@x.example']);
+
+        await tail.starSender(displayName: 'Lee', address: 'lee@x.example');
+        await both.unstar('lee@x.example');
+        await both.unstar('PAT@x.example');
+
+        expect(both.starredSenders, isEmpty);
+      },
+    );
+
+    test('the agenda and working hours load in every account; a failure is '
+        'reported after both finish', () async {
+      tailGraph.failures['eventsInRange'] = Exception('offline');
+
+      await expectLater(both.refreshAgenda(), throwsException);
+      expect(northGraph.calls, contains('eventsInRange'));
+
+      await both.loadWorkingHours();
+      expect(northGraph.calls, contains('workingHours'));
+      expect(tailGraph.calls, contains('workingHours'));
+    });
+  });
 }
+
+Duration _hours(int hours) => Duration(hours: hours);

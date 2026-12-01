@@ -5,10 +5,22 @@ import 'dart:async';
 
 /// The most recent reversible action, offered behind an Undo button.
 class UndoableBulkAction {
-  const UndoableBulkAction({required this.summary, required this.undo});
+  const UndoableBulkAction({
+    required this.summary,
+    required this.undo,
+    this.count = 1,
+    this.describe,
+  });
 
   final String summary;
   final Future<void> Function() undo;
+
+  /// How many items the action touched.
+  final int count;
+
+  /// The summary for any count, so undos of the same action in several
+  /// accounts can show as one; null when the summary names one item.
+  final String Function(int count)? describe;
 }
 
 /// A value that clears itself [lifetime] after it was last set, unless it is

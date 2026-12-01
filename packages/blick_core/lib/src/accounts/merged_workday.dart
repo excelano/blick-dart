@@ -38,6 +38,11 @@ class MergedWorkday implements Workday {
       delay ?? Future<void>.delayed,
       _changed,
     );
+    _combinedUndo = ExpiringValue(
+      Inbox.undoLifetime,
+      delay ?? Future<void>.delayed,
+      _changed,
+    );
     _latestTransient = _MostRecent(
       _accounts.length + 1,
       (source) => source < _accounts.length
@@ -45,8 +50,10 @@ class MergedWorkday implements Workday {
           : _transient.value,
     );
     _latestUndo = _MostRecent(
-      _accounts.length,
-      (source) => _accounts[source].inbox.pendingUndo,
+      _accounts.length + 1,
+      (source) => source < _accounts.length
+          ? _accounts[source].inbox.pendingUndo
+          : _combinedUndo.value,
     );
     for (final account in _accounts) {
       account.inbox.addListener(_changed);
@@ -56,20 +63,32 @@ class MergedWorkday implements Workday {
   final List<_Account> _accounts;
   final List<void Function()> _listeners = [];
   late final ExpiringValue<TransientMessage> _transient;
+  late final ExpiringValue<UndoableBulkAction> _combinedUndo;
   late final _MostRecent<TransientMessage> _latestTransient;
   late final _MostRecent<UndoableBulkAction> _latestUndo;
   _Snapshot? _cached;
+
+  /// Owners of the items handed out by browse, search and the chat list,
+  /// which no summary holds; consulted after the snapshot's.
+  final Map<String, int> _listedEmailOwners = {};
+  final Map<String, int> _listedChatOwners = {};
+
+  /// Each account's next chat page link, by the link handed out for them;
+  /// null for an account with no more.
+  final Map<Uri, List<Uri?>> _chatPageLinks = {};
 
   _Snapshot get _snapshot => _cached ??= _Snapshot(_accounts);
 
   Inbox get _first => _accounts.first.inbox;
 
-  /// Stops listening to the inboxes.
+  /// Stops listening to the inboxes and lets its own banners go.
   void dispose() {
     for (final account in _accounts) {
       account.inbox.removeListener(_changed);
     }
     _listeners.clear();
+    _transient.clear();
+    _combinedUndo.clear();
   }
 
   @override
@@ -89,30 +108,33 @@ class MergedWorkday implements Workday {
 
   // Ownership
 
+  int? _emailIndex(String emailId) =>
+      _snapshot.emailOwners[emailId] ?? _listedEmailOwners[emailId];
+
+  int? _chatIndex(String chatKey) =>
+      _snapshot.chatOwners[chatKey] ?? _listedChatOwners[chatKey];
+
   String? _accountId(int? index) =>
       index == null ? null : _accounts[index].accountId;
 
-  Inbox _owner(int? index, String id) {
-    if (index == null) throw StateError('no account holds $id');
-    return _accounts[index].inbox;
-  }
+  Inbox? _inboxAt(int? index) => index == null ? null : _accounts[index].inbox;
 
-  Inbox _emailOwner(String emailId) =>
-      _owner(_snapshot.emailOwners[emailId], emailId);
+  Inbox _owner(int? index, String id) =>
+      _inboxAt(index) ?? (throw StateError('no account holds $id'));
 
-  Inbox _chatOwner(String chatKey) =>
-      _owner(_snapshot.chatOwners[chatKey], chatKey);
+  Inbox _emailOwner(String emailId) => _owner(_emailIndex(emailId), emailId);
+
+  Inbox _chatOwner(String chatKey) => _owner(_chatIndex(chatKey), chatKey);
 
   Inbox _meetingOwner(String meetingId) =>
       _owner(_snapshot.meetingOwners[meetingId], meetingId);
 
   @override
-  String? accountIdOfEmail(String emailId) =>
-      _accountId(_snapshot.emailOwners[emailId]);
+  String? accountIdOfEmail(String emailId) => _accountId(_emailIndex(emailId));
 
   @override
   String? accountIdOfChat(ChatMessage chat) =>
-      _accountId(_snapshot.chatOwners[_chatKey(chat)]);
+      _accountId(_chatIndex(_chatKey(chat)));
 
   @override
   String? accountIdOfMeeting(String meetingId) =>
@@ -142,6 +164,7 @@ class MergedWorkday implements Workday {
       .nonNulls
       .firstOrNull;
 
+  /// Sorted as each account sorts its own.
   @override
   List<StarredSender> get starredSenders {
     final seen = <String>{};
@@ -149,7 +172,12 @@ class MergedWorkday implements Workday {
       for (final account in _accounts)
         for (final sender in account.inbox.starredSenders)
           if (seen.add(sender.address)) sender,
-    ];
+    ]..sort((a, b) {
+      final byName = a.displayName.toLowerCase().compareTo(
+        b.displayName.toLowerCase(),
+      );
+      return byName != 0 ? byName : a.address.compareTo(b.address);
+    });
   }
 
   @override
@@ -210,14 +238,15 @@ class MergedWorkday implements Workday {
 
   @override
   Meeting? meetingMatching(Email email) {
-    final index = _snapshot.emailOwners[email.id];
+    final index = _emailIndex(email.id);
     if (index == null) return null;
     final meeting = _accounts[index].inbox.meetingMatching(email);
     return meeting == null ? null : _snapshot.flagged(index, meeting);
   }
 
   @override
-  bool isStarred(Email email) => _ownerOf(email)?.isStarred(email) ?? false;
+  bool isStarred(Email email) =>
+      _inboxAt(_emailIndex(email.id))?.isStarred(email) ?? false;
 
   @override
   bool isStarredName(String displayName) =>
@@ -235,12 +264,7 @@ class MergedWorkday implements Workday {
 
   @override
   bool isExternalSender(Email email) =>
-      _ownerOf(email)?.isExternalSender(email) ?? false;
-
-  Inbox? _ownerOf(Email email) => switch (_snapshot.emailOwners[email.id]) {
-    null => null,
-    final index => _accounts[index].inbox,
-  };
+      _inboxAt(_emailIndex(email.id))?.isExternalSender(email) ?? false;
 
   // Actions on one email
 
@@ -381,74 +405,229 @@ class MergedWorkday implements Workday {
 
   // Starred senders
 
+  /// Stars the sender in every account.
   @override
   Future<void> starSender({
     required String displayName,
     required String address,
-  }) => throw UnimplementedError('Task 4');
+  }) => _everyInbox(
+    (inbox) => inbox.starSender(displayName: displayName, address: address),
+  );
 
+  /// Unstars the sender in every account that starred it.
   @override
-  Future<void> unstar(String address) => throw UnimplementedError('Task 4');
+  Future<void> unstar(String address) {
+    final normalized = StarredSender.normalize(address);
+    return _all([
+      for (final account in _accounts)
+        if (account.inbox.starredSenders.any((s) => s.address == normalized))
+          () => account.inbox.unstar(address),
+    ]);
+  }
 
   // Bulk actions
 
   @override
-  Future<void> markAllVisibleRead() => throw UnimplementedError('Task 4');
+  Future<void> markAllVisibleRead() =>
+      _bulk((inbox) => inbox.markAllVisibleRead());
 
   @override
-  Future<void> markOtherInboxRead() => throw UnimplementedError('Task 4');
+  Future<void> markOtherInboxRead() =>
+      _bulk((inbox) => inbox.markOtherInboxRead());
 
   @override
-  Future<void> markMeetingNoticesRead() => throw UnimplementedError('Task 4');
+  Future<void> markMeetingNoticesRead() =>
+      _bulk((inbox) => inbox.markMeetingNoticesRead());
 
   @override
-  Future<void> markMailingListsRead() => throw UnimplementedError('Task 4');
+  Future<void> markMailingListsRead() =>
+      _bulk((inbox) => inbox.markMailingListsRead());
 
   @override
-  Future<void> markExternalSendersRead() => throw UnimplementedError('Task 4');
+  Future<void> markExternalSendersRead() =>
+      _bulk((inbox) => inbox.markExternalSendersRead());
 
   @override
   Future<void> markAllFromSenderRead(String address) =>
-      throw UnimplementedError('Task 4');
+      _bulk((inbox) => inbox.markAllFromSenderRead(address));
 
   @override
   Future<void> markAllWithSubjectRead(String subject) =>
-      throw UnimplementedError('Task 4');
+      _bulk((inbox) => inbox.markAllWithSubjectRead(subject));
 
   @override
   Future<void> setFlaggedAllVisible({required bool flagged}) =>
-      throw UnimplementedError('Task 4');
+      _bulk((inbox) => inbox.setFlaggedAllVisible(flagged: flagged));
 
   @override
-  Future<void> markTodayUnread() => throw UnimplementedError('Task 4');
+  Future<void> markTodayUnread() => _bulk((inbox) => inbox.markTodayUnread());
 
   @override
-  Future<void> markFlaggedUnread() => throw UnimplementedError('Task 4');
+  Future<void> markFlaggedUnread() =>
+      _bulk((inbox) => inbox.markFlaggedUnread());
 
   @override
-  Future<void> markTodayChatsUnread() => throw UnimplementedError('Task 4');
+  Future<void> markTodayChatsUnread() =>
+      _bulk((inbox) => inbox.markTodayChatsUnread());
+
+  /// Runs [action] in every account, then offers the undos it left in more
+  /// than one account as one, with their counts summed. A failure in one
+  /// account is rethrown once that undo is offered.
+  Future<void> _bulk(Future<void> Function(Inbox inbox) action) async {
+    final before = [for (final account in _accounts) account.inbox.pendingUndo];
+    try {
+      await _everyInbox(action);
+    } finally {
+      _combineUndos(before);
+    }
+  }
+
+  void _combineUndos(List<UndoableBulkAction?> before) {
+    final parts = [
+      for (final (index, account) in _accounts.indexed)
+        if (account.inbox.pendingUndo case final undo?
+            when !identical(undo, before[index]))
+          (inbox: account.inbox, undo: undo),
+    ];
+    if (parts.length < 2) return;
+    final first = parts.first.undo;
+    final count = parts.fold(0, (total, part) => total + part.undo.count);
+    _combinedUndo.set(
+      UndoableBulkAction(
+        summary: first.describe?.call(count) ?? first.summary,
+        count: count,
+        describe: first.describe,
+        undo: () => _all([for (final part in parts) part.undo.undo]),
+      ),
+    );
+    for (final part in parts) {
+      part.inbox.dismissUndo();
+    }
+  }
+
+  /// Runs [action] in every account at once.
+  Future<void> _everyInbox(Future<void> Function(Inbox inbox) action) =>
+      _all([for (final account in _accounts) () => action(account.inbox)]);
+
+  /// Runs every one of [runs] at once and, when all have finished, rethrows
+  /// the first failure in their order.
+  static Future<void> _all(List<Future<void> Function()> runs) async {
+    final failures = await Future.wait([
+      for (final run in runs) _failureOf(run),
+    ]);
+    final failure = failures.nonNulls.firstOrNull;
+    if (failure != null) {
+      Error.throwWithStackTrace(failure.error, failure.stack);
+    }
+  }
+
+  static Future<({Object error, StackTrace stack})?> _failureOf(
+    Future<void> Function() run,
+  ) async {
+    try {
+      await run();
+      return null;
+    } catch (error, stack) {
+      return (error: error, stack: stack);
+    }
+  }
 
   // Lists
 
   @override
   Future<void> refreshAgenda({int days = Inbox.agendaDayCount}) =>
-      throw UnimplementedError('Task 4');
+      _everyInbox((inbox) => inbox.refreshAgenda(days: days));
+
+  /// One page from every account received before [before], newest first.
+  /// The page stops at the oldest email of the full account page that ends
+  /// latest, so that the next page, asked before the oldest shown, misses
+  /// none of any account's mail.
+  @override
+  Future<List<Email>> recentInbox({DateTime? before}) async {
+    final pages = await Future.wait([
+      for (final account in _accounts)
+        account.inbox.recentInbox(before: before),
+    ]);
+    final fullPageEnds = [
+      for (final page in pages)
+        if (page.length >= Inbox.recentPageSize) page.last.received,
+    ];
+    final cutoff = fullPageEnds.isEmpty
+        ? null
+        : fullPageEnds.reduce((a, b) => a.isAfter(b) ? a : b);
+    return _mergedEmails([
+      for (final page in pages)
+        [
+          for (final email in page)
+            if (cutoff == null || !email.received.isBefore(cutoff)) email,
+        ],
+    ]);
+  }
 
   @override
-  Future<List<Email>> recentInbox({DateTime? before}) =>
-      throw UnimplementedError('Task 4');
+  Future<List<Email>> searchEmails(String query) async => _mergedEmails(
+    await Future.wait([
+      for (final account in _accounts) account.inbox.searchEmails(query),
+    ]),
+  );
 
+  /// [pages], one per account, merged newest first, their owners noted.
+  List<Email> _mergedEmails(List<List<Email>> pages) {
+    for (final (index, page) in pages.indexed) {
+      for (final email in page) {
+        _listedEmailOwners.putIfAbsent(email.id, () => index);
+      }
+    }
+    return _stableSorted([
+      for (final page in pages) ...page,
+    ], (a, b) => b.received.compareTo(a.received));
+  }
+
+  /// The first page of every account's chats, or with [after] the next page
+  /// of each account that has more. The link handed out stands for every
+  /// account's own.
   @override
   Future<({List<ChatMessage> chats, Uri? nextLink})> recentChats({
     Uri? after,
-  }) => throw UnimplementedError('Task 4');
+  }) async {
+    final links = after == null
+        ? null
+        : _chatPageLinks[after] ??
+              (throw ArgumentError.value(after, 'after', 'was not handed out'));
+    final pages = await Future.wait([
+      for (final (index, account) in _accounts.indexed)
+        if (links == null)
+          account.inbox.recentChats()
+        else if (links[index] case final link?)
+          account.inbox.recentChats(after: link)
+        else
+          Future.value((chats: <ChatMessage>[], nextLink: null)),
+    ]);
+    for (final (index, page) in pages.indexed) {
+      for (final chat in page.chats) {
+        _listedChatOwners.putIfAbsent(_chatKey(chat), () => index);
+      }
+    }
+    final nextLinks = [for (final page in pages) page.nextLink];
+    Uri? nextLink;
+    if (nextLinks.any((link) => link != null)) {
+      nextLink = Uri(
+        scheme: 'blick-merged',
+        path: 'chats/${_chatPageLinks.length}',
+      );
+      _chatPageLinks[nextLink] = nextLinks;
+    }
+    return (
+      chats: _stableSorted([
+        for (final page in pages) ...page.chats,
+      ], (a, b) => b.sent.compareTo(a.sent)),
+      nextLink: nextLink,
+    );
+  }
 
   @override
-  Future<List<Email>> searchEmails(String query) =>
-      throw UnimplementedError('Task 4');
-
-  @override
-  Future<void> loadWorkingHours() => throw UnimplementedError('Task 4');
+  Future<void> loadWorkingHours() =>
+      _everyInbox((inbox) => inbox.loadWorkingHours());
 
   // Banners
 
@@ -456,14 +635,23 @@ class MergedWorkday implements Workday {
   Future<void> performUndo() async {
     final latest = _latestUndo.current;
     if (latest == null) return;
-    await _accounts[latest.source].inbox.performUndo();
+    if (latest.source == _accounts.length) {
+      _combinedUndo.clear();
+      await latest.value.undo();
+    } else {
+      await _accounts[latest.source].inbox.performUndo();
+    }
   }
 
   @override
   void dismissUndo() {
     final latest = _latestUndo.current;
     if (latest == null) return;
-    _accounts[latest.source].inbox.dismissUndo();
+    if (latest.source == _accounts.length) {
+      _combinedUndo.clear();
+    } else {
+      _accounts[latest.source].inbox.dismissUndo();
+    }
   }
 
   @override
