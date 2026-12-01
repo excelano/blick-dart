@@ -12,7 +12,6 @@ import '../graph/graph_error.dart';
 import '../klartext/options.dart';
 import '../logic/app_time_formatting.dart';
 import '../logic/automatic_presence.dart';
-import '../logic/daily_brief.dart';
 import '../logic/email_address_validation.dart';
 import '../logic/free_busy.dart';
 import '../logic/key_value_store.dart';
@@ -147,7 +146,6 @@ class Inbox extends _InboxCore
     );
     await _rescheduleMeetingReminders();
     await reloadReminders();
-    await rescheduleDailyBrief();
   }
 
   /// Skips the refresh when the last one finished within [threshold], so a
@@ -171,7 +169,7 @@ class Inbox extends _InboxCore
   }
 
   /// Takes the settings the app holds and acts on what changed: meeting
-  /// reminders are scheduled or cleared, the daily brief rescheduled.
+  /// reminders are scheduled or cleared.
   Future<void> applyPreferences(InboxPreferences next) async {
     final previous = _preferences;
     if (next == previous) return;
@@ -179,11 +177,6 @@ class Inbox extends _InboxCore
     _changed();
     if (next.meetingReminders != previous.meetingReminders) {
       await _rescheduleMeetingReminders();
-    }
-    if (next.morningBrief != previous.morningBrief ||
-        next.morningBriefMinutes != previous.morningBriefMinutes ||
-        next.morningBriefWeekdaysOnly != previous.morningBriefWeekdaysOnly) {
-      await rescheduleDailyBrief();
     }
   }
 

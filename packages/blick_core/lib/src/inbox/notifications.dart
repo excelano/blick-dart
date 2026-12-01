@@ -28,51 +28,6 @@ mixin _NotificationActions on _InboxCore, _MailActions {
     await _notify(() => _notifier.scheduleMeetingReminders(reminders));
   }
 
-  /// Schedules the morning brief for its next time, from that day's meetings
-  /// and the current unread counts, or cancels it when the setting is off.
-  Future<void> rescheduleDailyBrief() async {
-    await _notify(_notifier.cancelDailyBrief);
-    final summary = _summary;
-    if (!_preferences.morningBrief || summary == null) return;
-    final fire = DailyBrief.nextFireDate(
-      now: _now(),
-      minuteOfDay: _preferences.morningBriefMinutes,
-      weekdaysOnly: _preferences.morningBriefWeekdaysOnly,
-    );
-    if (fire == null) return;
-    final day = startOfDay(fire);
-    final dayEnd = wallClockAt(day, day.year, day.month, day.day + 1);
-    final List<Meeting> meetings;
-    try {
-      meetings = await _graph.eventsInRange(fire, dayEnd);
-    } catch (error, stack) {
-      _rethrowSignIn(error, stack);
-      return;
-    }
-    final brief = DailyBrief.compose(
-      meetings: [
-        for (final meeting in meetings)
-          if (!meeting.start.isBefore(fire))
-            DailyBriefMeeting(subject: meeting.subject, start: meeting.start),
-      ],
-      unreadEmails: summary.totalUnreadEmails,
-      unreadChats: summary.chats.length,
-      timeStyle: formatTimeOfDay,
-    );
-    await _notify(
-      () => _notifier.scheduleDailyBrief(
-        LocalNotification(
-          id: 'blick.brief.next',
-          title: brief.title,
-          body: brief.body,
-          group: 'blick.brief',
-          fireAt: fire,
-          expiresAt: dayEnd,
-        ),
-      ),
-    );
-  }
-
   /// Advances the seen ledger with what this refresh fetched, then nudges for
   /// what is new and in scope. The ledger advances even while the window has
   /// focus, so a message seen there never nudges later. A channel whose

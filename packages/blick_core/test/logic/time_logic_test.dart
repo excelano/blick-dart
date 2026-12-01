@@ -137,6 +137,22 @@ void main() {
   group('DailyBrief', () {
     String label(DateTime _) => 'T';
 
+    test('a labelled first meeting names its account', () {
+      final brief = DailyBrief.compose(
+        meetings: [
+          DailyBriefMeeting(
+            subject: 'Standup',
+            start: inChicago(11, 23, 9),
+            label: 'contoso',
+          ),
+        ],
+        unreadEmails: 0,
+        unreadChats: 0,
+        timeStyle: label,
+      );
+      expect(brief.title, 'First up: Standup (contoso) at T');
+    });
+
     test('leads with the earliest meeting', () {
       final brief = DailyBrief.compose(
         meetings: [

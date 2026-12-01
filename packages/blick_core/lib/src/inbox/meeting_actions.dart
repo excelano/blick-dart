@@ -177,6 +177,16 @@ mixin _MeetingActions on _InboxCore {
     }
   }
 
+  /// The calendar events from [start] to [end], or null when the read fails.
+  Future<List<Meeting>?> meetingsBetween(DateTime start, DateTime end) async {
+    try {
+      return await _graph.eventsInRange(start, end);
+    } catch (error, stack) {
+      _rethrowSignIn(error, stack);
+      return null;
+    }
+  }
+
   /// Calendar events across the dates [invites] refer to: the conflict pool
   /// and what invites are resolved against. Empty on failure, since this
   /// only adds detail to the rows.

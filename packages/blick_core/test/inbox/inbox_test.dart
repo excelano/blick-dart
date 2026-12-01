@@ -169,7 +169,6 @@ void main() {
       await inbox.applyPreferences(
         const InboxPreferences(
           meetingReminders: true,
-          morningBrief: true,
           newEmailNudge: NudgeScope.everyone,
         ),
       );
@@ -182,7 +181,6 @@ void main() {
       await refresh;
 
       expect(notifier.meetingReminders, isNull);
-      expect(notifier.brief, isNull);
       expect(notifier.shown, isEmpty);
     });
 
@@ -779,31 +777,6 @@ void main() {
       expect(notifier.meetingReminders, isNull);
     });
 
-    test('the daily brief is composed from the next day', () async {
-      graph
-        ..emails = [email('e1', received: at(9))]
-        ..chats = [chat('c1', sent: at(9))];
-      final inbox = makeInbox();
-      await inbox.refresh();
-      final friday = tz.TZDateTime(chicago, 2026, 11, 27, 7, 30);
-      graph.calendar = [
-        meeting(
-          'b1',
-          subject: 'Planning',
-          start: friday.add(const Duration(hours: 2)),
-          end: friday.add(const Duration(hours: 3)),
-        ),
-      ];
-
-      await inbox.applyPreferences(const InboxPreferences(morningBrief: true));
-
-      final brief = notifier.brief!;
-      expect(brief.fireAt, friday);
-      expect(brief.expiresAt, tz.TZDateTime(chicago, 2026, 11, 28));
-      expect(brief.title, 'First up: Planning at 9:30 AM');
-      expect(brief.body, '1 unread email, 1 unread chat.');
-    });
-
     test('reset cancels everything and forgets the account', () async {
       graph.emails = [email('e1', received: at(9))];
       final inbox = makeInbox();
@@ -837,7 +810,6 @@ void main() {
       await inbox.applyPreferences(
         const InboxPreferences(
           meetingReminders: true,
-          morningBrief: true,
           newEmailNudge: NudgeScope.everyone,
         ),
       );
@@ -849,8 +821,7 @@ void main() {
 
       expect(inbox.lastRefreshFailed, isFalse);
       expect(ids(inbox), ['e2', 'e1']);
-      expect(failing.calls - before, greaterThanOrEqualTo(3));
-      expect(graph.calls.where((c) => c == 'eventsInRange'), isNotEmpty);
+      expect(failing.calls - before, greaterThanOrEqualTo(2));
 
       await inbox.remind(inbox.summary!.emails.first, at(15));
       expect(inbox.reminders, isEmpty);

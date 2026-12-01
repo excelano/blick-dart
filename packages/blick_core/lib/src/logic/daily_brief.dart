@@ -7,7 +7,14 @@ class DailyBriefMeeting {
   final String subject;
   final DateTime start;
 
-  const DailyBriefMeeting({required this.subject, required this.start});
+  /// The account the meeting belongs to, when the brief spans several.
+  final String? label;
+
+  const DailyBriefMeeting({
+    required this.subject,
+    required this.start,
+    this.label,
+  });
 }
 
 /// The morning notification: what is first up, and how much is waiting.
@@ -25,9 +32,12 @@ class DailyBrief {
     required String Function(DateTime) timeStyle,
   }) {
     final sorted = [...meetings]..sort((a, b) => a.start.compareTo(b.start));
-    final title = sorted.isEmpty
+    final first = sorted.firstOrNull;
+    final title = first == null
         ? 'No meetings today'
-        : 'First up: ${sorted.first.subject} at ${timeStyle(sorted.first.start)}';
+        : 'First up: ${first.subject}'
+              '${first.label == null ? '' : ' (${first.label})'}'
+              ' at ${timeStyle(first.start)}';
     final parts = [
       if (sorted.length > 1) '${sorted.length} meetings today',
       _count(unreadEmails, 'unread email', 'unread emails'),
