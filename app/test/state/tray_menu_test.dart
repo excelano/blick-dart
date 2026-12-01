@@ -28,9 +28,9 @@ void main() {
 
   setUpAll(() => useLocalTimeZone(null));
 
-  Future<Inbox> refreshedInbox() async {
+  Future<Inbox> refreshedInbox({bool second = false}) async {
     final inbox = Inbox(
-      graph: DemoGraphApi(now: () => now),
+      graph: DemoGraphApi(now: () => now, second: second),
       notifier: QuietNotifier(),
       store: MemoryKeyValueStore(),
       now: () => now,
@@ -45,7 +45,13 @@ void main() {
 
   test('the menu leads with the next meeting and the unread counts', () async {
     final inbox = await refreshedInbox();
-    final menu = trayMenu(l10n, inbox: inbox, now: now, actions: actions);
+    final menu = trayMenu(
+      l10n,
+      inboxes: [inbox],
+      viewed: inbox,
+      now: now,
+      actions: actions,
+    );
     final next = inbox.currentMeeting(now)!;
 
     expect(labels(menu), [
@@ -70,7 +76,8 @@ void main() {
     final inbox = await refreshedInbox();
     final presence = trayMenu(
       l10n,
-      inbox: inbox,
+      inboxes: [inbox],
+      viewed: inbox,
       now: now,
       actions: actions,
     )[3].children;
@@ -99,12 +106,72 @@ void main() {
   });
 
   test('before the first refresh there is no meeting to join', () {
-    final menu = trayMenu(l10n, inbox: null, now: now, actions: actions);
+    final menu = trayMenu(
+      l10n,
+      inboxes: [],
+      viewed: null,
+      now: now,
+      actions: actions,
+    );
 
     expect(menu.first.label, l10n.trayNoMeetings);
     expect(menu.first.enabled, isFalse);
     expect(menu[3].enabled, isFalse);
     expect(menu[5].enabled, isFalse);
-    expect(trayTooltip(l10n, null), l10n.trayTooltip(0));
+    expect(trayTooltip(l10n, []), l10n.trayTooltip(0));
+  });
+
+  test('the tray sums unread across accounts', () async {
+    final first = await refreshedInbox();
+    final second = await refreshedInbox(second: true);
+    final unread = [first, second].fold(
+      0,
+      (sum, inbox) => sum + inbox.unreadEmailCount + inbox.unreadChatCount,
+    );
+
+    final menu = trayMenu(
+      l10n,
+      inboxes: [first, second],
+      viewed: first,
+      now: now,
+      actions: actions,
+    );
+
+    expect(
+      menu[1].label,
+      l10n.trayUnreadSummary(
+        first.unreadEmailCount + second.unreadEmailCount,
+        first.unreadChatCount + second.unreadChatCount,
+      ),
+    );
+    expect(trayTooltip(l10n, [first, second]), l10n.trayTooltip(unread));
+    expect(unread, greaterThan(first.unreadEmailCount + first.unreadChatCount));
+  });
+
+  test('the tray shows the earliest meeting across accounts', () async {
+    final first = await refreshedInbox();
+    final second = await refreshedInbox(second: true);
+    Meeting? upcoming(Inbox inbox) =>
+        inbox.currentMeeting(now) ?? inbox.remainingLaterToday(now).firstOrNull;
+    final meetings = [upcoming(first)!, upcoming(second)!]
+      ..sort((a, b) => a.start.compareTo(b.start));
+    expect(meetings[0].subject, isNot(meetings[1].subject));
+
+    for (final inboxes in [
+      [first, second],
+      [second, first],
+    ]) {
+      final menu = trayMenu(
+        l10n,
+        inboxes: inboxes,
+        viewed: first,
+        now: now,
+        actions: actions,
+      );
+      expect(
+        menu.first.label,
+        '${formatTimeOfDay(meetings[0].start)} ${meetings[0].subject}',
+      );
+    }
   });
 }

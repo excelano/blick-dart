@@ -697,5 +697,46 @@ void main() {
       expect(count('$added:unreadEmails'), 1);
       await finish(tester);
     });
+
+    testWidgets('a notification click views its account and opens it', (
+      tester,
+    ) async {
+      await open(tester);
+      final notification = LocalNotification(
+        id: 'blick.reminder.1',
+        title: 'Lunch',
+        body: 'Soon',
+        group: 'blick.reminders',
+        payload: {'account': 'b'},
+      );
+      expect(accounts.viewed!.account.id, 'a');
+
+      await controller.openNotification(notification);
+
+      expect(accounts.viewed!.account.id, 'b');
+      expect(controller.notificationToOpen.value, same(notification));
+      await finish(tester);
+    });
+
+    testWidgets('a notification for a removed account opens nothing', (
+      tester,
+    ) async {
+      await open(tester);
+      await controller.removeAccount('b');
+      await tester.pump();
+      final notification = LocalNotification(
+        id: 'blick.reminder.1',
+        title: 'Lunch',
+        body: 'Soon',
+        group: 'blick.reminders',
+        payload: {'account': 'b'},
+      );
+
+      await controller.openNotification(notification);
+
+      expect(accounts.viewed!.account.id, 'a');
+      expect(controller.notificationToOpen.value, isNull);
+      await finish(tester);
+    });
   });
 }

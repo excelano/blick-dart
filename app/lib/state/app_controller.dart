@@ -162,6 +162,16 @@ class AppController extends ChangeNotifier {
     _userActed();
   }
 
+  /// Views the account a clicked notification belongs to and hands the
+  /// notification to the summary; one whose account was removed opens
+  /// nothing.
+  Future<void> openNotification(LocalNotification notification) async {
+    final id = notification.payload['account'];
+    if (!accounts.sessions.any((session) => session.account.id == id)) return;
+    await accounts.view(id!);
+    notificationToOpen.value = notification;
+  }
+
   Future<void> setPresence(Presence presence) =>
       _everyAccount((inbox) => inbox.setPresence(presence));
 

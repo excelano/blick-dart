@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:blick_core/blick_core.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -77,24 +78,25 @@ class DesktopShell with WindowListener {
       if (tray == null) return;
       try {
         await tray.setMenu(_menu());
-        await tray.setTooltip(trayTooltip(_controller.l10n, _controller.inbox));
+        await tray.setTooltip(trayTooltip(_controller.l10n, _openInboxes));
       } on Object {
         return;
       }
     });
   }
 
+  Iterable<Inbox> get _openInboxes =>
+      _controller.openInboxes.map((open) => open.inbox);
+
   List<TrayMenuItem> _menu() => trayMenu(
     _controller.l10n,
-    inbox: _controller.inbox,
+    inboxes: _openInboxes,
+    viewed: _controller.inbox,
     now: _controller.clock.value,
     actions: TrayActions(
       onJoin: (url) => unawaited(openBrowser(url).catchError((_) {})),
-      onPresence: (presence) =>
-          unawaited(_controller.run((inbox) => inbox.setPresence(presence))),
-      onOutOfOffice: () => unawaited(
-        _controller.run((inbox) => inbox.setOutOfOffice(!inbox.isOutOfOffice)),
-      ),
+      onPresence: (presence) => unawaited(_controller.setPresence(presence)),
+      onOutOfOffice: () => unawaited(_controller.toggleOutOfOffice()),
       onRefresh: () => unawaited(_controller.refresh()),
       onShow: () => unawaited(bringForward()),
       onQuit: () => unawaited(quit()),

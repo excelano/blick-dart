@@ -16,6 +16,8 @@ import 'platform/secure_token_store.dart';
 import 'platform/time_zone.dart';
 import 'platform/window.dart';
 import 'state/app_controller.dart';
+import 'state/accounts.dart';
+import 'state/migration.dart';
 import 'state/session.dart';
 import 'state/settings.dart';
 import 'ui/app_root.dart';
@@ -27,12 +29,24 @@ Future<void> main() async {
   final l10n = lookupAppLocalizations(const Locale('en'));
   final prefs = await PrefsStore.load();
   final settings = Settings(prefs);
-  final session = Session(
-    settings: settings,
-    tokenStore: const SecureTokenStore(),
+  final store = demo ? await _demoStore() : prefs;
+  final demoTokens = _demoTokenStores();
+  final accounts = Accounts(
+    store: store,
+    tokenStoreFor: demo
+        ? (id) => demoTokens.putIfAbsent(id, MemoryTokenStore.new)
+        : (id) => SecureTokenStore(key: SecureTokenStore.keyFor(id)),
     openBrowser: openBrowser,
+    signIn: demo ? _neverSignIn : signInInteractive,
   );
-  if (!demo) await session.restore();
+  if (!demo) {
+    await migrateSingleAccount(
+      store: prefs,
+      legacyTokens: const SecureTokenStore(key: SecureTokenStore.legacyKey),
+      tokenStoreFor: accounts.tokenStoreFor,
+    );
+  }
+  await accounts.load();
 
   final notifier = DesktopNotifier(
     LinuxNotificationPlugin(
@@ -43,17 +57,17 @@ Future<void> main() async {
   await notifier.start();
 
   final controller = AppController(
-    session: session,
+    accounts: accounts,
     settings: settings,
     l10n: l10n,
     notifier: notifier,
-    store: demo ? MemoryKeyValueStore() : prefs,
+    store: store,
     demo: demo,
     makeGraph: demo
-        ? DemoGraphApi.new
-        : () => GraphApi(
+        ? _demoGraph
+        : (session) => GraphApi(
             GraphHttp(session.auth.accessToken),
-            clientId: settings.registration.clientId,
+            clientId: session.account.registration.clientId,
             token: session.auth.accessToken,
           ),
   );
@@ -63,11 +77,54 @@ Future<void> main() async {
     if (notification.payload['joinUrl'] case final url?) {
       unawaited(openBrowser(Uri.parse(url)).catchError((_) {}));
     } else {
-      controller.notificationToOpen.value = notification;
+      unawaited(controller.openNotification(notification));
     }
   };
 
   controller.start();
   runApp(BlickApp(home: AppRoot(controller: controller)));
   await shell.start();
+}
+
+const _demoDomains = ['northwind.example', 'tailspin.example'];
+
+Future<KeyValueStore> _demoStore() async {
+  final store = MemoryKeyValueStore();
+  final list = AccountList(store);
+  for (final domain in _demoDomains) {
+    await list.add(
+      Account(
+        id: domain,
+        registration: Registration.published,
+        tenantId: 'tenant-$domain',
+        objectId: 'object-$domain',
+        address: 'alex.morgan@$domain',
+        name: 'Alex Morgan',
+      ),
+    );
+  }
+  return store;
+}
+
+Map<String, TokenStore> _demoTokenStores() => {
+  for (final domain in _demoDomains)
+    domain: MemoryTokenStore(
+      TokenSet(
+        accessToken: 'demo',
+        refreshToken: 'demo',
+        expiresAt: DateTime.utc(2099),
+      ),
+    ),
+};
+
+Future<TokenSet> _neverSignIn(
+  Registration registration, {
+  required Future<void> Function(Uri url) openBrowser,
+  String? loginHint,
+  Future<void>? cancel,
+}) => throw StateError('demo mode does not sign in');
+
+GraphApi _demoGraph(Session session) {
+  final domain = session.account.address.split('@').last;
+  return DemoGraphApi(domain: domain, second: domain == _demoDomains.last);
 }

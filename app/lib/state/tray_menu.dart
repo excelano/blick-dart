@@ -27,24 +27,33 @@ class TrayActions {
   final void Function() onQuit;
 }
 
-String trayTooltip(AppLocalizations l10n, Inbox? inbox) => l10n.trayTooltip(
-  (inbox?.unreadEmailCount ?? 0) + (inbox?.unreadChatCount ?? 0),
-);
+String trayTooltip(AppLocalizations l10n, Iterable<Inbox> inboxes) =>
+    l10n.trayTooltip(
+      inboxes.fold(
+        0,
+        (sum, inbox) => sum + inbox.unreadEmailCount + inbox.unreadChatCount,
+      ),
+    );
 
 List<TrayMenuItem> trayMenu(
   AppLocalizations l10n, {
-  required Inbox? inbox,
+  required Iterable<Inbox> inboxes,
+  required Inbox? viewed,
   required DateTime now,
   required TrayActions actions,
 }) {
-  final meeting =
-      inbox?.currentMeeting(now) ?? inbox?.remainingLaterToday(now).firstOrNull;
+  final meetings = [
+    for (final inbox in inboxes)
+      ?(inbox.currentMeeting(now) ??
+          inbox.remainingLaterToday(now).firstOrNull),
+  ]..sort((a, b) => a.start.compareTo(b.start));
+  final meeting = meetings.firstOrNull;
   final joinUrl = switch (meeting?.joinUrl) {
     final url? => Uri.tryParse(url),
     null => null,
   };
-  final presence = inbox?.currentPresence ?? Presence.unknown;
-  final outOfOffice = inbox?.isOutOfOffice ?? false;
+  final presence = viewed?.currentPresence ?? Presence.unknown;
+  final outOfOffice = viewed?.isOutOfOffice ?? false;
   return [
     if (meeting != null)
       TrayMenuItem(
@@ -56,15 +65,15 @@ List<TrayMenuItem> trayMenu(
       TrayMenuItem(label: l10n.trayNoMeetings, enabled: false),
     TrayMenuItem(
       label: l10n.trayUnreadSummary(
-        inbox?.unreadEmailCount ?? 0,
-        inbox?.unreadChatCount ?? 0,
+        inboxes.fold(0, (sum, inbox) => sum + inbox.unreadEmailCount),
+        inboxes.fold(0, (sum, inbox) => sum + inbox.unreadChatCount),
       ),
       enabled: false,
     ),
     const TrayMenuItem.separator(),
     TrayMenuItem(
       label: l10n.trayPresence,
-      enabled: inbox != null,
+      enabled: viewed != null,
       children: [
         for (final state in Presence.settableStates)
           TrayMenuItem(
@@ -87,7 +96,7 @@ List<TrayMenuItem> trayMenu(
     const TrayMenuItem.separator(),
     TrayMenuItem(
       label: l10n.refresh,
-      enabled: inbox != null,
+      enabled: inboxes.isNotEmpty,
       onTap: actions.onRefresh,
     ),
     TrayMenuItem(label: l10n.trayShow, onTap: actions.onShow),
