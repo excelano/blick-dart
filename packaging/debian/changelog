@@ -1,3 +1,13 @@
+blick-desktop (0.3.0) unstable; urgency=medium
+
+  * In the All view an opened, reminded or notified item stays on its own account
+  * Conflicts and the agenda across every account
+  * Choose which account sends a new message or meeting
+  * An opened item stays routable, and every row in the All view is tagged
+  * An All accounts view of every account's workday
+
+ -- David M. Anderson <david.anderson@excelano.com>  Tue, 01 Dec 2026 19:22:28 -0600
+
 blick-desktop (0.2.0) unstable; urgency=medium
 
   * Sign in to several Microsoft 365 accounts and switch between them
