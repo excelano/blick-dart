@@ -1,6 +1,8 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+
 import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/app.dart';
 import 'package:blick_desktop/l10n/app_localizations.dart';
@@ -135,6 +137,30 @@ void main() {
     expect(find.text('alex.morgan@$northwind'), findsOneWidget);
     expect(find.byType(AccountFilter), findsOneWidget);
 
+    await finish(tester, controller);
+  });
+
+  testWidgets('an account signing out while viewing all keeps the screens '
+      'over the summary', (tester) async {
+    final accounts = await loadAccounts([
+      testAccount(northwind),
+      testAccount(tailspin),
+      testAccount('fabrikam.example'),
+    ], viewAll: true);
+    final controller = await pumpRoot(tester, accounts);
+    final before = controller.workday;
+    unawaited(
+      Navigator.of(tester.element(find.byType(SummaryScreen))).push(
+        MaterialPageRoute<void>(builder: (_) => const Text('half-written')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    accounts.sessions.last.signInRequired();
+    await tester.pumpAndSettle();
+
+    expect(controller.workday, isNot(same(before)));
+    expect(find.text('half-written'), findsOneWidget);
     await finish(tester, controller);
   });
 

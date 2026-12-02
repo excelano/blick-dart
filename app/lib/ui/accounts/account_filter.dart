@@ -34,7 +34,11 @@ class AccountFilter extends StatelessWidget {
                 : accounts.viewed?.account.id,
             underline: const SizedBox.shrink(),
             onChanged: (id) {
-              if (id != null) unawaited(accounts.view(id));
+              if (id == AccountList.allAccountsView) {
+                unawaited(accounts.viewAll());
+              } else if (id != null) {
+                unawaited(accounts.view(id));
+              }
             },
             items: [
               DropdownMenuItem(

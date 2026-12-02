@@ -44,8 +44,9 @@ class SummaryActions {
   /// or the first open one while viewing all accounts.
   Future<T> _guardSender<T>(Future<T> Function(Inbox inbox) action) =>
       controller.guardInbox(
-        (controller.accounts.viewed ?? controller.openInboxes.first.session)
-            .account
+        (controller.accounts.viewed ??
+                controller.openInboxes.firstOrNull?.session)
+            ?.account
             .id,
         action,
       );
@@ -138,7 +139,8 @@ class SummaryActions {
     ReplyChat(:final chatId) => controller.guard(
       (workday) => workday.sendChatMessage(chatId, result.body),
     ),
-    EmailToChat() => _guardSender(
+    EmailToChat(:final emailId) => controller.guardOwnerOfEmail(
+      emailId,
       (inbox) => inbox.startChat(result.to, result.body),
     ),
   };

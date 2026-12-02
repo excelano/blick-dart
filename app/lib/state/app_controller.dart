@@ -78,6 +78,7 @@ class AppController extends ChangeNotifier {
   Session? _viewed;
   MergedWorkday? _merged;
   List<Inbox> _mergedInboxes = const [];
+  bool _disposed = false;
 
   /// The viewed account's inbox; null while that account is signed out or
   /// while viewing all accounts.
@@ -111,6 +112,8 @@ class AppController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _syncMerged();
     accounts.removeListener(_sync);
     for (final session in _watched) {
       session.removeListener(_sync);
@@ -150,13 +153,31 @@ class AppController extends ChangeNotifier {
   }
 
   /// Like [guard] on the open inbox of the account [accountId], for an
-  /// action that sends from that account.
+  /// action that sends from that account; with no account, or none open, it
+  /// throws [SignInRequired].
   Future<T> guardInbox<T>(
-    String accountId,
+    String? accountId,
     Future<T> Function(Inbox inbox) action,
   ) {
     _userActed();
-    return _guard(inboxFor(accountId), action);
+    return _guard(accountId == null ? null : inboxFor(accountId), action);
+  }
+
+  /// Like [guardInbox] on the account that holds the email: the viewed one,
+  /// or while viewing all accounts the one the merged workday finds it in.
+  /// An email no open account holds fails with a [StateError].
+  Future<T> guardOwnerOfEmail<T>(
+    String emailId,
+    Future<T> Function(Inbox inbox) action,
+  ) async {
+    final workday = this.workday;
+    final owner = accounts.viewingAll
+        ? workday?.accountIdOfEmail(emailId)
+        : accounts.viewed?.account.id;
+    if (owner == null && workday != null) {
+      throw StateError('no account holds $emailId');
+    }
+    return guardInbox(owner, action);
   }
 
   Future<T> _guard<W extends Workday, T>(
@@ -273,9 +294,12 @@ class AppController extends ChangeNotifier {
     } on SignInRequired {
       _signInRequired(workday);
     } on Object {
-      if (_isOpen(workday)) {
-        workday.showTransientMessage(l10n.actionFailed, TransientKind.error);
-      }
+      final shown = _isOpen(workday)
+          ? workday
+          : workday is MergedWorkday
+          ? _merged
+          : null;
+      shown?.showTransientMessage(l10n.actionFailed, TransientKind.error);
     }
     return null;
   }
@@ -364,18 +388,21 @@ class AppController extends ChangeNotifier {
     final viewed = accounts.viewed;
     if (!identical(viewed, _viewed)) {
       _viewed = viewed;
-      if (viewed != null && !opened.contains(viewed)) {
-        unawaited(_refresh([viewed], ifStale: true));
-      }
+      final shown = [
+        for (final session in viewed == null ? _inboxes.keys : [viewed])
+          if (!opened.contains(session)) session,
+      ];
+      if (shown.isNotEmpty) unawaited(_refresh(shown, ifStale: true));
     }
     _syncMerged();
     notifyListeners();
   }
 
   /// Merges the open inboxes while viewing all accounts, building a new
-  /// merged workday and disposing the old one whenever they change.
+  /// merged workday and disposing the old one whenever they change, and
+  /// none once the controller is disposed.
   void _syncMerged() {
-    final open = [if (accounts.viewingAll) ...openInboxes];
+    final open = [if (accounts.viewingAll && !_disposed) ...openInboxes];
     final inboxes = [for (final (:inbox, session: _) in open) inbox];
     if (listEquals(inboxes, _mergedInboxes)) return;
     _merged

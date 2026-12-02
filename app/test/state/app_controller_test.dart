@@ -27,6 +27,7 @@ class RecordingGraph extends DemoGraphApi {
     this.failPresence = false,
     this.signInRequired = false,
     this.expired,
+    this.beforeAction,
     this.beforeEvents,
   });
 
@@ -38,6 +39,7 @@ class RecordingGraph extends DemoGraphApi {
 
   /// Whether an action, as opposed to a refresh, finds the session expired.
   final bool Function()? expired;
+  final Future<void>? Function()? beforeAction;
   final Future<void>? Function()? beforeEvents;
 
   void _record(String call) => calls.add('$accountId:$call');
@@ -57,10 +59,17 @@ class RecordingGraph extends DemoGraphApi {
   }
 
   @override
-  Future<void> markEmailUnread(String id) {
+  Future<void> markEmailUnread(String id) async {
     _record('markEmailUnread');
+    await beforeAction?.call();
     if (expired?.call() ?? false) throw const SignInRequired();
     return super.markEmailUnread(id);
+  }
+
+  @override
+  Future<Set<String>> batchMarkRead(List<String> ids) {
+    if (expired?.call() ?? false) throw const SignInRequired();
+    return super.batchMarkRead(ids);
   }
 
   @override
@@ -169,6 +178,7 @@ void main() {
   late Set<String> expired;
   late Set<String> refuseClear;
   late Map<String, Completer<void>> holdEvents;
+  late Map<String, Completer<void>> holdActions;
   late List<TokenSet> signIns;
   bool? remindersAtFirstRead;
 
@@ -181,6 +191,7 @@ void main() {
     expired = {};
     refuseClear = {};
     holdEvents = {};
+    holdActions = {};
     signIns = [];
     settings = Settings(MemoryKeyValueStore());
     tokens = {};
@@ -228,6 +239,7 @@ void main() {
           failPresence: failPresence.contains(id),
           signInRequired: signInRequired.contains(id),
           expired: () => expired.contains(id),
+          beforeAction: () => holdActions[id]?.future,
           beforeEvents: () => holdEvents[id]?.future,
           onUnreadEmails: () => remindersAtFirstRead ??=
               controller.inbox?.preferences.meetingReminders,
@@ -850,9 +862,10 @@ void main() {
       tester,
     ) async {
       await open(tester, viewAll: true);
+      final merged = controller.workday!;
       Workday? ranOn;
       await controller.run((workday) async => ranOn = workday);
-      expect(ranOn, same(controller.workday));
+      expect(ranOn, same(merged));
 
       expired = {'b'};
       final email = inboxOf('b').summary!.emails.first;
@@ -865,7 +878,99 @@ void main() {
       expect(result, isNull);
       expect(sessionOf('b').state, SessionState.signedOut);
       expect(sessionOf('a').state, SessionState.signedIn);
+      expect(merged.transientMessage, isNull);
       expect(controller.workday!.transientMessage, isNull);
+      await finish(tester);
+    });
+
+    testWidgets('a SignInRequired from a bulk action across every account '
+        'signs out only that account', (tester) async {
+      await open(tester, viewAll: true);
+      expired = {'b'};
+
+      await controller.run((workday) => workday.markAllVisibleRead());
+      await tester.pump();
+
+      expect(sessionOf('b').state, SessionState.signedOut);
+      expect(sessionOf('a').state, SessionState.signedIn);
+      expect(inboxOf('a').summary!.emails, isEmpty);
+      await finish(tester);
+    });
+
+    testWidgets('a late sign-in report from a replaced merged workday is '
+        'ignored', (tester) async {
+      await open(tester, viewAll: true);
+      final email = inboxOf('b').summary!.emails.first;
+      final held = holdActions['b'] = Completer<void>();
+      final pending = controller.run((workday) => workday.markUnread(email));
+      await tester.pump();
+
+      sessionOf('b').signInRequired();
+      await tester.pump();
+      await sessionOf('b').restore();
+      await tester.pump();
+      expired = {'b'};
+      held.complete();
+      await pending;
+      await tester.pump();
+
+      expect(sessionOf('b').state, SessionState.signedIn);
+      await finish(tester);
+    });
+
+    testWidgets('a failure from a merged workday rebuilt mid-call shows on '
+        'the current one', (tester) async {
+      await open(tester, viewAll: true);
+      final gate = Completer<void>();
+      final pending = controller.run<void>((workday) async {
+        await gate.future;
+        throw StateError('refused');
+      });
+
+      sessionOf('b').signInRequired();
+      await tester.pump();
+      gate.complete();
+      await pending;
+
+      expect(controller.workday!.transientMessage?.text, _l10n.actionFailed);
+      await finish(tester);
+    });
+
+    testWidgets('viewing all refreshes the stale inboxes', (tester) async {
+      await open(tester);
+      await advance(tester, const Duration(minutes: 1));
+
+      await accounts.viewAll();
+      await tester.pump();
+
+      expect(count('a:unreadEmails'), 2);
+      expect(count('b:unreadEmails'), 2);
+      await finish(tester);
+    });
+
+    testWidgets("email to chat goes from the email's own account", (
+      tester,
+    ) async {
+      await open(tester, viewAll: true);
+      final email = inboxOf('b').summary!.emails.first;
+      Inbox? ranOn;
+
+      await controller.guardOwnerOfEmail(
+        email.id,
+        (inbox) async => ranOn = inbox,
+      );
+      expect(ranOn, same(inboxOf('b')));
+      await expectLater(
+        controller.guardOwnerOfEmail('unknown', (inbox) async {}),
+        throwsA(isA<StateError>()),
+      );
+
+      await accounts.view('a');
+      await controller.guardOwnerOfEmail(
+        email.id,
+        (inbox) async => ranOn = inbox,
+      );
+      expect(ranOn, same(inboxOf('a')));
       await finish(tester);
     });
 
