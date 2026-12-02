@@ -181,6 +181,35 @@ void main() {
     expect(single.accountIdOfChat(legacy), 'only');
   });
 
+  test('an email read off the summary still belongs to its account', () async {
+    final email = tailspin.summary!.emails.first;
+    final chat = tailspin.summary!.chats.first;
+
+    await merged.markRead(email.id);
+    await merged.markChatRead(chat);
+
+    expect(merged.summary!.emails.map((e) => e.id), isNot(contains(email.id)));
+    expect(merged.accountIdOfEmail(email.id), 'tailspin');
+    expect(merged.accountIdOfChat(chat), 'tailspin');
+  });
+
+  test('a rebuilt workday seeded with the remembered owners still owns an '
+      'item, and drops a closed account', () async {
+    final fromTailspin = tailspin.summary!.emails.first;
+    final fromNorthwind = northwind.summary!.emails.first;
+    await merged.markRead(fromTailspin.id);
+    await merged.markRead(fromNorthwind.id);
+
+    final rebuilt = MergedWorkday([
+      (accountId: 'tailspin', inbox: tailspin),
+    ], rememberedOwners: merged.rememberedOwners);
+    addTearDown(rebuilt.dispose);
+
+    expect(rebuilt.accountIdOfEmail(fromTailspin.id), 'tailspin');
+    expect(rebuilt.accountIdOfEmail(fromNorthwind.id), isNull);
+    expect(rebuilt.rememberedOwners.emails.values.toSet(), {'tailspin'});
+  });
+
   test('a change in any inbox notifies the merged workday', () async {
     var notified = 0;
     merged.addListener(() => notified++);

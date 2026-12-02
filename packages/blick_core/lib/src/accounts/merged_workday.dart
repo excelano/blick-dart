@@ -23,6 +23,14 @@ import '../model/outgoing_attachment.dart';
 
 typedef _Account = ({String accountId, Inbox inbox});
 
+/// The account id of every email (by id), chat (by chat id, else row id)
+/// and meeting (by id) a merged workday has shown.
+typedef RememberedOwners = ({
+  Map<String, String> emails,
+  Map<String, String> chats,
+  Map<String, String> meetings,
+});
+
 /// Every open account's workday as one. Reads merge across the inboxes; an
 /// action on an item runs on the inbox that owns it, and fails with a
 /// [StateError] when no inbox does.
@@ -32,12 +40,28 @@ class MergedWorkday implements Workday {
   /// shown through [showTransientMessage]. [onSignInRequired] hears of each
   /// account whose call threw [SignInRequired]; while it is set, an action
   /// run in every account goes on past that account and does not rethrow.
+  /// [rememberedOwners], from the workday this one replaces, keeps the owners
+  /// of items already shown; entries for accounts not in [accounts] drop.
   MergedWorkday(
     List<({String accountId, Inbox inbox})> accounts, {
     Future<void> Function(Duration)? delay,
     void Function(String accountId)? onSignInRequired,
+    RememberedOwners? rememberedOwners,
   }) : _accounts = List.unmodifiable(accounts),
        _onSignInRequired = onSignInRequired {
+    if (rememberedOwners != null) {
+      for (final (into, from) in [
+        (_rememberedEmails, rememberedOwners.emails),
+        (_rememberedChats, rememberedOwners.chats),
+        (_rememberedMeetings, rememberedOwners.meetings),
+      ]) {
+        into.addAll({
+          for (final MapEntry(:key, :value) in from.entries)
+            if (_indexOf(value) != null) key: value,
+        });
+      }
+    }
+    _remember();
     _transient = ExpiringValue(
       Inbox.transientLifetime,
       delay ?? Future<void>.delayed,
@@ -75,10 +99,20 @@ class MergedWorkday implements Workday {
   late final _MostRecent<UndoableBulkAction> _latestUndo;
   _Snapshot? _cached;
 
-  /// Owners of the items handed out by browse, search and the chat list,
-  /// which no summary holds; consulted after the snapshot's.
-  final Map<String, int> _listedEmailOwners = {};
-  final Map<String, int> _listedChatOwners = {};
+  /// The account of every item this workday has shown, in a summary, the
+  /// meetings or a list, for as long as it lives; consulted after the
+  /// snapshot's, so an item read off the summary keeps its owner.
+  final Map<String, String> _rememberedEmails = {};
+  final Map<String, String> _rememberedChats = {};
+  final Map<String, String> _rememberedMeetings = {};
+
+  /// The owners remembered so far, to seed the workday that replaces this
+  /// one.
+  RememberedOwners get rememberedOwners => (
+    emails: Map.unmodifiable(_rememberedEmails),
+    chats: Map.unmodifiable(_rememberedChats),
+    meetings: Map.unmodifiable(_rememberedMeetings),
+  );
 
   /// Each account's next chat page link, by the link handed out for them;
   /// null for an account with no more.
@@ -107,6 +141,7 @@ class MergedWorkday implements Workday {
 
   void _changed() {
     _cached = null;
+    _remember();
     _latestTransient.observe();
     _latestUndo.observe();
     for (final listener in [..._listeners]) {
@@ -116,11 +151,38 @@ class MergedWorkday implements Workday {
 
   // Ownership
 
+  /// Notes the owner of every item the inboxes hold now; the first account
+  /// to hold an item keeps it.
+  void _remember() {
+    for (final (:accountId, :inbox) in _accounts) {
+      final summary = inbox.summary;
+      for (final email in summary?.emails ?? const <Email>[]) {
+        _rememberedEmails.putIfAbsent(email.id, () => accountId);
+      }
+      for (final chat in summary?.chats ?? const <ChatMessage>[]) {
+        _rememberedChats.putIfAbsent(_chatKey(chat), () => accountId);
+      }
+      for (final meeting in inbox.allKnownMeetings) {
+        _rememberedMeetings.putIfAbsent(meeting.id, () => accountId);
+      }
+    }
+  }
+
+  int? _indexOf(String? accountId) {
+    if (accountId == null) return null;
+    final index = _accounts.indexWhere((a) => a.accountId == accountId);
+    return index < 0 ? null : index;
+  }
+
   int? _emailIndex(String emailId) =>
-      _snapshot.emailOwners[emailId] ?? _listedEmailOwners[emailId];
+      _snapshot.emailOwners[emailId] ?? _indexOf(_rememberedEmails[emailId]);
 
   int? _chatIndex(String chatKey) =>
-      _snapshot.chatOwners[chatKey] ?? _listedChatOwners[chatKey];
+      _snapshot.chatOwners[chatKey] ?? _indexOf(_rememberedChats[chatKey]);
+
+  int? _meetingIndex(String meetingId) =>
+      _snapshot.meetingOwners[meetingId] ??
+      _indexOf(_rememberedMeetings[meetingId]);
 
   String? _accountId(int? index) =>
       index == null ? null : _accounts[index].accountId;
@@ -143,7 +205,7 @@ class MergedWorkday implements Workday {
   Future<T> _inMeetingOwner<T>(
     String meetingId,
     Future<T> Function(Inbox inbox) call,
-  ) async => _in(_owner(_snapshot.meetingOwners[meetingId], meetingId), call);
+  ) async => _in(_owner(_meetingIndex(meetingId), meetingId), call);
 
   /// Runs [call] on the inbox of the account at [index], reporting a
   /// [SignInRequired] for that account before rethrowing it.
@@ -165,7 +227,7 @@ class MergedWorkday implements Workday {
 
   @override
   String? accountIdOfMeeting(String meetingId) =>
-      _accountId(_snapshot.meetingOwners[meetingId]);
+      _accountId(_meetingIndex(meetingId));
 
   // Reads
 
@@ -651,7 +713,10 @@ class MergedWorkday implements Workday {
   List<Email> _mergedEmails(List<List<Email>> pages) {
     for (final (index, page) in pages.indexed) {
       for (final email in page) {
-        _listedEmailOwners.putIfAbsent(email.id, () => index);
+        _rememberedEmails.putIfAbsent(
+          email.id,
+          () => _accounts[index].accountId,
+        );
       }
     }
     return _stableSorted([
@@ -682,7 +747,10 @@ class MergedWorkday implements Workday {
     ];
     for (final (index, page) in pages.indexed) {
       for (final chat in page.chats) {
-        _listedChatOwners.putIfAbsent(_chatKey(chat), () => index);
+        _rememberedChats.putIfAbsent(
+          _chatKey(chat),
+          () => _accounts[index].accountId,
+        );
       }
     }
     final nextLinks = [for (final page in pages) page.nextLink];
