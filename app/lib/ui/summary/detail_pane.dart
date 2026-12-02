@@ -84,11 +84,12 @@ class PreviewScreen extends StatefulWidget {
 class _PreviewScreenState extends State<PreviewScreen> {
   AppController get _controller => widget.actions.controller;
 
-  late Workday? _workday = _controller.workday;
+  Workday? _workday;
 
   @override
   void initState() {
     super.initState();
+    _workday = _controller.workday;
     _controller.addListener(_followWorkday);
   }
 

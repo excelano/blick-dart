@@ -1,6 +1,8 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+
 import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/app.dart';
 import 'package:blick_desktop/l10n/app_localizations.dart';
@@ -19,6 +21,8 @@ import 'package:blick_desktop/ui/summary/detail_pane.dart';
 import 'package:blick_desktop/ui/summary/email_menu.dart';
 import 'package:blick_desktop/ui/summary/email_row.dart';
 import 'package:blick_desktop/ui/summary/later_meeting_row.dart';
+import 'package:blick_desktop/ui/summary/selection.dart';
+import 'package:blick_desktop/ui/summary/summary_actions.dart';
 import 'package:blick_desktop/ui/summary/summary_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,8 +102,9 @@ void main() {
     WidgetTester tester, {
     bool viewAll = true,
     List<String>? calls,
+    double width = 1100,
   }) async {
-    tester.view.physicalSize = const Size(1100, 4000);
+    tester.view.physicalSize = Size(width, 4000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final controller = startController(
@@ -659,5 +664,97 @@ void main() {
     );
 
     await finish(tester, controller);
+  });
+
+  group('the narrow preview', () {
+    Future<(AppController, Email)> openPreview(
+      WidgetTester tester,
+      String owner,
+    ) async {
+      final controller = await pumpTwoAccounts(tester, width: 600);
+      final email = shownEmails(tester).firstWhere(
+        (email) => controller.workday!.accountIdOfEmail(email.id) == owner,
+      );
+      await tester.tap(
+        find.descendant(of: rowOf(email), matching: find.text(email.subject)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(PreviewScreen), findsOneWidget);
+      return (controller, email);
+    }
+
+    Future<void> signOut(WidgetTester tester, AppController controller) async {
+      controller.accounts.sessions
+          .firstWhere((session) => session.account.id == tailspin)
+          .signInRequired();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('closes when the view switches away from its account', (
+      tester,
+    ) async {
+      final (controller, _) = await openPreview(tester, tailspin);
+
+      await controller.accounts.view(northwind);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PreviewScreen), findsNothing);
+      await finish(tester, controller);
+    });
+
+    testWidgets('closes when its account signs out of the All view', (
+      tester,
+    ) async {
+      final (controller, _) = await openPreview(tester, tailspin);
+
+      await signOut(tester, controller);
+
+      expect(controller.accounts.viewingAll, isTrue);
+      expect(find.byType(PreviewScreen), findsNothing);
+      await finish(tester, controller);
+    });
+
+    testWidgets('of a meeting closes when its account signs out, though '
+        'nothing changed while it was open', (tester) async {
+      final controller = await pumpTwoAccounts(tester, width: 600);
+      final meeting = controller.workday!
+          .remainingLaterToday(_now)
+          .firstWhere(
+            (meeting) =>
+                controller.workday!.accountIdOfMeeting(meeting.id) == tailspin,
+          );
+      unawaited(
+        SummaryActions(controller).pushPreview(
+          tester.element(find.byType(SummaryScreen)),
+          MeetingSelection(meeting),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(PreviewScreen), findsOneWidget);
+
+      await signOut(tester, controller);
+
+      expect(controller.accounts.viewingAll, isTrue);
+      expect(find.byType(PreviewScreen), findsNothing);
+      await finish(tester, controller);
+    });
+
+    testWidgets('stays when another account signs out of the All view', (
+      tester,
+    ) async {
+      final (controller, email) = await openPreview(tester, northwind);
+
+      await signOut(tester, controller);
+
+      expect(find.byType(PreviewScreen), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(PreviewScreen),
+          matching: find.text(email.subject),
+        ),
+        findsWidgets,
+      );
+      await finish(tester, controller);
+    });
   });
 }
