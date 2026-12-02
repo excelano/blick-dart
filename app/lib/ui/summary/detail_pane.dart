@@ -7,6 +7,7 @@ import 'package:blick_core/blick_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../state/app_controller.dart';
 import '../format.dart';
 import '../preview/chat_preview.dart';
 import '../preview/email_preview.dart';
@@ -62,8 +63,9 @@ class DetailPane extends StatelessWidget {
 }
 
 /// A preview opened over the summary when the window is too narrow for the
-/// pane.
-class PreviewScreen extends StatelessWidget {
+/// pane. It closes when the workday shown changes to one its item does not
+/// belong to, as the pane clears.
+class PreviewScreen extends StatefulWidget {
   const PreviewScreen({
     super.key,
     required this.selection,
@@ -76,18 +78,49 @@ class PreviewScreen extends StatelessWidget {
   final VoidCallback onDone;
 
   @override
+  State<PreviewScreen> createState() => _PreviewScreenState();
+}
+
+class _PreviewScreenState extends State<PreviewScreen> {
+  AppController get _controller => widget.actions.controller;
+
+  late Workday? _workday = _controller.workday;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_followWorkday);
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_followWorkday);
+    super.dispose();
+  }
+
+  void _followWorkday() {
+    final workday = _controller.workday;
+    if (identical(workday, _workday)) return;
+    _workday = workday;
+    final stays = workday != null && widget.selection.belongsTo(workday);
+    if (!stays && (ModalRoute.of(context)?.isActive ?? false)) {
+      widget.onDone();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       leading: IconButton(
         tooltip: AppLocalizations.of(context).close,
         icon: const Icon(Icons.close),
-        onPressed: onDone,
+        onPressed: widget.onDone,
       ),
     ),
     body: DetailContent(
-      selection: selection.refreshed(actions.controller.workday!),
-      actions: actions,
-      onDone: onDone,
+      selection: widget.selection.refreshed(_controller.workday!),
+      actions: widget.actions,
+      onDone: widget.onDone,
     ),
   );
 }
@@ -206,6 +239,9 @@ class _MeetingDetail extends StatelessWidget {
           meeting: meeting,
           now: now,
           solarClock: solarClock,
+          accountLabel: actions.tagFor(
+            actions.controller.workday?.accountIdOfMeeting(meeting.id),
+          ),
           onJoin: () => actions.join(meeting),
           onRsvp: (response) => actions.respond(meeting, response),
           onConflictTap: () => actions.resolveConflict(context, meeting),

@@ -300,6 +300,7 @@ class SummaryActions {
         hasStarredSenders: _workday.starredSenders.isNotEmpty,
         reminders: _workday.reminders,
         meetingFor: _workday.meetingMatching,
+        accountLabelOf: (email) => tagFor(_workday.accountIdOfEmail(email.id)),
         onOpen: (email) => pushPreview(context, EmailSelection(email)),
         onEmailAction: (email, action) =>
             _browseEmailAction(context, email, action),
@@ -322,6 +323,7 @@ class SummaryActions {
         loadPage: (after) =>
             controller.guard((workday) => workday.recentChats(after: after)),
         isStarred: (chat) => _workday.isStarredName(chat.from),
+        accountLabelOf: (chat) => tagFor(_workday.accountIdOfChat(chat)),
         hasStarredSenders: _workday.starredSenders.isNotEmpty,
         onOpen: (chat) => pushPreview(context, ChatSelection(chat)),
         onChatAction: (chat, action) =>
@@ -613,12 +615,19 @@ class SummaryActions {
     _ => Future.sync(() => chatAction(context, chat, action)),
   };
 
+  /// Fetches the chat's thread for the preview, and marks the chat read once
+  /// the frame that opened the preview is built.
   Future<ChatThread> loadChat(ChatMessage chat) {
     final chatId = chat.chatId;
     if (chatId == null) throw StateError('chat has no id');
     if (!chat.isRead) {
-      unawaited(
-        controller.run((workday) => workday.markChatRead(chat), byUser: false),
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(
+          controller.run(
+            (workday) => workday.markChatRead(chat),
+            byUser: false,
+          ),
+        ),
       );
     }
     return controller.guard(

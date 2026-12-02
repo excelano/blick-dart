@@ -5,8 +5,8 @@ import 'package:blick_core/blick_core.dart';
 
 import '../l10n/app_localizations.dart';
 import '../platform/tray.dart';
-import 'app_controller.dart';
 import '../ui/format.dart';
+import 'account_presence.dart';
 
 class TrayActions {
   const TrayActions({

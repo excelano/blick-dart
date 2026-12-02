@@ -43,7 +43,7 @@ class SummaryScreen extends StatefulWidget {
 
 class _SummaryScreenState extends State<SummaryScreen> {
   late final _actions = SummaryActions(widget.controller);
-  ({Selection selection, Workday workday})? _selected;
+  ({Selection selection, Workday workday, String? accountId})? _selected;
   bool _wide = false;
 
   AppController get _controller => widget.controller;
@@ -51,7 +51,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
   /// The selected item, while the workday it was chosen from, or followed
   /// into, is the one shown.
   Selection? get _selection => switch (_selected) {
-    (:final selection, :final workday)
+    (:final selection, :final workday, accountId: _)
         when identical(workday, _controller.workday) =>
       selection,
     _ => null,
@@ -108,14 +108,20 @@ class _SummaryScreenState extends State<SummaryScreen> {
 
   /// Keeps the selection when the workday shown changes, as the view
   /// switches or a merged workday is rebuilt, only while its item belongs to
-  /// the new one.
+  /// the new one, or the new one is the account it was chosen from.
   void _followWorkday() {
     final selected = _selected;
     final workday = _controller.workday;
     if (selected == null || identical(selected.workday, workday)) return;
+    final (:selection, :accountId, workday: _) = selected;
+    final stays =
+        workday != null &&
+        (selection.belongsTo(workday) ||
+            (accountId != null &&
+                accountId == _controller.accounts.viewed?.account.id));
     setState(
-      () => _selected = workday != null && selected.selection.belongsTo(workday)
-          ? (selection: selected.selection, workday: workday)
+      () => _selected = stays
+          ? (selection: selection, workday: workday, accountId: accountId)
           : null,
     );
   }
@@ -124,7 +130,16 @@ class _SummaryScreenState extends State<SummaryScreen> {
     final workday = _controller.workday;
     if (workday == null) return;
     if (_wide) {
-      setState(() => _selected = (selection: selection, workday: workday));
+      final accountId =
+          selection.accountIdIn(workday) ??
+          _controller.accounts.viewed?.account.id;
+      setState(
+        () => _selected = (
+          selection: selection,
+          workday: workday,
+          accountId: accountId,
+        ),
+      );
     } else {
       unawaited(_actions.pushPreview(context, selection));
     }

@@ -7,16 +7,10 @@ import 'package:blick_core/blick_core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../l10n/app_localizations.dart';
+import 'account_presence.dart';
 import 'accounts.dart';
 import 'session.dart';
 import 'settings.dart';
-
-/// One account's presence, as the presence menu and the tray list it.
-typedef AccountPresence = ({
-  String label,
-  Presence presence,
-  bool isOutOfOffice,
-});
 
 /// Holds every signed-in account's workday: opens an [Inbox] for each
 /// signed-in session (always, in demo mode), keeps them refreshed, hands them
@@ -111,11 +105,12 @@ class AppController extends ChangeNotifier {
     if (!accounts.viewingAll) return const [];
     final presences = [
       for (final (:session, :inbox) in openInboxes)
-        (
-          label: accounts.labelFor(session.account.id) ?? '',
-          presence: inbox.currentPresence,
-          isOutOfOffice: inbox.isOutOfOffice,
-        ),
+        if (accounts.labelFor(session.account.id) case final label?)
+          (
+            label: label,
+            presence: inbox.currentPresence,
+            isOutOfOffice: inbox.isOutOfOffice,
+          ),
     ];
     final shown = {
       for (final account in presences)
@@ -425,12 +420,14 @@ class AppController extends ChangeNotifier {
   }
 
   /// Merges the open inboxes while viewing all accounts, building a new
-  /// merged workday and disposing the old one whenever they change, and
-  /// none once the controller is disposed.
+  /// merged workday, seeded with the owners the old one remembered, and
+  /// disposing the old one whenever they change, and none once the
+  /// controller is disposed.
   void _syncMerged() {
     final open = [if (accounts.viewingAll && !_disposed) ...openInboxes];
     final inboxes = [for (final (:inbox, session: _) in open) inbox];
     if (listEquals(inboxes, _mergedInboxes)) return;
+    final remembered = _merged?.rememberedOwners;
     _merged
       ?..removeListener(notifyListeners)
       ..dispose();
@@ -445,6 +442,7 @@ class AppController extends ChangeNotifier {
     ];
     _merged = MergedWorkday(
       members,
+      rememberedOwners: remembered,
       onSignInRequired: (id) => _signInRequired(
         members.firstWhere((member) => member.accountId == id).inbox,
       ),

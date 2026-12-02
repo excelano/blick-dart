@@ -840,6 +840,8 @@ void main() {
       await open(tester, viewAll: true);
       final before = controller.workday!;
       var heardAfterDispose = false;
+      final read = inboxOf('a').summary!.emails.first;
+      await before.markRead(read.id);
 
       sessionOf('b').signInRequired();
       await tester.pump();
@@ -847,6 +849,7 @@ void main() {
       final after = controller.workday;
       expect(after, isA<MergedWorkday>());
       expect(after, isNot(same(before)));
+      expect(after!.accountIdOfEmail(read.id), 'a');
       expect(unreadIn(after), unreadIn(inboxOf('a')));
       before.addListener(() => heardAfterDispose = true);
       inboxOf('a').showTransientMessage('x', TransientKind.info);
@@ -855,6 +858,30 @@ void main() {
       sessionOf('a').signInRequired();
       await tester.pump();
       expect(controller.workday, isNull);
+      await finish(tester);
+    });
+
+    testWidgets('Out of Office on one account and not another reads as '
+        'mixed presence', (tester) async {
+      await open(tester, viewAll: true);
+      await controller.setPresence(Presence.available);
+      expect(controller.mixedPresences, isEmpty);
+
+      await inboxOf('a').setOutOfOffice(true);
+      expect(
+        [
+          for (final account in controller.mixedPresences)
+            (account.presence, account.isOutOfOffice),
+        ],
+        [
+          (inboxOf('a').currentPresence, true),
+          (inboxOf('b').currentPresence, false),
+        ],
+      );
+
+      await inboxOf('b').setPresence(Presence.busy);
+      await inboxOf('b').setOutOfOffice(true);
+      expect(controller.mixedPresences, isEmpty);
       await finish(tester);
     });
 

@@ -13,9 +13,16 @@ sealed class Selection {
   /// workday still holds it.
   Selection refreshed(Workday workday);
 
+  /// The account [workday] finds holding the item; always null for one
+  /// account's inbox.
+  String? accountIdIn(Workday workday);
+
+  bool _shownIn(Workday workday);
+
   /// Whether the item belongs to [workday]: an account of it owns the item,
   /// or the workday shows it.
-  bool belongsTo(Workday workday);
+  bool belongsTo(Workday workday) =>
+      accountIdIn(workday) != null || _shownIn(workday);
 }
 
 final class EmailSelection extends Selection {
@@ -36,8 +43,10 @@ final class EmailSelection extends Selection {
   };
 
   @override
-  bool belongsTo(Workday workday) =>
-      workday.accountIdOfEmail(email.id) != null || _current(workday) != null;
+  String? accountIdIn(Workday workday) => workday.accountIdOfEmail(email.id);
+
+  @override
+  bool _shownIn(Workday workday) => _current(workday) != null;
 }
 
 final class ChatSelection extends Selection {
@@ -62,8 +71,10 @@ final class ChatSelection extends Selection {
   };
 
   @override
-  bool belongsTo(Workday workday) =>
-      workday.accountIdOfChat(chat) != null || _current(workday) != null;
+  String? accountIdIn(Workday workday) => workday.accountIdOfChat(chat);
+
+  @override
+  bool _shownIn(Workday workday) => _current(workday) != null;
 }
 
 final class MeetingSelection extends Selection {
@@ -82,7 +93,9 @@ final class MeetingSelection extends Selection {
       };
 
   @override
-  bool belongsTo(Workday workday) =>
-      workday.accountIdOfMeeting(meeting.id) != null ||
-      workday.meetingWithId(meeting.id) != null;
+  String? accountIdIn(Workday workday) =>
+      workday.accountIdOfMeeting(meeting.id);
+
+  @override
+  bool _shownIn(Workday workday) => workday.meetingWithId(meeting.id) != null;
 }

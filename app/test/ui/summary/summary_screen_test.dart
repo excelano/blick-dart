@@ -8,9 +8,13 @@ import 'package:blick_desktop/state/app_controller.dart';
 import 'package:blick_desktop/ui/accounts/account_tag.dart';
 import 'package:blick_desktop/ui/app_root.dart';
 import 'package:blick_desktop/ui/compose/composer.dart';
+import 'package:blick_desktop/ui/lists/chat_list_view.dart';
+import 'package:blick_desktop/ui/lists/email_list_view.dart';
 import 'package:blick_desktop/ui/format.dart';
+import 'package:blick_desktop/ui/preview/chat_preview.dart';
 import 'package:blick_desktop/ui/preview/email_preview.dart';
 import 'package:blick_desktop/ui/sign_in_screen.dart';
+import 'package:blick_desktop/ui/summary/chat_row.dart';
 import 'package:blick_desktop/ui/summary/detail_pane.dart';
 import 'package:blick_desktop/ui/summary/email_menu.dart';
 import 'package:blick_desktop/ui/summary/email_row.dart';
@@ -31,23 +35,36 @@ class ExpiringGraph extends DemoGraphApi {
       Future.error(const SignInRequired());
 }
 
-/// A demo account that records each email it marks read.
-class MarkReadGraph extends DemoGraphApi {
-  MarkReadGraph(
+/// A demo account that records the emails it marks read and moves, and the
+/// chat threads it fetches, as `<account>:<call> <id>`.
+class RecordingGraph extends DemoGraphApi {
+  RecordingGraph(
     this.accountId,
-    this.marked, {
+    this.calls, {
     super.now,
     super.domain,
     super.second,
   });
 
   final String accountId;
-  final List<String> marked;
+  final List<String> calls;
 
   @override
   Future<void> markEmailRead(String id) {
-    marked.add('$accountId:$id');
+    calls.add('$accountId:markRead $id');
     return super.markEmailRead(id);
+  }
+
+  @override
+  Future<String> moveMessage(String id, String toFolder) {
+    calls.add('$accountId:move $id');
+    return super.moveMessage(id, toFolder);
+  }
+
+  @override
+  Future<ChatThread> fetchChatThread(String chatId, {int cap = 20}) {
+    calls.add('$accountId:thread $chatId');
+    return super.fetchChatThread(chatId, cap: cap);
   }
 }
 
@@ -80,7 +97,7 @@ void main() {
   Future<AppController> pumpTwoAccounts(
     WidgetTester tester, {
     bool viewAll = true,
-    List<String>? marked,
+    List<String>? calls,
   }) async {
     tester.view.physicalSize = const Size(1100, 4000);
     tester.view.devicePixelRatio = 1;
@@ -91,9 +108,9 @@ void main() {
         testAccount(tailspin),
       ], viewAll: viewAll),
       now: _now,
-      graph: (session) => MarkReadGraph(
+      graph: (session) => RecordingGraph(
         session.account.id,
-        marked ?? [],
+        calls ?? [],
         now: () => _now,
         domain: session.account.id,
         second: session.account.id == tailspin,
@@ -318,8 +335,8 @@ void main() {
   testWidgets('acting on a row in the merged view reaches its account', (
     tester,
   ) async {
-    final marked = <String>[];
-    final controller = await pumpTwoAccounts(tester, marked: marked);
+    final calls = <String>[];
+    final controller = await pumpTwoAccounts(tester, calls: calls);
     final workday = controller.workday!;
     final email = shownEmails(tester)
         .firstWhere((email) => workday.accountIdOfEmail(email.id) == tailspin);
@@ -327,7 +344,7 @@ void main() {
     tester.widget<EmailRow>(rowOf(email)).onAction(EmailAction.markRead);
     await tester.pumpAndSettle();
 
-    expect(marked, ['$tailspin:${email.id}']);
+    expect(calls, ['$tailspin:markRead ${email.id}']);
 
     await finish(tester, controller);
   });
@@ -355,6 +372,81 @@ void main() {
     await tester.pumpAndSettle();
     expect(paneShows(fromTailspin.subject), findsNothing);
     expect(find.text(_l10n.selectMessage), findsOneWidget);
+
+    await controller.accounts.viewAll();
+    await tester.pumpAndSettle();
+    final fromNorthwind = shownEmails(tester).firstWhere(
+      (email) => controller.workday!.accountIdOfEmail(email.id) == northwind,
+    );
+    await tester.tap(
+      find.descendant(
+        of: rowOf(fromNorthwind),
+        matching: find.text(fromNorthwind.subject),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(paneShows(fromNorthwind.subject), findsWidgets);
+
+    await controller.accounts.view(northwind);
+    await tester.pumpAndSettle();
+    expect(paneShows(fromNorthwind.subject), findsWidgets);
+
+    await finish(tester, controller);
+  });
+
+  testWidgets('in the All view an opened email is archived in its own '
+      'account', (tester) async {
+    final calls = <String>[];
+    final controller = await pumpTwoAccounts(tester, calls: calls);
+    final workday = controller.workday!;
+    final email = shownEmails(tester)
+        .firstWhere((email) => workday.accountIdOfEmail(email.id) == tailspin);
+
+    await tester.tap(
+      find.descendant(of: rowOf(email), matching: find.text(email.subject)),
+    );
+    await tester.pumpAndSettle();
+    expect(calls, ['$tailspin:markRead ${email.id}']);
+    expect(shownEmails(tester).map((e) => e.id), isNot(contains(email.id)));
+
+    tester.widget<EmailPreview>(find.byType(EmailPreview)).onArchive();
+    await tester.pumpAndSettle();
+
+    expect(calls, [
+      '$tailspin:markRead ${email.id}',
+      '$tailspin:move ${email.id}',
+    ]);
+    expect(find.text(_l10n.actionFailed), findsNothing);
+
+    await finish(tester, controller);
+  });
+
+  testWidgets('in the All view an unread chat loads its transcript from its '
+      'own account', (tester) async {
+    final calls = <String>[];
+    final controller = await pumpTwoAccounts(tester, calls: calls);
+    final workday = controller.workday!;
+    final chat = workday.summary!.chats.firstWhere(
+      (chat) => !chat.isRead && workday.accountIdOfChat(chat) == tailspin,
+    );
+
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) => widget is ChatRow && widget.chat.id == chat.id,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(calls, ['$tailspin:thread ${chat.chatId}']);
+    expect(find.text(_l10n.actionFailed), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(ChatPreview),
+        matching: find.text(_l10n.chatLoadingEarlier),
+      ),
+      findsNothing,
+    );
+    expect(controller.workday!.accountIdOfChat(chat), tailspin);
 
     await finish(tester, controller);
   });
@@ -508,6 +600,63 @@ void main() {
 
     expect(find.text('Grace'), findsOneWidget);
     expect(find.byType(AccountTag), findsNothing);
+
+    await finish(tester, controller);
+  });
+
+  testWidgets('the full mail and chat lists tag every row in the All view', (
+    tester,
+  ) async {
+    final controller = await pumpTwoAccounts(tester);
+    Finder tagIn(Type list, String label) => find.descendant(
+      of: find.byType(list),
+      matching: find.widgetWithText(AccountTag, label),
+    );
+
+    await tester.tap(find.text(_l10n.email.toUpperCase()));
+    await tester.pumpAndSettle();
+    expect(tagIn(EmailListView, 'northwind'), findsWidgets);
+    expect(tagIn(EmailListView, 'tailspin'), findsWidgets);
+    await tester.tap(find.byTooltip(_l10n.close));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(_l10n.chats.toUpperCase()));
+    await tester.pumpAndSettle();
+    expect(tagIn(ChatListView, 'northwind'), findsWidgets);
+    expect(tagIn(ChatListView, 'tailspin'), findsWidgets);
+
+    await finish(tester, controller);
+  });
+
+  testWidgets('a meeting in the detail pane carries its tag in the All view', (
+    tester,
+  ) async {
+    final controller = await pumpTwoAccounts(tester);
+    final meeting = controller.workday!
+        .remainingLaterToday(_now)
+        .firstWhere(
+          (meeting) =>
+              controller.workday!.accountIdOfMeeting(meeting.id) == tailspin,
+        );
+
+    await tester.tap(
+      find.descendant(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is LaterMeetingRow && widget.meeting.id == meeting.id,
+        ),
+        matching: find.text(meeting.subject),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(DetailPane),
+        matching: find.widgetWithText(AccountTag, 'tailspin'),
+      ),
+      findsOneWidget,
+    );
 
     await finish(tester, controller);
   });

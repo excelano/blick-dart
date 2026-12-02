@@ -40,6 +40,7 @@ class EmailListView extends StatefulWidget {
     required this.onClose,
     this.pageSize = emailPageSize,
     this.solarClock,
+    this.accountLabelOf,
   });
 
   final DateTime now;
@@ -62,6 +63,10 @@ class EmailListView extends StatefulWidget {
   onRemind;
   final void Function(Email email, MeetingResponse response) onRsvp;
   final VoidCallback onClose;
+
+  /// The short name of the account an email belongs to, for its tag while
+  /// viewing all accounts.
+  final String? Function(Email email)? accountLabelOf;
 
   @override
   State<EmailListView> createState() => _EmailListViewState();
@@ -306,6 +311,7 @@ class _EmailListViewState extends State<EmailListView> {
           solarClock: widget.solarClock,
           isStarred: widget.isStarred(email),
           reminder: widget.reminders[email.id],
+          accountLabel: widget.accountLabelOf?.call(email),
           matchingMeeting: email.isInvite ? widget.meetingFor(email) : null,
           senderUnreadCount: _unreadCount(
             emails,

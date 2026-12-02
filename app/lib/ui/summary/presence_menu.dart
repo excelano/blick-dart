@@ -5,7 +5,7 @@ import 'package:blick_core/blick_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../state/app_controller.dart';
+import '../../state/account_presence.dart';
 import '../format.dart';
 import 'menu_support.dart';
 import 'summary_theme.dart';

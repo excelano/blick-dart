@@ -26,6 +26,7 @@ class ChatListView extends StatefulWidget {
     required this.onChatAction,
     required this.onClose,
     this.solarClock,
+    this.accountLabelOf,
   });
 
   final DateTime now;
@@ -39,6 +40,10 @@ class ChatListView extends StatefulWidget {
   final Future<void> Function(ChatMessage chat) onOpen;
   final Future<void> Function(ChatMessage chat, ChatAction action) onChatAction;
   final VoidCallback onClose;
+
+  /// The short name of the account a chat belongs to, for its tag while
+  /// viewing all accounts.
+  final String? Function(ChatMessage chat)? accountLabelOf;
 
   @override
   State<ChatListView> createState() => _ChatListViewState();
@@ -172,6 +177,7 @@ class _ChatListViewState extends State<ChatListView> {
               now: widget.now,
               solarClock: widget.solarClock,
               isStarred: widget.isStarred(chat),
+              accountLabel: widget.accountLabelOf?.call(chat),
               onTap: () => _open(chat),
               onAction: (action) => _act(chat, action),
             );

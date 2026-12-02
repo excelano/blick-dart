@@ -4,7 +4,7 @@
 import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/l10n/app_localizations.dart';
 import 'package:blick_desktop/platform/tray.dart';
-import 'package:blick_desktop/state/app_controller.dart';
+import 'package:blick_desktop/state/account_presence.dart';
 import 'package:blick_desktop/state/tray_menu.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
