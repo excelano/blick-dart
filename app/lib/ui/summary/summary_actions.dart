@@ -35,10 +35,41 @@ class SummaryActions {
 
   final AppController controller;
 
-  Inbox get _inbox => controller.inbox!;
+  Workday get _workday => controller.workday!;
 
   Future<void> _run(Future<void> Function(Workday workday) action) =>
       controller.run(action);
+
+  bool get _viewingAll => controller.accounts.viewingAll;
+
+  /// The tag of the account [accountId] while viewing all accounts; null
+  /// otherwise, and for an item no account was found to hold.
+  String? tagFor(String? accountId) => accountId == null || !_viewingAll
+      ? null
+      : controller.accounts.labelFor(accountId);
+
+  /// The user's address in the account that holds [email].
+  String userMailFor(Email email) {
+    final owner = _workday.accountIdOfEmail(email.id);
+    return (owner == null ? null : controller.inboxFor(owner))
+            ?.currentUserMail ??
+        _workday.currentUserMail;
+  }
+
+  /// The tags of the accounts that star each address, while viewing all
+  /// accounts.
+  Map<String, List<String>> _starredSenderTags() {
+    final tags = <String, List<String>>{};
+    if (!_viewingAll) return tags;
+    for (final (:session, :inbox) in controller.openInboxes) {
+      final label = tagFor(session.account.id);
+      if (label == null) continue;
+      for (final sender in inbox.starredSenders) {
+        tags.putIfAbsent(sender.address, () => []).add(label);
+      }
+    }
+    return tags;
+  }
 
   /// Runs on the account a new message or meeting goes from: the viewed one,
   /// or the first open one while viewing all accounts.
@@ -63,7 +94,7 @@ class SummaryActions {
         canPop: !guardPop,
         child: ListenableBuilder(
           listenable: Listenable.merge([controller, controller.clock]),
-          builder: (context, _) => controller.inbox == null
+          builder: (context, _) => controller.workday == null
               ? const SizedBox.shrink()
               : builder(context),
         ),
@@ -94,8 +125,8 @@ class SummaryActions {
           child: Composer(
             intent: intent,
             context: composerContext,
-            suggestions: _inbox.recipientSuggestions(),
-            userDomain: _inbox.currentUserDomain,
+            suggestions: _workday.recipientSuggestions(),
+            userDomain: _workday.currentUserDomain,
             onClose: () => Navigator.of(context).pop(),
             onSend: (result) async {
               await _send(result);
@@ -185,7 +216,7 @@ class SummaryActions {
   int _othersOnReply(Email email) {
     final skip = {
       email.fromAddress.toLowerCase(),
-      _inbox.currentUserMail.toLowerCase(),
+      userMailFor(email).toLowerCase(),
     };
     return {
       for (final recipient in [...email.toRecipients, ...email.ccRecipients])
@@ -194,25 +225,28 @@ class SummaryActions {
   }
 
   void openSettings(BuildContext context) {
-    unawaited(_run((inbox) => inbox.loadWorkingHours()));
+    unawaited(_run((workday) => workday.loadWorkingHours()));
     unawaited(
       pushScreen<void>(
         context,
         (context) => SettingsScreen(
           settings: controller.settings,
           accounts: controller.accounts,
-          starredSenders: _inbox.starredSenders,
-          workingHoursSummary: _inbox.workingHours?.summary(),
+          starredSenders: _workday.starredSenders,
+          starredSenderTags: _starredSenderTags(),
+          workingHoursSummary: _viewingAll
+              ? null
+              : _workday.workingHours?.summary(),
           onStar: (sender) => unawaited(
             _run(
-              (inbox) => inbox.starSender(
+              (workday) => workday.starSender(
                 displayName: sender.displayName,
                 address: sender.address,
               ),
             ),
           ),
           onUnstar: (address) =>
-              unawaited(_run((inbox) => inbox.unstar(address))),
+              unawaited(_run((workday) => workday.unstar(address))),
           onRemoveAccount: (id) => unawaited(controller.removeAccount(id)),
           onQuit: controller.onQuit,
           onClose: () => Navigator.of(context).pop(),
@@ -230,8 +264,8 @@ class SummaryActions {
       context,
       (context) => NewMeetingForm(
         now: controller.clock.value,
-        currentUserMail: _inbox.currentUserMail,
-        suggestions: _inbox.recipientSuggestions(),
+        currentUserMail: _workday.currentUserMail,
+        suggestions: _workday.recipientSuggestions(),
         loadAvailability: (attendees, start, end) => _guardSender(
           (inbox) => inbox.freeBusy(attendees, start: start, end: end),
         ),
@@ -257,22 +291,22 @@ class SummaryActions {
         now: controller.clock.value,
         solarClock: controller.solarClock,
         search: (query) =>
-            controller.guard((inbox) => inbox.searchEmails(query)),
+            controller.guard((workday) => workday.searchEmails(query)),
         loadPage: (before) =>
-            controller.guard((inbox) => inbox.recentInbox(before: before)),
+            controller.guard((workday) => workday.recentInbox(before: before)),
         loadFolders: (email) =>
-            controller.guard((inbox) => inbox.mailFoldersFor(email)),
-        isStarred: _inbox.isStarred,
-        hasStarredSenders: _inbox.starredSenders.isNotEmpty,
-        reminders: _inbox.reminders,
-        meetingFor: _inbox.meetingMatching,
+            controller.guard((workday) => workday.mailFoldersFor(email)),
+        isStarred: _workday.isStarred,
+        hasStarredSenders: _workday.starredSenders.isNotEmpty,
+        reminders: _workday.reminders,
+        meetingFor: _workday.meetingMatching,
         onOpen: (email) => pushPreview(context, EmailSelection(email)),
         onEmailAction: (email, action) =>
             _browseEmailAction(context, email, action),
         onMoveEmail: (email, folder) =>
-            controller.guard((inbox) => inbox.moveEmail(email, folder)),
+            controller.guard((workday) => workday.moveEmail(email, folder)),
         onRemind: (email, _, at) =>
-            unawaited(_run((inbox) => inbox.remind(email, at))),
+            unawaited(_run((workday) => workday.remind(email, at))),
         onRsvp: (email, response) => respondToInvite(email, response),
         onClose: () => Navigator.of(context).pop(),
       ),
@@ -286,9 +320,9 @@ class SummaryActions {
         now: controller.clock.value,
         solarClock: controller.solarClock,
         loadPage: (after) =>
-            controller.guard((inbox) => inbox.recentChats(after: after)),
-        isStarred: (chat) => _inbox.isStarredName(chat.from),
-        hasStarredSenders: _inbox.starredSenders.isNotEmpty,
+            controller.guard((workday) => workday.recentChats(after: after)),
+        isStarred: (chat) => _workday.isStarredName(chat.from),
+        hasStarredSenders: _workday.starredSenders.isNotEmpty,
         onOpen: (chat) => pushPreview(context, ChatSelection(chat)),
         onChatAction: (chat, action) =>
             _browseChatAction(context, chat, action),
@@ -300,7 +334,7 @@ class SummaryActions {
   void editStatusMessage(BuildContext context) => unawaited(
     showStatusMessageDialog(
       context,
-      initialMessage: _inbox.customStatusMessage,
+      initialMessage: _workday.customStatusMessage,
       onSave: (text) => unawaited(controller.setStatusMessage(text)),
       onClear: () => unawaited(controller.setStatusMessage('')),
     ),
@@ -320,17 +354,19 @@ class SummaryActions {
   }
 
   void respond(Meeting meeting, MeetingResponse response) => unawaited(
-    _run((inbox) => inbox.respondToMeeting(response, meetingId: meeting.id)),
+    _run(
+      (workday) => workday.respondToMeeting(response, meetingId: meeting.id),
+    ),
   );
 
   void respondToInvite(Email email, MeetingResponse response) {
-    final meeting = _inbox.meetingMatching(email);
+    final meeting = _workday.meetingMatching(email);
     if (meeting != null) respond(meeting, response);
   }
 
   /// The meetings that overlap [meeting], declined ones left out.
   List<Meeting> overlapping(Meeting meeting) => [
-    for (final other in _inbox.allKnownMeetings)
+    for (final other in _workday.allKnownMeetings)
       if (other.id != meeting.id &&
           other.responseStatus != MeetingResponse.declined &&
           other.start.isBefore(meeting.end) &&
@@ -344,7 +380,7 @@ class SummaryActions {
       meetings: [meeting, ...overlapping(meeting)],
       onRespond: respond,
       onDelete: (meeting) =>
-          unawaited(_run((inbox) => inbox.deleteMeeting(meeting.id))),
+          unawaited(_run((workday) => workday.deleteMeeting(meeting.id))),
     ),
   );
 
@@ -363,7 +399,7 @@ class SummaryActions {
     MeetingAction.copyJoinLink => _copy(meeting.joinUrl),
     MeetingAction.copyOrganizerEmail => _copy(meeting.organizerEmail),
     MeetingAction.delete => unawaited(
-      _run((inbox) => inbox.deleteMeeting(meeting.id)),
+      _run((workday) => workday.deleteMeeting(meeting.id)),
     ),
   };
 
@@ -384,35 +420,39 @@ class SummaryActions {
         _copy(email.fromAddress);
       case EmailAction.markSenderRead:
         unawaited(
-          _run((inbox) => inbox.markAllFromSenderRead(email.fromAddress)),
+          _run((workday) => workday.markAllFromSenderRead(email.fromAddress)),
         );
       case EmailAction.markSubjectRead:
-        unawaited(_run((inbox) => inbox.markAllWithSubjectRead(email.subject)));
+        unawaited(
+          _run((workday) => workday.markAllWithSubjectRead(email.subject)),
+        );
       case EmailAction.markRead:
-        unawaited(_run((inbox) => inbox.markRead(email.id)));
+        unawaited(_run((workday) => workday.markRead(email.id)));
       case EmailAction.markUnread:
-        unawaited(_run((inbox) => inbox.markUnread(email)));
+        unawaited(_run((workday) => workday.markUnread(email)));
       case EmailAction.flag || EmailAction.unflag:
         unawaited(
           _run(
-            (inbox) =>
-                inbox.setFlagged(email.id, flagged: action == EmailAction.flag),
+            (workday) => workday.setFlagged(
+              email.id,
+              flagged: action == EmailAction.flag,
+            ),
           ),
         );
       case EmailAction.starSender:
-        unawaited(_run((inbox) => inbox.star(email)));
+        unawaited(_run((workday) => workday.star(email)));
       case EmailAction.unstarSender:
-        unawaited(_run((inbox) => inbox.unstar(email.fromAddress)));
+        unawaited(_run((workday) => workday.unstar(email.fromAddress)));
       case EmailAction.archive:
         onDisposed?.call();
-        unawaited(_run((inbox) => inbox.archiveEmail(email)));
+        unawaited(_run((workday) => workday.archiveEmail(email)));
       case EmailAction.delete:
         onDisposed?.call();
-        unawaited(_run((inbox) => inbox.deleteEmail(email)));
+        unawaited(_run((workday) => workday.deleteEmail(email)));
       case EmailAction.move:
         unawaited(moveEmail(context, email, onMoved: onDisposed));
       case EmailAction.cancelReminder:
-        unawaited(_run((inbox) => inbox.cancelReminder(email.id)));
+        unawaited(_run((workday) => workday.cancelReminder(email.id)));
     }
   }
 
@@ -424,15 +464,15 @@ class SummaryActions {
     final folder = await showMoveToFolderDialog(
       context,
       loadFolders: () =>
-          controller.guard((inbox) => inbox.mailFoldersFor(email)),
+          controller.guard((workday) => workday.mailFoldersFor(email)),
     );
     if (folder == null) return;
     onMoved?.call();
-    await _run((inbox) => inbox.moveEmail(email, folder));
+    await _run((workday) => workday.moveEmail(email, folder));
   }
 
   void remind(Email email, DateTime at) =>
-      unawaited(_run((inbox) => inbox.remind(email, at)));
+      unawaited(_run((workday) => workday.remind(email, at)));
 
   Future<void> _browseEmailAction(
     BuildContext context,
@@ -440,22 +480,24 @@ class SummaryActions {
     EmailAction action,
   ) => switch (action) {
     EmailAction.markRead || EmailAction.markUnread => controller.guard(
-      (inbox) => inbox.setEmailReadFromBrowse(
+      (workday) => workday.setEmailReadFromBrowse(
         email.id,
         isRead: action == EmailAction.markRead,
         wasUnread: !email.isRead,
       ),
     ),
     EmailAction.flag || EmailAction.unflag => controller.guard(
-      (inbox) => inbox.setEmailFlaggedFromBrowse(
+      (workday) => workday.setEmailFlaggedFromBrowse(
         email.id,
         flagged: action == EmailAction.flag,
       ),
     ),
     EmailAction.archive => controller.guard(
-      (inbox) => inbox.archiveEmail(email),
+      (workday) => workday.archiveEmail(email),
     ),
-    EmailAction.delete => controller.guard((inbox) => inbox.deleteEmail(email)),
+    EmailAction.delete => controller.guard(
+      (workday) => workday.deleteEmail(email),
+    ),
     _ => Future.sync(() => emailAction(context, email, action)),
   };
 
@@ -466,16 +508,16 @@ class SummaryActions {
     }
     unawaited(
       _run(
-        (inbox) => switch (action) {
-          BulkAction.markAllRead => inbox.markAllVisibleRead(),
-          BulkAction.markOtherRead => inbox.markOtherInboxRead(),
-          BulkAction.markMeetingNoticesRead => inbox.markMeetingNoticesRead(),
-          BulkAction.markMailingListsRead => inbox.markMailingListsRead(),
-          BulkAction.markExternalRead => inbox.markExternalSendersRead(),
-          BulkAction.flagAll => inbox.setFlaggedAllVisible(flagged: true),
-          BulkAction.unflagAll => inbox.setFlaggedAllVisible(flagged: false),
-          BulkAction.markTodayUnread => inbox.markTodayUnread(),
-          BulkAction.markFlaggedUnread => inbox.markFlaggedUnread(),
+        (workday) => switch (action) {
+          BulkAction.markAllRead => workday.markAllVisibleRead(),
+          BulkAction.markOtherRead => workday.markOtherInboxRead(),
+          BulkAction.markMeetingNoticesRead => workday.markMeetingNoticesRead(),
+          BulkAction.markMailingListsRead => workday.markMailingListsRead(),
+          BulkAction.markExternalRead => workday.markExternalSendersRead(),
+          BulkAction.flagAll => workday.setFlaggedAllVisible(flagged: true),
+          BulkAction.unflagAll => workday.setFlaggedAllVisible(flagged: false),
+          BulkAction.markTodayUnread => workday.markTodayUnread(),
+          BulkAction.markFlaggedUnread => workday.markFlaggedUnread(),
           BulkAction.showAll || BulkAction.showCapped => Future.value(),
         },
       ),
@@ -483,21 +525,21 @@ class SummaryActions {
   }
 
   void markTodaysChatsUnread() =>
-      unawaited(_run((inbox) => inbox.markTodayChatsUnread()));
+      unawaited(_run((workday) => workday.markTodayChatsUnread()));
 
   void markTodaysEmailsUnread() =>
-      unawaited(_run((inbox) => inbox.markTodayUnread()));
+      unawaited(_run((workday) => workday.markTodayUnread()));
 
   /// Fetches the body for the preview, and marks the message read once the
   /// body is there, so a failed load leaves it unread.
   Future<EmailContent> loadEmail(Email email) async {
     final content = await controller.guard(
-      (inbox) => inbox.fetchEmailContent(email.id),
+      (workday) => workday.fetchEmailContent(email.id),
       byUser: false,
     );
     if (!email.isRead) {
       unawaited(
-        controller.run((inbox) => inbox.markRead(email.id), byUser: false),
+        controller.run((workday) => workday.markRead(email.id), byUser: false),
       );
     }
     return content;
@@ -528,7 +570,7 @@ class SummaryActions {
     final sourceId = attachment.sourceId;
     if (sourceId == null) throw StateError('attachment has no source');
     return controller.guard(
-      (inbox) => inbox.downloadAttachment(email.id, sourceId),
+      (workday) => workday.downloadAttachment(email.id, sourceId),
     );
   }
 
@@ -547,9 +589,9 @@ class SummaryActions {
       case ChatAction.reply:
         replyToChat(context, chat);
       case ChatAction.markRead:
-        unawaited(_run((inbox) => inbox.markChatRead(chat)));
+        unawaited(_run((workday) => workday.markChatRead(chat)));
       case ChatAction.markUnread:
-        unawaited(_run((inbox) => inbox.markChatUnread(chat)));
+        unawaited(_run((workday) => workday.markChatUnread(chat)));
       case ChatAction.openInTeams:
         openInTeams(chat);
       case ChatAction.copyLink:
@@ -563,7 +605,7 @@ class SummaryActions {
     ChatAction action,
   ) => switch (action) {
     ChatAction.markRead || ChatAction.markUnread => controller.guard(
-      (inbox) => inbox.setChatReadFromBrowse(
+      (workday) => workday.setChatReadFromBrowse(
         chat,
         isRead: action == ChatAction.markRead,
       ),
@@ -576,11 +618,11 @@ class SummaryActions {
     if (chatId == null) throw StateError('chat has no id');
     if (!chat.isRead) {
       unawaited(
-        controller.run((inbox) => inbox.markChatRead(chat), byUser: false),
+        controller.run((workday) => workday.markChatRead(chat), byUser: false),
       );
     }
     return controller.guard(
-      (inbox) => inbox.fetchChatThread(chatId),
+      (workday) => workday.fetchChatThread(chatId),
       byUser: false,
     );
   }
@@ -618,7 +660,7 @@ class SummaryActions {
   }
 
   void _showNote(String text) =>
-      controller.inbox?.showTransientMessage(text, TransientKind.error);
+      controller.workday?.showTransientMessage(text, TransientKind.error);
 
   void _copy(String? text) {
     if (text == null || text.isEmpty) return;
@@ -647,7 +689,9 @@ class _AgendaScreenState extends State<_AgendaScreen> {
 
   Future<void> _load() async {
     try {
-      await widget.actions.controller.guard((inbox) => inbox.refreshAgenda());
+      await widget.actions.controller.guard(
+        (workday) => workday.refreshAgenda(),
+      );
     } on Object {
       if (mounted) setState(() => _failed = true);
     }
@@ -658,11 +702,14 @@ class _AgendaScreenState extends State<_AgendaScreen> {
   Widget build(BuildContext context) {
     final actions = widget.actions;
     final controller = actions.controller;
-    final meetings = controller.inbox!.agendaMeetings;
+    final workday = controller.workday!;
+    final meetings = workday.agendaMeetings;
     return AgendaView(
       meetings: meetings,
       now: controller.clock.value,
       solarClock: controller.solarClock,
+      accountLabelFor: (meeting) =>
+          actions.tagFor(workday.accountIdOfMeeting(meeting.id)),
       isLoading: _loading,
       failed: _failed,
       conflictIds: {

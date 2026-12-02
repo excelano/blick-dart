@@ -19,6 +19,7 @@ class SettingsScreen extends StatefulWidget {
     required this.settings,
     required this.accounts,
     required this.starredSenders,
+    this.starredSenderTags = const {},
     required this.onStar,
     required this.onUnstar,
     required this.onRemoveAccount,
@@ -31,6 +32,10 @@ class SettingsScreen extends StatefulWidget {
   final Settings settings;
   final Accounts accounts;
   final List<StarredSender> starredSenders;
+
+  /// The tags of the accounts that star each address, while viewing all
+  /// accounts.
+  final Map<String, List<String>> starredSenderTags;
   final ValueChanged<StarredSender> onStar;
   final ValueChanged<String> onUnstar;
   final ValueChanged<String> onRemoveAccount;
@@ -94,6 +99,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (_showingStarred) {
       return StarredSendersView(
         senders: widget.starredSenders,
+        tags: widget.starredSenderTags,
         onAdd: widget.onStar,
         onRemove: widget.onUnstar,
         onBack: () => setState(() => _showingStarred = false),

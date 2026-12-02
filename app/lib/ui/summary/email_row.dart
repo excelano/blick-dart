@@ -5,6 +5,7 @@ import 'package:blick_core/blick_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../accounts/account_tag.dart';
 import '../brand.dart';
 import '../format.dart';
 import 'email_menu.dart';
@@ -36,6 +37,7 @@ class EmailRow extends StatefulWidget {
     this.matchingMeeting,
     this.senderUnreadCount = 1,
     this.subjectUnreadCount = 1,
+    this.accountLabel,
   });
 
   final Email email;
@@ -49,6 +51,9 @@ class EmailRow extends StatefulWidget {
   /// normalized subject; the bulk entries appear when a count exceeds one.
   final int senderUnreadCount;
   final int subjectUnreadCount;
+
+  /// The owning account's short name, shown while viewing all accounts.
+  final String? accountLabel;
   final VoidCallback onTap;
   final ValueChanged<MeetingResponse> onRsvp;
   final VoidCallback onConflictTap;
@@ -202,6 +207,10 @@ class _EmailRowState extends State<EmailRow> {
                   context.accentColor,
                   l10n.reminderSet,
                 ),
+              if (widget.accountLabel case final label?) ...[
+                const SizedBox(width: 6),
+                AccountTag(label: label),
+              ],
             ],
           ),
         ),

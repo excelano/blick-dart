@@ -5,6 +5,7 @@ import 'package:blick_core/blick_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../accounts/account_tag.dart';
 import '../lists/browse_list_support.dart';
 import '../summary/summary_theme.dart';
 
@@ -17,9 +18,14 @@ class StarredSendersView extends StatefulWidget {
     required this.onAdd,
     required this.onRemove,
     required this.onBack,
+    this.tags = const {},
   });
 
   final List<StarredSender> senders;
+
+  /// The tags of the accounts that star each address, while viewing all
+  /// accounts.
+  final Map<String, List<String>> tags;
   final ValueChanged<StarredSender> onAdd;
   final ValueChanged<String> onRemove;
   final VoidCallback onBack;
@@ -102,7 +108,16 @@ class _StarredSendersViewState extends State<StarredSendersView> {
           else
             for (final sender in widget.senders)
               ListTile(
-                title: Text(sender.displayName),
+                title: Row(
+                  children: [
+                    Flexible(child: Text(sender.displayName)),
+                    for (final label in widget.tags[sender.address] ?? const [])
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: AccountTag(label: label),
+                      ),
+                  ],
+                ),
                 subtitle: sender.displayName == sender.address
                     ? null
                     : Text(sender.address),

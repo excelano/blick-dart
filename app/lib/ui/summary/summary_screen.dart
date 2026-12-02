@@ -43,14 +43,16 @@ class SummaryScreen extends StatefulWidget {
 
 class _SummaryScreenState extends State<SummaryScreen> {
   late final _actions = SummaryActions(widget.controller);
-  ({Selection selection, Inbox? inbox})? _selected;
+  ({Selection selection, Workday workday})? _selected;
   bool _wide = false;
 
   AppController get _controller => widget.controller;
 
-  /// The selected item, while the inbox it was chosen from is the one shown.
+  /// The selected item, while the workday it was chosen from, or followed
+  /// into, is the one shown.
   Selection? get _selection => switch (_selected) {
-    (:final selection, :final inbox) when identical(inbox, _controller.inbox) =>
+    (:final selection, :final workday)
+        when identical(workday, _controller.workday) =>
       selection,
     _ => null,
   };
@@ -58,6 +60,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
   @override
   void initState() {
     super.initState();
+    _controller.addListener(_followWorkday);
     HardwareKeyboard.instance.addHandler(_onKey);
     _controller.notificationToOpen.addListener(_openNotification);
     WidgetsBinding.instance.addPostFrameCallback((_) => _openNotification());
@@ -65,6 +68,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
 
   @override
   void dispose() {
+    _controller.removeListener(_followWorkday);
     HardwareKeyboard.instance.removeHandler(_onKey);
     _controller.notificationToOpen.removeListener(_openNotification);
     super.dispose();
@@ -102,11 +106,25 @@ class _SummaryScreenState extends State<SummaryScreen> {
     return false;
   }
 
+  /// Keeps the selection when the workday shown changes, as the view
+  /// switches or a merged workday is rebuilt, only while its item belongs to
+  /// the new one.
+  void _followWorkday() {
+    final selected = _selected;
+    final workday = _controller.workday;
+    if (selected == null || identical(selected.workday, workday)) return;
+    setState(
+      () => _selected = workday != null && selected.selection.belongsTo(workday)
+          ? (selection: selected.selection, workday: workday)
+          : null,
+    );
+  }
+
   void _open(Selection selection) {
+    final workday = _controller.workday;
+    if (workday == null) return;
     if (_wide) {
-      setState(
-        () => _selected = (selection: selection, inbox: _controller.inbox),
-      );
+      setState(() => _selected = (selection: selection, workday: workday));
     } else {
       unawaited(_actions.pushPreview(context, selection));
     }
@@ -116,16 +134,16 @@ class _SummaryScreenState extends State<SummaryScreen> {
 
   void _openNotification() {
     final notification = _controller.notificationToOpen.value;
-    final inbox = _controller.inbox;
-    if (notification == null || inbox == null || !mounted) return;
+    final workday = _controller.workday;
+    if (notification == null || workday == null || !mounted) return;
     _controller.notificationToOpen.value = null;
-    final selection = _selectionFor(notification, inbox);
+    final selection = _selectionFor(notification, workday);
     if (selection == null) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
     _open(selection);
   }
 
-  Selection? _selectionFor(LocalNotification notification, Inbox inbox) {
+  Selection? _selectionFor(LocalNotification notification, Workday workday) {
     final payload = notification.payload;
     if (payload['emailId'] case final emailId?) {
       return EmailSelection(
@@ -139,7 +157,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
               DateTime.tryParse(payload['emailReceived'] ?? '') ??
               _controller.clock.value,
         ),
-      ).refreshed(inbox);
+      ).refreshed(workday);
     }
     if (payload['chatId'] case final chatId?) {
       return ChatSelection(
@@ -152,7 +170,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
           otherParticipants: const [],
           webUrl: null,
         ),
-      ).refreshed(inbox);
+      ).refreshed(workday);
     }
     return null;
   }
@@ -161,18 +179,18 @@ class _SummaryScreenState extends State<SummaryScreen> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([_controller, _controller.clock]),
     builder: (context, _) {
-      final inbox = _controller.inbox;
-      if (inbox == null) return const Scaffold();
-      final selection = _selection?.refreshed(inbox);
-      final transient = inbox.transientMessage;
+      final workday = _controller.workday;
+      if (workday == null) return const Scaffold();
+      final selection = _selection?.refreshed(workday);
+      final transient = workday.transientMessage;
       return Scaffold(
         body: SafeArea(
           child: Stack(
             children: [
               Column(
                 children: [
-                  _TopBar(inbox: inbox, actions: _actions),
-                  if (inbox.lastRefreshFailed && inbox.summary != null)
+                  _TopBar(workday: workday, actions: _actions),
+                  if (workday.lastRefreshFailed && workday.summary != null)
                     const _RefreshFailedBanner(),
                   Expanded(
                     child: LayoutBuilder(
@@ -219,12 +237,12 @@ class _SummaryScreenState extends State<SummaryScreen> {
                   child: InboxBanners(
                     message: transient?.text,
                     isError: transient?.kind == TransientKind.error,
-                    onDismissMessage: inbox.dismissTransientMessage,
-                    undoSummary: inbox.pendingUndo?.summary,
+                    onDismissMessage: workday.dismissTransientMessage,
+                    undoSummary: workday.pendingUndo?.summary,
                     onUndo: () => unawaited(
-                      _controller.run((inbox) => inbox.performUndo()),
+                      _controller.run((workday) => workday.performUndo()),
                     ),
-                    onDismissUndo: inbox.dismissUndo,
+                    onDismissUndo: workday.dismissUndo,
                   ),
                 ),
               ),
@@ -237,15 +255,15 @@ class _SummaryScreenState extends State<SummaryScreen> {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.inbox, required this.actions});
+  const _TopBar({required this.workday, required this.actions});
 
-  final Inbox inbox;
+  final Workday workday;
   final SummaryActions actions;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final status = inbox.customStatusMessage;
+    final status = workday.customStatusMessage;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
       child: Row(
@@ -260,8 +278,9 @@ class _TopBar extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           PresenceMenu(
-            presence: inbox.currentPresence,
-            isOutOfOffice: inbox.isOutOfOffice,
+            presence: workday.currentPresence,
+            isOutOfOffice: workday.isOutOfOffice,
+            mixed: actions.controller.mixedPresences,
             onSelect: actions.setPresence,
             onSelectOutOfOffice: actions.toggleOutOfOffice,
           ),
@@ -358,13 +377,13 @@ class _SummaryList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inbox = controller.inbox!;
-    final summary = inbox.summary;
-    if (summary == null) return _NotLoaded(failed: inbox.lastRefreshFailed);
+    final workday = controller.workday!;
+    final summary = workday.summary;
+    if (summary == null) return _NotLoaded(failed: workday.lastRefreshFailed);
     final l10n = AppLocalizations.of(context);
     final now = controller.clock.value;
-    final active = inbox.currentMeeting(now);
-    final later = inbox.remainingLaterToday(now);
+    final active = workday.currentMeeting(now);
+    final later = workday.remainingLaterToday(now);
     final combined = controller.settings.combinedInbox;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
@@ -378,6 +397,9 @@ class _SummaryList extends StatelessWidget {
                 meeting: active,
                 now: now,
                 solarClock: controller.solarClock,
+                accountLabel: actions.tagFor(
+                  workday.accountIdOfMeeting(active.id),
+                ),
                 onJoin: () => _meetingTapped(active),
                 onRsvp: (response) => actions.respond(active, response),
                 onConflictTap: () => actions.resolveConflict(context, active),
@@ -410,6 +432,9 @@ class _SummaryList extends StatelessWidget {
               meeting: meeting,
               now: now,
               solarClock: controller.solarClock,
+              accountLabel: actions.tagFor(
+                workday.accountIdOfMeeting(meeting.id),
+              ),
               onJoin: () => _meetingTapped(meeting),
               onConflictTap: () => actions.resolveConflict(context, meeting),
               onAction: (action) =>
@@ -417,10 +442,10 @@ class _SummaryList extends StatelessWidget {
             ),
           ),
         if (combined)
-          ..._combinedSection(context, inbox, summary)
+          ..._combinedSection(context, workday, summary)
         else ...[
-          ..._chatSection(context, inbox, summary),
-          ..._emailSection(context, inbox, summary),
+          ..._chatSection(context, workday, summary),
+          ..._emailSection(context, workday, summary),
         ],
       ],
     );
@@ -438,7 +463,7 @@ class _SummaryList extends StatelessWidget {
 
   List<Widget> _chatSection(
     BuildContext context,
-    Inbox inbox,
+    Workday workday,
     InboxSummary summary,
   ) {
     final l10n = AppLocalizations.of(context);
@@ -452,16 +477,16 @@ class _SummaryList extends StatelessWidget {
         _EmptyAction(
           label: l10n.markTodaysChatsUnread,
           icon: Icons.chat_bubble_outline,
-          busy: inbox.activeBulkActivity == BulkActivity.todaysChats,
+          busy: workday.activeBulkActivity == BulkActivity.todaysChats,
           onPressed: actions.markTodaysChatsUnread,
         ),
-      for (final chat in summary.chats) _chatRow(context, inbox, chat),
+      for (final chat in summary.chats) _chatRow(context, workday, chat),
     ];
   }
 
   List<Widget> _emailSection(
     BuildContext context,
-    Inbox inbox,
+    Workday workday,
     InboxSummary summary,
   ) {
     final l10n = AppLocalizations.of(context);
@@ -473,17 +498,17 @@ class _SummaryList extends StatelessWidget {
         count: summary.emails.length,
         onOpen: () => actions.openEmailList(context),
         subtitle: extras > 0 ? l10n.moreUnread(extras) : null,
-        trailing: _bulkMenu(inbox, summary),
+        trailing: _bulkMenu(workday, summary),
       ),
-      if (summary.emails.isEmpty) _markEmailsUnread(context, inbox),
+      if (summary.emails.isEmpty) _markEmailsUnread(context, workday),
       for (final email in summary.emails)
-        _emailRow(context, inbox, email, counts),
+        _emailRow(context, workday, email, counts),
     ];
   }
 
   List<Widget> _combinedSection(
     BuildContext context,
-    Inbox inbox,
+    Workday workday,
     InboxSummary summary,
   ) {
     final l10n = AppLocalizations.of(context);
@@ -508,36 +533,37 @@ class _SummaryList extends StatelessWidget {
             icon: Icons.chat_bubble_outline,
           ),
         ],
-        trailing: _bulkMenu(inbox, summary),
+        trailing: _bulkMenu(workday, summary),
       ),
-      if (items.isEmpty) _markEmailsUnread(context, inbox),
+      if (items.isEmpty) _markEmailsUnread(context, workday),
       for (final item in items)
         switch (item) {
-          EmailItem(:final email) => _emailRow(context, inbox, email, counts),
-          ChatItem(:final chat) => _chatRow(context, inbox, chat),
+          EmailItem(:final email) => _emailRow(context, workday, email, counts),
+          ChatItem(:final chat) => _chatRow(context, workday, chat),
         },
     ];
   }
 
-  Widget _markEmailsUnread(BuildContext context, Inbox inbox) => _EmptyAction(
-    label: AppLocalizations.of(context).bulkMarkUnreadToday,
-    icon: Icons.mark_email_unread_outlined,
-    busy: inbox.activeBulkActivity == BulkActivity.todaysEmails,
-    onPressed: actions.markTodaysEmailsUnread,
-  );
+  Widget _markEmailsUnread(BuildContext context, Workday workday) =>
+      _EmptyAction(
+        label: AppLocalizations.of(context).bulkMarkUnreadToday,
+        icon: Icons.mark_email_unread_outlined,
+        busy: workday.activeBulkActivity == BulkActivity.todaysEmails,
+        onPressed: actions.markTodaysEmailsUnread,
+      );
 
-  Widget _bulkMenu(Inbox inbox, InboxSummary summary) => BulkActionsMenu(
+  Widget _bulkMenu(Workday workday, InboxSummary summary) => BulkActionsMenu(
     emails: summary.emails,
     totalUnread: summary.totalUnreadEmails,
-    isShowingAll: inbox.showingAllEmails,
-    isExternalSender: inbox.isExternalSender,
+    isShowingAll: workday.showingAllEmails,
+    isExternalSender: workday.isExternalSender,
     isBusy:
-        inbox.activeBulkActivity == BulkActivity.todaysEmails ||
-        inbox.activeBulkActivity == BulkActivity.flaggedEmails,
+        workday.activeBulkActivity == BulkActivity.todaysEmails ||
+        workday.activeBulkActivity == BulkActivity.flaggedEmails,
     onSelected: actions.bulkAction,
   );
 
-  Widget _chatRow(BuildContext context, Inbox inbox, ChatMessage chat) {
+  Widget _chatRow(BuildContext context, Workday workday, ChatMessage chat) {
     final selection = ChatSelection(chat);
     return _Selectable(
       selected: _isSelected(selection),
@@ -545,7 +571,8 @@ class _SummaryList extends StatelessWidget {
         chat: chat,
         now: controller.clock.value,
         solarClock: controller.solarClock,
-        isStarred: inbox.isStarredName(chat.from),
+        isStarred: workday.isStarredName(chat.from),
+        accountLabel: actions.tagFor(workday.accountIdOfChat(chat)),
         onTap: () => onOpen(selection),
         onAction: (action) => actions.chatAction(context, chat, action),
       ),
@@ -554,20 +581,21 @@ class _SummaryList extends StatelessWidget {
 
   Widget _emailRow(
     BuildContext context,
-    Inbox inbox,
+    Workday workday,
     Email email,
     _UnreadCounts counts,
   ) {
     final selection = EmailSelection(email);
-    final meeting = email.isInvite ? inbox.meetingMatching(email) : null;
+    final meeting = email.isInvite ? workday.meetingMatching(email) : null;
     return _Selectable(
       selected: _isSelected(selection),
       child: EmailRow(
         email: email,
         now: controller.clock.value,
         solarClock: controller.solarClock,
-        isStarred: inbox.isStarred(email),
-        reminder: inbox.reminders[email.id],
+        isStarred: workday.isStarred(email),
+        reminder: workday.reminders[email.id],
+        accountLabel: actions.tagFor(workday.accountIdOfEmail(email.id)),
         matchingMeeting: meeting,
         senderUnreadCount: counts.fromSender(email),
         subjectUnreadCount: counts.withSubject(email),

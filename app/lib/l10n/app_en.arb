@@ -132,6 +132,18 @@
   "presenceUnknown": "Unknown",
   "outOfOffice": "Out of office",
   "resetToAuto": "Reset to auto",
+  "presenceMixed": "Mixed",
+  "presenceForAccount": "{account}: {presence}",
+  "@presenceForAccount": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "presence": {
+        "type": "String"
+      }
+    }
+  },
   "presenceTooltip": "Presence: {name}",
   "@presenceTooltip": {
     "placeholders": {

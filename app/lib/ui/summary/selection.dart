@@ -9,9 +9,13 @@ sealed class Selection {
 
   String get key;
 
-  /// This selection with the inbox's current copy of its item, when the
-  /// inbox still holds it.
-  Selection refreshed(Inbox inbox);
+  /// This selection with the workday's current copy of its item, when the
+  /// workday still holds it.
+  Selection refreshed(Workday workday);
+
+  /// Whether the item belongs to [workday]: an account of it owns the item,
+  /// or the workday shows it.
+  bool belongsTo(Workday workday);
 }
 
 final class EmailSelection extends Selection {
@@ -22,12 +26,18 @@ final class EmailSelection extends Selection {
   @override
   String get key => 'email-${email.id}';
 
+  Email? _current(Workday workday) =>
+      workday.summary?.emails.where((e) => e.id == email.id).firstOrNull;
+
   @override
-  Selection refreshed(Inbox inbox) =>
-      switch (inbox.summary?.emails.where((e) => e.id == email.id)) {
-        final matches? when matches.isNotEmpty => EmailSelection(matches.first),
-        _ => this,
-      };
+  Selection refreshed(Workday workday) => switch (_current(workday)) {
+    final current? => EmailSelection(current),
+    null => this,
+  };
+
+  @override
+  bool belongsTo(Workday workday) =>
+      workday.accountIdOfEmail(email.id) != null || _current(workday) != null;
 }
 
 final class ChatSelection extends Selection {
@@ -42,12 +52,18 @@ final class ChatSelection extends Selection {
   bool _sameChat(ChatMessage other) =>
       chat.chatId == null ? other.id == chat.id : other.chatId == chat.chatId;
 
+  ChatMessage? _current(Workday workday) =>
+      workday.summary?.chats.where(_sameChat).firstOrNull;
+
   @override
-  Selection refreshed(Inbox inbox) =>
-      switch (inbox.summary?.chats.where(_sameChat)) {
-        final matches? when matches.isNotEmpty => ChatSelection(matches.first),
-        _ => this,
-      };
+  Selection refreshed(Workday workday) => switch (_current(workday)) {
+    final current? => ChatSelection(current),
+    null => this,
+  };
+
+  @override
+  bool belongsTo(Workday workday) =>
+      workday.accountIdOfChat(chat) != null || _current(workday) != null;
 }
 
 final class MeetingSelection extends Selection {
@@ -59,8 +75,14 @@ final class MeetingSelection extends Selection {
   String get key => 'meeting-${meeting.id}';
 
   @override
-  Selection refreshed(Inbox inbox) => switch (inbox.meetingWithId(meeting.id)) {
-    final current? => MeetingSelection(current),
-    null => this,
-  };
+  Selection refreshed(Workday workday) =>
+      switch (workday.meetingWithId(meeting.id)) {
+        final current? => MeetingSelection(current),
+        null => this,
+      };
+
+  @override
+  bool belongsTo(Workday workday) =>
+      workday.accountIdOfMeeting(meeting.id) != null ||
+      workday.meetingWithId(meeting.id) != null;
 }

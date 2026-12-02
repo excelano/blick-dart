@@ -11,6 +11,13 @@ import 'accounts.dart';
 import 'session.dart';
 import 'settings.dart';
 
+/// One account's presence, as the presence menu and the tray list it.
+typedef AccountPresence = ({
+  String label,
+  Presence presence,
+  bool isOutOfOffice,
+});
+
 /// Holds every signed-in account's workday: opens an [Inbox] for each
 /// signed-in session (always, in demo mode), keeps them refreshed, hands them
 /// the settings, and schedules the one morning brief across them. [run] and
@@ -97,6 +104,25 @@ class AppController extends ChangeNotifier {
     for (final session in accounts.sessions)
       if (_inboxes[session] case final inbox?) (session: session, inbox: inbox),
   ];
+
+  /// Every open account's presence while viewing all accounts and they
+  /// disagree on it or on Out of Office; empty otherwise.
+  List<AccountPresence> get mixedPresences {
+    if (!accounts.viewingAll) return const [];
+    final presences = [
+      for (final (:session, :inbox) in openInboxes)
+        (
+          label: accounts.labelFor(session.account.id) ?? '',
+          presence: inbox.currentPresence,
+          isOutOfOffice: inbox.isOutOfOffice,
+        ),
+    ];
+    final shown = {
+      for (final account in presences)
+        account.isOutOfOffice ? null : account.presence,
+    };
+    return shown.length > 1 ? presences : const [];
+  }
 
   Timer? _refreshTimer;
   Timer? _tickTimer;

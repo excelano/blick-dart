@@ -62,6 +62,7 @@ class AgendaView extends StatelessWidget {
     this.isLoading = false,
     this.failed = false,
     this.solarClock,
+    this.accountLabelFor,
   });
 
   final List<Meeting> meetings;
@@ -70,6 +71,10 @@ class AgendaView extends StatelessWidget {
   final bool isLoading;
   final bool failed;
   final SolarClock? solarClock;
+
+  /// The short name of the account a meeting belongs to, for its tag while
+  /// viewing all accounts.
+  final String? Function(Meeting meeting)? accountLabelFor;
   final void Function(Meeting meeting, MeetingResponse response) onRespond;
   final ValueChanged<Meeting> onResolveConflict;
 
@@ -140,6 +145,7 @@ class AgendaView extends StatelessWidget {
                   now: now,
                   solarClock: solarClock,
                   isPast: !meeting.end.isAfter(now),
+                  accountLabel: accountLabelFor?.call(meeting),
                   onJoin: () => onOpenMeeting(meeting),
                   onConflictTap: () => onResolveConflict(meeting),
                   onAction: (action) => _handle(meeting, action),

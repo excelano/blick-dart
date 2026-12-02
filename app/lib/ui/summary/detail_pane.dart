@@ -85,7 +85,7 @@ class PreviewScreen extends StatelessWidget {
       ),
     ),
     body: DetailContent(
-      selection: selection.refreshed(actions.controller.inbox!),
+      selection: selection.refreshed(actions.controller.workday!),
       actions: actions,
       onDone: onDone,
     ),
@@ -109,18 +109,18 @@ class DetailContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = actions.controller;
-    final inbox = controller.inbox!;
+    final workday = controller.workday!;
     final now = controller.clock.value;
     final solarClock = controller.solarClock;
     return switch (selection) {
       EmailSelection(:final email) => EmailPreview(
         email: email,
         loadContent: () => actions.loadEmail(email),
-        userAddress: inbox.currentUserMail,
+        userAddress: actions.userMailFor(email),
         now: now,
         solarClock: solarClock,
-        matchingMeeting: email.isInvite ? inbox.meetingMatching(email) : null,
-        reminder: inbox.reminders[email.id],
+        matchingMeeting: email.isInvite ? workday.meetingMatching(email) : null,
+        reminder: workday.reminders[email.id],
         onMarkUnread: () {
           actions.emailAction(context, email, EmailAction.markUnread);
           onDone();
@@ -154,7 +154,7 @@ class DetailContent extends StatelessWidget {
           onDone();
         },
         onConflictTap: () {
-          final meeting = inbox.meetingMatching(email);
+          final meeting = workday.meetingMatching(email);
           if (meeting != null) actions.resolveConflict(context, meeting);
         },
       ),
@@ -165,7 +165,7 @@ class DetailContent extends StatelessWidget {
         solarClock: solarClock,
         onReply: () => actions.replyToChat(context, chat),
         onMarkUnread: () {
-          unawaited(controller.run((inbox) => inbox.markChatUnread(chat)));
+          unawaited(controller.run((workday) => workday.markChatUnread(chat)));
           onDone();
         },
         onOpenInTeams: () => actions.openInTeams(chat),

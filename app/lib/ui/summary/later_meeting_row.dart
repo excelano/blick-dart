@@ -5,6 +5,7 @@ import 'package:blick_core/blick_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../accounts/account_tag.dart';
 import '../brand.dart';
 import 'meeting_menu.dart';
 import 'meeting_time_label.dart';
@@ -26,12 +27,16 @@ class LaterMeetingRow extends StatelessWidget {
     required this.onAction,
     this.solarClock,
     this.isPast = false,
+    this.accountLabel,
   });
 
   final Meeting meeting;
   final DateTime now;
   final SolarClock? solarClock;
   final bool isPast;
+
+  /// The owning account's short name, shown while viewing all accounts.
+  final String? accountLabel;
   final VoidCallback onJoin;
   final VoidCallback onConflictTap;
   final ValueChanged<MeetingAction> onAction;
@@ -87,6 +92,10 @@ class LaterMeetingRow extends StatelessWidget {
                             style: TextStyle(color: context.strongTextColor),
                           ),
                         ),
+                        if (accountLabel case final label?) ...[
+                          const SizedBox(width: 6),
+                          AccountTag(label: label),
+                        ],
                       ],
                     ),
                   ),

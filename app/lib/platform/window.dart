@@ -92,6 +92,7 @@ class DesktopShell with WindowListener {
     _controller.l10n,
     inboxes: _openInboxes,
     viewed: _controller.inbox,
+    mixed: _controller.mixedPresences,
     now: _controller.clock.value,
     actions: TrayActions(
       onJoin: (url) => unawaited(openBrowser(url).catchError((_) {})),

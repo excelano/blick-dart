@@ -5,6 +5,7 @@ import 'package:blick_core/blick_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../accounts/account_tag.dart';
 import 'chat_menu.dart';
 import 'menu_support.dart';
 import 'summary_theme.dart';
@@ -20,12 +21,16 @@ class ChatRow extends StatefulWidget {
     required this.onAction,
     this.solarClock,
     this.isStarred = false,
+    this.accountLabel,
   });
 
   final ChatMessage chat;
   final DateTime now;
   final SolarClock? solarClock;
   final bool isStarred;
+
+  /// The owning account's short name, shown while viewing all accounts.
+  final String? accountLabel;
   final VoidCallback onTap;
   final ValueChanged<ChatAction> onAction;
 
@@ -119,6 +124,11 @@ class _ChatRowState extends State<ChatRow> {
                                         color: context.accentColor,
                                       ),
                                     ),
+                                  ],
+                                  if (widget.accountLabel
+                                      case final label?) ...[
+                                    const SizedBox(width: 6),
+                                    AccountTag(label: label),
                                   ],
                                 ],
                               ),

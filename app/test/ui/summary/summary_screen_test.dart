@@ -5,11 +5,16 @@ import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/app.dart';
 import 'package:blick_desktop/l10n/app_localizations.dart';
 import 'package:blick_desktop/state/app_controller.dart';
+import 'package:blick_desktop/ui/accounts/account_tag.dart';
 import 'package:blick_desktop/ui/app_root.dart';
 import 'package:blick_desktop/ui/compose/composer.dart';
+import 'package:blick_desktop/ui/format.dart';
 import 'package:blick_desktop/ui/preview/email_preview.dart';
 import 'package:blick_desktop/ui/sign_in_screen.dart';
 import 'package:blick_desktop/ui/summary/detail_pane.dart';
+import 'package:blick_desktop/ui/summary/email_menu.dart';
+import 'package:blick_desktop/ui/summary/email_row.dart';
+import 'package:blick_desktop/ui/summary/later_meeting_row.dart';
 import 'package:blick_desktop/ui/summary/summary_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +29,26 @@ class ExpiringGraph extends DemoGraphApi {
   @override
   Future<Set<String>> batchMarkRead(List<String> ids) =>
       Future.error(const SignInRequired());
+}
+
+/// A demo account that records each email it marks read.
+class MarkReadGraph extends DemoGraphApi {
+  MarkReadGraph(
+    this.accountId,
+    this.marked, {
+    super.now,
+    super.domain,
+    super.second,
+  });
+
+  final String accountId;
+  final List<String> marked;
+
+  @override
+  Future<void> markEmailRead(String id) {
+    marked.add('$accountId:$id');
+    return super.markEmailRead(id);
+  }
 }
 
 final _now = DateTime(2026, 11, 24, 10);
@@ -49,6 +74,51 @@ void main() {
     await tester.pumpAndSettle();
     return controller;
   }
+
+  /// The app over northwind and tailspin, viewing all accounts unless
+  /// [viewAll] is false, which views northwind.
+  Future<AppController> pumpTwoAccounts(
+    WidgetTester tester, {
+    bool viewAll = true,
+    List<String>? marked,
+  }) async {
+    tester.view.physicalSize = const Size(1100, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = startController(
+      await loadAccounts([
+        testAccount(northwind),
+        testAccount(tailspin),
+      ], viewAll: viewAll),
+      now: _now,
+      graph: (session) => MarkReadGraph(
+        session.account.id,
+        marked ?? [],
+        now: () => _now,
+        domain: session.account.id,
+        second: session.account.id == tailspin,
+      ),
+    );
+    await tester.pumpWidget(BlickApp(home: AppRoot(controller: controller)));
+    await tester.pumpAndSettle();
+    return controller;
+  }
+
+  List<Email> shownEmails(WidgetTester tester) => [
+    for (final row in tester.widgetList<EmailRow>(find.byType(EmailRow)))
+      row.email,
+  ];
+
+  Finder rowOf(Email email) => find.byWidgetPredicate(
+    (widget) => widget is EmailRow && widget.email.id == email.id,
+  );
+
+  final starredSendersEntry = find.byWidgetPredicate(
+    (widget) =>
+        widget is ListTile &&
+        widget.title is Text &&
+        (widget.title! as Text).data == _l10n.starredSenders,
+  );
 
   Future<void> finish(WidgetTester tester, AppController controller) async {
     await tester.pump(const Duration(seconds: 10));
@@ -199,6 +269,245 @@ void main() {
     expect(find.byType(SignInScreen), findsOneWidget);
     expect(find.text(_l10n.problemSessionExpired), findsOneWidget);
     expect(controller.inbox, isNull);
+
+    await finish(tester, controller);
+  });
+
+  testWidgets("all accounts shows both accounts' mail interleaved with tags", (
+    tester,
+  ) async {
+    final controller = await pumpTwoAccounts(tester);
+    final workday = controller.workday!;
+    final shown = shownEmails(tester);
+
+    expect(
+      [for (final email in shown) email.id],
+      [for (final email in workday.summary!.emails) email.id],
+    );
+    final owners = {
+      for (final email in shown) workday.accountIdOfEmail(email.id),
+    };
+    expect(owners, {northwind, tailspin});
+    for (final email in shown) {
+      final label = controller.accounts.labelFor(
+        workday.accountIdOfEmail(email.id)!,
+      )!;
+      expect(
+        find.descendant(
+          of: rowOf(email),
+          matching: find.widgetWithText(AccountTag, label),
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(find.widgetWithText(AccountTag, 'northwind'), findsWidgets);
+    expect(find.widgetWithText(AccountTag, 'tailspin'), findsWidgets);
+
+    await finish(tester, controller);
+  });
+
+  testWidgets('one account chosen shows no tags', (tester) async {
+    final controller = await pumpTwoAccounts(tester, viewAll: false);
+
+    expect(find.byType(EmailRow), findsWidgets);
+    expect(find.byType(AccountTag), findsNothing);
+
+    await finish(tester, controller);
+  });
+
+  testWidgets('acting on a row in the merged view reaches its account', (
+    tester,
+  ) async {
+    final marked = <String>[];
+    final controller = await pumpTwoAccounts(tester, marked: marked);
+    final workday = controller.workday!;
+    final email = shownEmails(tester)
+        .firstWhere((email) => workday.accountIdOfEmail(email.id) == tailspin);
+
+    tester.widget<EmailRow>(rowOf(email)).onAction(EmailAction.markRead);
+    await tester.pumpAndSettle();
+
+    expect(marked, ['$tailspin:${email.id}']);
+
+    await finish(tester, controller);
+  });
+
+  testWidgets('switching from all to one account clears a selection from the '
+      'other account', (tester) async {
+    final controller = await pumpTwoAccounts(tester);
+    final workday = controller.workday!;
+    final fromTailspin = shownEmails(tester)
+        .firstWhere((email) => workday.accountIdOfEmail(email.id) == tailspin);
+    final pane = find.byType(DetailPane);
+    Finder paneShows(String text) =>
+        find.descendant(of: pane, matching: find.text(text));
+
+    await tester.tap(
+      find.descendant(
+        of: rowOf(fromTailspin),
+        matching: find.text(fromTailspin.subject),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(paneShows(fromTailspin.subject), findsWidgets);
+
+    await controller.accounts.view(northwind);
+    await tester.pumpAndSettle();
+    expect(paneShows(fromTailspin.subject), findsNothing);
+    expect(find.text(_l10n.selectMessage), findsOneWidget);
+
+    await finish(tester, controller);
+  });
+
+  testWidgets('switching views keeps a selection that belongs to the new '
+      'workday', (tester) async {
+    final controller = await pumpTwoAccounts(tester);
+    final meeting = controller.workday!
+        .remainingLaterToday(_now)
+        .firstWhere(
+          (meeting) =>
+              controller.workday!.accountIdOfMeeting(meeting.id) == northwind,
+        );
+    final pane = find.byType(DetailPane);
+    Finder paneShows(String text) =>
+        find.descendant(of: pane, matching: find.text(text));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is LaterMeetingRow && widget.meeting.id == meeting.id,
+        ),
+        matching: find.text(meeting.subject),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(paneShows(meeting.subject), findsOneWidget);
+
+    await controller.accounts.view(northwind);
+    await tester.pumpAndSettle();
+    expect(paneShows(meeting.subject), findsOneWidget);
+
+    await controller.accounts.viewAll();
+    await tester.pumpAndSettle();
+    expect(paneShows(meeting.subject), findsOneWidget);
+
+    await controller.accounts.view(tailspin);
+    await tester.pumpAndSettle();
+    expect(paneShows(meeting.subject), findsNothing);
+
+    await finish(tester, controller);
+  });
+
+  testWidgets('presence reads Mixed when accounts disagree and lists each', (
+    tester,
+  ) async {
+    final controller = await pumpTwoAccounts(tester);
+    Inbox inboxOf(String id) => controller.inboxFor(id)!;
+    String presenceTooltip(Presence presence) =>
+        _l10n.presenceTooltip(presenceLabel(_l10n, presence));
+
+    await inboxOf(tailspin).setPresence(Presence.busy);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byTooltip(_l10n.presenceTooltip(_l10n.presenceMixed)),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byTooltip(_l10n.presenceTooltip(_l10n.presenceMixed)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(_l10n.presenceMixed), findsOneWidget);
+    expect(
+      find.text(_l10n.presenceForAccount('northwind', _l10n.presenceAvailable)),
+      findsOneWidget,
+    );
+    expect(
+      find.text(_l10n.presenceForAccount('tailspin', _l10n.presenceBusy)),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(_l10n.presenceDoNotDisturb));
+    await tester.pumpAndSettle();
+
+    expect(inboxOf(northwind).currentPresence, Presence.doNotDisturb);
+    expect(inboxOf(tailspin).currentPresence, Presence.doNotDisturb);
+    expect(
+      find.byTooltip(presenceTooltip(Presence.doNotDisturb)),
+      findsOneWidget,
+    );
+
+    await controller.accounts.view(northwind);
+    await inboxOf(tailspin).setPresence(Presence.busy);
+    await tester.pumpAndSettle();
+    expect(
+      find.byTooltip(presenceTooltip(Presence.doNotDisturb)),
+      findsOneWidget,
+    );
+
+    await finish(tester, controller);
+  });
+
+  testWidgets('Settings while viewing all lists every starred sender tagged '
+      'and leaves out working hours', (tester) async {
+    final controller = await pumpTwoAccounts(tester);
+    await controller
+        .inboxFor(northwind)!
+        .starSender(displayName: 'Grace', address: 'grace@example.com');
+    await controller
+        .inboxFor(tailspin)!
+        .starSender(displayName: 'Grace', address: 'grace@example.com');
+    await controller
+        .inboxFor(tailspin)!
+        .starSender(displayName: 'Ada', address: 'ada@example.com');
+
+    await tester.tap(find.byTooltip(_l10n.settings));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Your Outlook working hours'), findsNothing);
+    await tester.tap(starredSendersEntry);
+    await tester.pumpAndSettle();
+
+    Finder tileOf(String name) => find.widgetWithText(ListTile, name);
+    Finder tagIn(String name, String label) => find.descendant(
+      of: tileOf(name),
+      matching: find.widgetWithText(AccountTag, label),
+    );
+    expect(tagIn('Grace', 'northwind'), findsOneWidget);
+    expect(tagIn('Grace', 'tailspin'), findsOneWidget);
+    expect(tagIn('Ada', 'northwind'), findsNothing);
+    expect(tagIn('Ada', 'tailspin'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, _l10n.senderName),
+      'Lin',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, _l10n.senderAddress),
+      'lin@example.com',
+    );
+    await tester.tap(find.text(_l10n.add));
+    await tester.pumpAndSettle();
+    expect(tagIn('Lin', 'northwind'), findsOneWidget);
+    expect(tagIn('Lin', 'tailspin'), findsOneWidget);
+
+    await finish(tester, controller);
+  });
+
+  testWidgets('Settings for one account shows its starred senders untagged', (
+    tester,
+  ) async {
+    final controller = await pumpTwoAccounts(tester, viewAll: false);
+    await controller
+        .inboxFor(northwind)!
+        .starSender(displayName: 'Grace', address: 'grace@example.com');
+
+    await tester.tap(find.byTooltip(_l10n.settings));
+    await tester.pumpAndSettle();
+    await tester.tap(starredSendersEntry);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Grace'), findsOneWidget);
+    expect(find.byType(AccountTag), findsNothing);
 
     await finish(tester, controller);
   });

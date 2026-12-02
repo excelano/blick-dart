@@ -5,6 +5,7 @@ import 'package:blick_core/blick_core.dart';
 
 import '../l10n/app_localizations.dart';
 import '../platform/tray.dart';
+import 'app_controller.dart';
 import '../ui/format.dart';
 
 class TrayActions {
@@ -36,11 +37,13 @@ String trayTooltip(AppLocalizations l10n, Iterable<Inbox> inboxes) =>
     );
 
 /// The presence submenu reads the [viewed] inbox, or the first of [inboxes]
-/// while the viewed account is signed out.
+/// while the viewed account is signed out; with [mixed] presences it reads
+/// Mixed and lists each account's.
 List<TrayMenuItem> trayMenu(
   AppLocalizations l10n, {
   required Iterable<Inbox> inboxes,
   required Inbox? viewed,
+  List<AccountPresence> mixed = const [],
   required DateTime now,
   required TrayActions actions,
 }) {
@@ -78,15 +81,31 @@ List<TrayMenuItem> trayMenu(
       label: l10n.trayPresence,
       enabled: shown != null,
       children: [
+        if (mixed.isNotEmpty) ...[
+          TrayMenuItem(label: l10n.presenceMixed, enabled: false),
+          for (final account in mixed)
+            TrayMenuItem(
+              label: l10n.presenceForAccount(
+                account.label,
+                presenceStateLabel(
+                  l10n,
+                  account.presence,
+                  isOutOfOffice: account.isOutOfOffice,
+                ),
+              ),
+              enabled: false,
+            ),
+          const TrayMenuItem.separator(),
+        ],
         for (final state in Presence.settableStates)
           TrayMenuItem(
             label: presenceLabel(l10n, state),
-            checked: !outOfOffice && presence == state,
+            checked: mixed.isEmpty && !outOfOffice && presence == state,
             onTap: () => actions.onPresence(state),
           ),
         TrayMenuItem(
           label: l10n.outOfOffice,
-          checked: outOfOffice,
+          checked: mixed.isEmpty && outOfOffice,
           onTap: actions.onOutOfOffice,
         ),
         const TrayMenuItem.separator(),

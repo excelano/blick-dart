@@ -5,6 +5,7 @@ import 'package:blick_core/blick_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../accounts/account_tag.dart';
 import '../brand.dart';
 import '../format.dart';
 import 'meeting_menu.dart';
@@ -27,11 +28,15 @@ class MeetingCard extends StatelessWidget {
     required this.onConflictTap,
     required this.onAction,
     this.solarClock,
+    this.accountLabel,
   });
 
   final Meeting meeting;
   final DateTime now;
   final SolarClock? solarClock;
+
+  /// The owning account's short name, shown while viewing all accounts.
+  final String? accountLabel;
   final VoidCallback onJoin;
   final ValueChanged<MeetingResponse> onRsvp;
   final VoidCallback onConflictTap;
@@ -109,6 +114,7 @@ class MeetingCard extends StatelessWidget {
                             const SizedBox(height: 4),
                             Wrap(
                               spacing: 12,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Text(
                                   meetingCountdown(
@@ -130,6 +136,8 @@ class MeetingCard extends StatelessWidget {
                                       color: context.mutedColor,
                                     ),
                                   ),
+                                if (accountLabel case final label?)
+                                  AccountTag(label: label),
                               ],
                             ),
                           ],

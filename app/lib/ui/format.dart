@@ -59,6 +59,13 @@ String presenceLabel(AppLocalizations l10n, Presence presence) =>
       Presence.unknown => l10n.presenceUnknown,
     };
 
+/// The presence as a menu names it, Out of Office taking precedence.
+String presenceStateLabel(
+  AppLocalizations l10n,
+  Presence presence, {
+  required bool isOutOfOffice,
+}) => isOutOfOffice ? l10n.outOfOffice : presenceLabel(l10n, presence);
+
 String reminderPresetTitle(AppLocalizations l10n, ReminderPreset preset) =>
     switch (preset) {
       ReminderPreset.inOneHour => l10n.reminderInOneHour,

@@ -27,6 +27,15 @@ final class MenuAction<T> extends MenuEntry<T> {
   final Color? iconColor;
 }
 
+/// A line of information in a menu, not a choice.
+final class MenuNote<T> extends MenuEntry<T> {
+  const MenuNote({required this.label, this.icon, this.iconColor});
+
+  final String label;
+  final IconData? icon;
+  final Color? iconColor;
+}
+
 final class MenuSeparator<T> extends MenuEntry<T> {
   const MenuSeparator();
 }
@@ -55,6 +64,20 @@ List<PopupMenuEntry<T>> _popupEntries<T>(
     for (final entry in tidyMenu(entries))
       switch (entry) {
         MenuSeparator<T>() => const PopupMenuDivider(),
+        MenuNote<T>(:final label, :final icon, :final iconColor) =>
+          PopupMenuItem<T>(
+            enabled: false,
+            height: 32,
+            child: Row(
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 18, color: iconColor ?? context.mutedColor),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(child: Text(label)),
+              ],
+            ),
+          ),
         MenuAction<T>() => PopupMenuItem<T>(
           value: entry.value,
           height: 36,

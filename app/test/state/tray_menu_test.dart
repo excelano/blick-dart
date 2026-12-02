@@ -4,6 +4,7 @@
 import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/l10n/app_localizations.dart';
 import 'package:blick_desktop/platform/tray.dart';
+import 'package:blick_desktop/state/app_controller.dart';
 import 'package:blick_desktop/state/tray_menu.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -189,5 +190,40 @@ void main() {
 
     expect(presence.enabled, isTrue);
     expect(presence.children[6].checked, isTrue);
+  });
+
+  test('the tray reads Mixed when accounts disagree', () async {
+    final first = await refreshedInbox();
+    final second = await refreshedInbox(second: true);
+    await second.setPresence(Presence.busy);
+    List<TrayMenuItem> presenceMenu(List<AccountPresence> mixed) => trayMenu(
+      l10n,
+      inboxes: [first, second],
+      viewed: null,
+      mixed: mixed,
+      now: now,
+      actions: actions,
+    )[3].children;
+
+    final presence = presenceMenu([
+      (label: 'northwind', presence: Presence.available, isOutOfOffice: false),
+      (label: 'tailspin', presence: Presence.busy, isOutOfOffice: false),
+    ]);
+
+    expect(labels(presence).take(4), [
+      l10n.presenceMixed,
+      l10n.presenceForAccount('northwind', l10n.presenceAvailable),
+      l10n.presenceForAccount('tailspin', l10n.presenceBusy),
+      '',
+    ]);
+    expect(
+      [for (final item in presence.take(3)) item.enabled],
+      [false, false, false],
+    );
+    expect(presence.where((item) => item.checked == true), isEmpty);
+    presence[5].onTap!();
+    expect(presences.last, Presence.busy);
+
+    expect(labels(presenceMenu(const [])).first, l10n.presenceAvailable);
   });
 }
