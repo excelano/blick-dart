@@ -366,8 +366,6 @@ abstract class _InboxCore {
 
   int get remainingMeetingCount => _meetings.todayCount;
 
-  String get userMailDomain => _graph.userMailDomain;
-
   /// An inbox is one account's own, so it owns no ids of other accounts.
   String? accountIdOfEmail(String emailId) => null;
 
