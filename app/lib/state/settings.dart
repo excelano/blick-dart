@@ -52,6 +52,10 @@ class Settings extends ChangeNotifier {
   bool get showAllEmails => _bool('showAllEmails', false);
   set showAllEmails(bool value) => _set('showAllEmails', value);
 
+  /// The account the last new message or meeting went from.
+  String? get lastSenderAccount => _store.getString(_key('lastSenderAccount'));
+  set lastSenderAccount(String? value) => _set('lastSenderAccount', value);
+
   String _key(String name) => 'blick.$name';
 
   String _string(String name, String fallback) =>

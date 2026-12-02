@@ -109,6 +109,70 @@ void main() {
       expect(created?.end, DateTime(2026, 11, 26, 11));
     });
 
+    testWidgets('offers a sender, reloads free/busy on a switch, sends it', (
+      tester,
+    ) async {
+      final loads = <List<String>>[];
+      final chosen = <String>[];
+      NewMeetingRequest? created;
+      await pumpScreen(
+        tester,
+        NewMeetingForm(
+          now: _now,
+          currentUserMail: 'me@example.com',
+          suggestions: const [],
+          senders: const [
+            (id: 'northwind', label: 'Northwind'),
+            (id: 'tailspin', label: 'Tailspin'),
+          ],
+          initialSender: 'northwind',
+          onSenderChanged: chosen.add,
+          loadAvailability: (attendees, start, end) async {
+            loads.add(attendees);
+            return {};
+          },
+          onCreate: (request) async => created = request,
+          onClose: () {},
+        ),
+      );
+      expect(find.text('From'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Sync');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Attendees'),
+        'ann@example.com',
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(loads, hasLength(1));
+
+      await tester.tap(find.text('Northwind'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tailspin').last);
+      await tester.pumpAndSettle();
+      expect(chosen, ['tailspin']);
+      expect(loads, hasLength(2));
+
+      await tester.tap(find.text('Send'));
+      await tester.pump();
+      expect(created?.sender, 'tailspin');
+    });
+
+    testWidgets('offers no sender with one account', (tester) async {
+      await pumpScreen(
+        tester,
+        NewMeetingForm(
+          now: _now,
+          currentUserMail: 'me@example.com',
+          suggestions: const [],
+          senders: const [(id: 'northwind', label: 'Northwind')],
+          initialSender: 'northwind',
+          loadAvailability: (_, _, _) async => {},
+          onCreate: (_) async {},
+          onClose: () {},
+        ),
+      );
+      expect(find.text('From'), findsNothing);
+    });
+
     testWidgets('refuses an address that is not valid', (tester) async {
       await pumpScreen(
         tester,

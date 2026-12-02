@@ -44,6 +44,9 @@ final class EmailToChat extends ComposerIntent {
   final String emailId;
 }
 
+/// An account a new message or meeting can go from.
+typedef SenderAccount = ({String id, String label});
+
 /// What the composer says about the message being replied to or forwarded.
 class ComposerContext {
   const ComposerContext({
@@ -68,6 +71,7 @@ class ComposerContext {
 /// reply, whose recipient is the thread. For [EmailToChat], [to] holds the
 /// sender and [body] already starts with the one-line `Re: <subject>`
 /// reference. [cc], [bcc], [subject] and [attachments] are empty for chat.
+/// [sender] is the account a new message goes from.
 class ComposerResult {
   const ComposerResult({
     required this.mode,
@@ -78,6 +82,7 @@ class ComposerResult {
     required this.subject,
     required this.body,
     required this.attachments,
+    this.sender,
   });
 
   final ComposerMode mode;
@@ -88,6 +93,7 @@ class ComposerResult {
   final String subject;
   final String body;
   final List<OutgoingAttachment> attachments;
+  final String? sender;
 }
 
 /// The one composer for every outgoing message. Needs a bounded height: the
@@ -104,6 +110,9 @@ class Composer extends StatefulWidget {
     this.suggestions = const [],
     this.userDomain,
     this.attachmentPicker,
+    this.senders,
+    this.initialSender,
+    this.onSenderChanged,
   });
 
   final ComposerIntent intent;
@@ -117,6 +126,12 @@ class Composer extends StatefulWidget {
 
   /// Defaults to the system file dialog.
   final AttachmentPicker? attachmentPicker;
+
+  /// The accounts a new message can go from; with two or more the composer
+  /// offers a choice, starting at [initialSender].
+  final List<SenderAccount>? senders;
+  final String? initialSender;
+  final ValueChanged<String>? onSenderChanged;
 
   @override
   State<Composer> createState() => _ComposerState();
@@ -132,6 +147,7 @@ class _ComposerState extends State<Composer> {
     NewMessage() || ReplyChat() => ComposerMode.chat,
     _ => ComposerMode.email,
   };
+  late String? _sender = widget.initialSender;
   final _attachments = <OutgoingAttachment>[];
   bool _showCcBcc = false;
   bool _isSending = false;
@@ -141,6 +157,8 @@ class _ComposerState extends State<Composer> {
   bool get _isReply => _intent is ReplyEmail || _intent is ReplyChat;
   bool get _isForward => _intent is Forward;
   bool get _showToggle => _intent is NewMessage || _intent is ReplyEmail;
+  bool get _offersSender =>
+      _intent is NewMessage && (widget.senders?.length ?? 0) > 1;
   bool get _emailFieldsShown =>
       _intent is NewMessage && _mode == ComposerMode.email;
   bool get _attachmentsAllowed => _isForward || _mode == ComposerMode.email;
@@ -299,7 +317,14 @@ class _ComposerState extends State<Composer> {
       subject: _emailFieldsShown ? _subject.text.trim() : '',
       body: body,
       attachments: attachments,
+      sender: _sender,
     );
+  }
+
+  void _chooseSender(String? id) {
+    if (id == null || id == _sender) return;
+    setState(() => _sender = id);
+    widget.onSenderChanged?.call(id);
   }
 
   @override
@@ -348,6 +373,7 @@ class _ComposerState extends State<Composer> {
           ),
           divider,
         ],
+        if (_offersSender) ...[_senderField(context, l10n, enabled), divider],
         ..._fields(context, l10n, enabled, divider),
         if (notice != null)
           Padding(
@@ -447,6 +473,36 @@ class _ComposerState extends State<Composer> {
       ),
     );
   }
+
+  Widget _senderField(
+    BuildContext context,
+    AppLocalizations l10n,
+    bool enabled,
+  ) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    child: Row(
+      children: [
+        Text(
+          l10n.fromAccount,
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: context.mutedColor),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: DropdownButton<String>(
+            value: _sender,
+            isExpanded: true,
+            underline: const SizedBox.shrink(),
+            items: [
+              for (final sender in widget.senders!)
+                DropdownMenuItem(value: sender.id, child: Text(sender.label)),
+            ],
+            onChanged: enabled ? _chooseSender : null,
+          ),
+        ),
+      ],
+    ),
+  );
 
   List<Widget> _fields(
     BuildContext context,

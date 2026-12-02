@@ -20,6 +20,7 @@ void main() {
     expect(s.bogenzeitLatitude, isNull);
     expect(s.bogenzeitLongitude, isNull);
     expect(s.showAllEmails, false);
+    expect(s.lastSenderAccount, isNull);
   });
 
   test('every key round-trips through a new Settings on the same store', () {
@@ -36,7 +37,8 @@ void main() {
       ..useBogenzeit = true
       ..bogenzeitLatitude = 52.5
       ..bogenzeitLongitude = -13.4
-      ..showAllEmails = true;
+      ..showAllEmails = true
+      ..lastSenderAccount = 'tailspin.example';
     final s = Settings(store);
     expect(s.meetingReminders, true);
     expect(s.newEmailNudge, NudgeScope.everyone);
@@ -50,6 +52,8 @@ void main() {
     expect(s.bogenzeitLatitude, 52.5);
     expect(s.bogenzeitLongitude, -13.4);
     expect(s.showAllEmails, true);
+    expect(s.lastSenderAccount, 'tailspin.example');
+    expect(store.getString('blick.lastSenderAccount'), 'tailspin.example');
   });
 
   test('clearing a coordinate removes it', () {

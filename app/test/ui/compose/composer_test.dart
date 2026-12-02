@@ -27,6 +27,8 @@ void main() {
     List<AddressBookEntry> suggestions = const [],
     String? userDomain = 'example.com',
     AttachmentPicker? picker,
+    List<({String id, String label})>? senders,
+    ValueChanged<String>? onSenderChanged,
   }) => SizedBox(
     height: 700,
     child: Composer(
@@ -34,6 +36,9 @@ void main() {
       context: context,
       suggestions: suggestions,
       userDomain: userDomain,
+      senders: senders,
+      initialSender: senders?.first.id,
+      onSenderChanged: onSenderChanged,
       onSend: (result) => onSend(result),
       onClose: () {},
       attachmentPicker: picker,
@@ -56,6 +61,63 @@ void main() {
   }
 
   final body = find.byKey(const ValueKey('body'));
+
+  const twoSenders = [
+    (id: 'northwind', label: 'Northwind'),
+    (id: 'tailspin', label: 'Tailspin'),
+  ];
+
+  group('sender', () {
+    testWidgets('the composer offers a sender only in the merged view', (
+      tester,
+    ) async {
+      await pumpWidget(tester, composer());
+      expect(find.text('From'), findsNothing);
+
+      await pumpWidget(tester, composer(senders: [twoSenders.first]));
+      expect(find.text('From'), findsNothing);
+
+      await pumpWidget(
+        tester,
+        composer(intent: const ReplyEmail('e1'), senders: twoSenders),
+      );
+      expect(find.text('From'), findsNothing);
+
+      await pumpWidget(tester, composer(senders: twoSenders));
+      expect(find.text('From'), findsOneWidget);
+      expect(find.text('Northwind'), findsOneWidget);
+    });
+
+    testWidgets('the chosen sender is announced and sent with the result', (
+      tester,
+    ) async {
+      final chosen = <String>[];
+      await pumpWidget(
+        tester,
+        composer(senders: twoSenders, onSenderChanged: chosen.add),
+      );
+      await tester.tap(find.text('Northwind'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tailspin').last);
+      await tester.pumpAndSettle();
+      expect(chosen, ['tailspin']);
+
+      await type(tester, field('To'), 'ada@example.com');
+      await type(tester, body, 'hello');
+      await tapSend(tester);
+      expect(sent.single.sender, 'tailspin');
+    });
+
+    testWidgets('without a choice the result carries the given sender', (
+      tester,
+    ) async {
+      await pumpWidget(tester, composer(senders: [twoSenders.last]));
+      await type(tester, field('To'), 'ada@example.com');
+      await type(tester, body, 'hello');
+      await tapSend(tester);
+      expect(sent.single.sender, 'tailspin');
+    });
+  });
 
   group('new message', () {
     testWidgets('opens in chat mode without subject, cc or attachments', (

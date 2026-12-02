@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../brand.dart';
+import '../compose/composer.dart' show SenderAccount;
 import '../summary/summary_theme.dart';
 import 'availability_list.dart';
 
@@ -18,7 +19,8 @@ const _workdayEndHour = 18;
 const _availabilityDebounce = Duration(milliseconds: 500);
 const _defaultLength = Duration(minutes: 30);
 
-/// A meeting to create. It always carries a Teams link.
+/// A meeting to create, from the account [sender]. It always carries a
+/// Teams link.
 class NewMeetingRequest {
   const NewMeetingRequest({
     required this.subject,
@@ -26,6 +28,7 @@ class NewMeetingRequest {
     required this.start,
     required this.end,
     required this.attendees,
+    this.sender,
   });
 
   final String subject;
@@ -33,6 +36,7 @@ class NewMeetingRequest {
   final DateTime start;
   final DateTime end;
   final List<String> attendees;
+  final String? sender;
 }
 
 /// The first half-hour boundary at or after [time].
@@ -57,6 +61,9 @@ class NewMeetingForm extends StatefulWidget {
     required this.loadAvailability,
     required this.onCreate,
     required this.onClose,
+    this.senders,
+    this.initialSender,
+    this.onSenderChanged,
   });
 
   final DateTime now;
@@ -74,6 +81,15 @@ class NewMeetingForm extends StatefulWidget {
   final Future<void> Function(NewMeetingRequest request) onCreate;
   final VoidCallback onClose;
 
+  /// The accounts the meeting can go from; with two or more the form offers
+  /// a choice, starting at [initialSender].
+  final List<SenderAccount>? senders;
+  final String? initialSender;
+
+  /// Called on a new choice before the form reloads free/busy, so that
+  /// [loadAvailability] answers for the new sender.
+  final ValueChanged<String>? onSenderChanged;
+
   @override
   State<NewMeetingForm> createState() => _NewMeetingFormState();
 }
@@ -87,6 +103,7 @@ class _NewMeetingFormState extends State<NewMeetingForm> {
   late final _now = wallClockOf(widget.now);
   late DateTime _start = nextHalfHour(_now);
   late DateTime _end = _start.add(_defaultLength);
+  late String? _sender = widget.initialSender;
   Map<String, FreeBusy> _schedules = {};
   List<String> _loadedFor = [];
   Timer? _availabilityTimer;
@@ -117,6 +134,8 @@ class _NewMeetingFormState extends State<NewMeetingForm> {
   ({List<String> valid, List<String> invalid}) get _parsed =>
       EmailAddressValidation.parseList(_attendees.text);
 
+  bool get _offersSender => (widget.senders?.length ?? 0) > 1;
+
   bool get _canSend =>
       !_sending &&
       _subject.text.trim().isNotEmpty &&
@@ -143,6 +162,16 @@ class _NewMeetingFormState extends State<NewMeetingForm> {
       _availabilityDebounce,
       () => _loadAvailability(attendees, generation),
     );
+  }
+
+  void _chooseSender(String? id) {
+    if (id == null || id == _sender) return;
+    setState(() => _sender = id);
+    widget.onSenderChanged?.call(id);
+    final attendees = _parsed.valid;
+    if (attendees.isEmpty) return;
+    _availabilityTimer?.cancel();
+    unawaited(_loadAvailability(attendees, ++_availabilityGeneration));
   }
 
   bool _sameAddresses(List<String> a, List<String> b) =>
@@ -278,6 +307,7 @@ class _NewMeetingFormState extends State<NewMeetingForm> {
           start: _start,
           end: _end,
           attendees: _parsed.valid,
+          sender: _sender,
         ),
       );
       widget.onClose();
@@ -350,6 +380,21 @@ class _NewMeetingFormState extends State<NewMeetingForm> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (_offersSender) ...[
+                DropdownButtonFormField<String>(
+                  initialValue: _sender,
+                  decoration: InputDecoration(labelText: l10n.fromAccount),
+                  items: [
+                    for (final sender in widget.senders!)
+                      DropdownMenuItem(
+                        value: sender.id,
+                        child: Text(sender.label),
+                      ),
+                  ],
+                  onChanged: _sending ? null : _chooseSender,
+                ),
+                const SizedBox(height: 16),
+              ],
               TextField(
                 controller: _subject,
                 enabled: !_sending,

@@ -52,6 +52,7 @@
   },
   "accountSignedOut": "Signed out",
   "allAccounts": "All accounts",
+  "fromAccount": "From",
   "moreActions": "More actions",
   "meetingWithOrganizer": "with {organizer}",
   "@meetingWithOrganizer": {

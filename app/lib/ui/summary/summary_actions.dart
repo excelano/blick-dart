@@ -48,13 +48,14 @@ class SummaryActions {
       ? null
       : controller.accounts.labelFor(accountId);
 
+  /// The open inbox of the account [accountId], or the workday shown when
+  /// there is none.
+  Workday _workdayOf(String? accountId) =>
+      (accountId == null ? null : controller.inboxFor(accountId)) ?? _workday;
+
   /// The user's address in the account that holds [email].
-  String userMailFor(Email email) {
-    final owner = _workday.accountIdOfEmail(email.id);
-    return (owner == null ? null : controller.inboxFor(owner))
-            ?.currentUserMail ??
-        _workday.currentUserMail;
-  }
+  String userMailFor(Email email) =>
+      _workdayOf(_workday.accountIdOfEmail(email.id)).currentUserMail;
 
   /// The tags of the accounts that star each address, while viewing all
   /// accounts.
@@ -71,16 +72,38 @@ class SummaryActions {
     return tags;
   }
 
-  /// Runs on the account a new message or meeting goes from: the viewed one,
-  /// or the first open one while viewing all accounts.
-  Future<T> _guardSender<T>(Future<T> Function(Inbox inbox) action) =>
-      controller.guardInbox(
-        (controller.accounts.viewed ??
-                controller.openInboxes.firstOrNull?.session)
-            ?.account
-            .id,
-        action,
-      );
+  /// The accounts a new message or meeting can go from: every open one
+  /// while viewing all accounts, else the viewed one.
+  List<SenderAccount> get _senders => [
+    for (final (:session, inbox: _) in controller.openInboxes)
+      if (_viewingAll || identical(session, controller.accounts.viewed))
+        (
+          id: session.account.id,
+          label:
+              controller.accounts.labelFor(session.account.id) ??
+              session.account.address,
+        ),
+  ];
+
+  /// The last account a new message or meeting went from while it is one of
+  /// [senders], else the first.
+  String? _defaultSender(List<SenderAccount> senders) {
+    final last = controller.settings.lastSenderAccount;
+    return senders.any((sender) => sender.id == last)
+        ? last
+        : senders.firstOrNull?.id;
+  }
+
+  /// Runs [action] on the account [sender], and remembers it once sent.
+  Future<void> _sendFrom(
+    String? sender,
+    Future<void> Function(Inbox inbox) action,
+  ) async {
+    await controller.guardInbox(sender, action);
+    if (sender != null && sender != controller.settings.lastSenderAccount) {
+      controller.settings.lastSenderAccount = sender;
+    }
+  }
 
   // Navigation
 
@@ -116,33 +139,52 @@ class SummaryActions {
     BuildContext context, {
     ComposerIntent intent = const NewMessage(),
     ComposerContext composerContext = const ComposerContext(),
-  }) => unawaited(
-    pushScreen<void>(
-      context,
-      guardPop: true,
-      (context) => Scaffold(
-        body: SafeArea(
-          child: Composer(
-            intent: intent,
-            context: composerContext,
-            suggestions: _workday.recipientSuggestions(),
-            userDomain: _workday.currentUserDomain,
-            onClose: () => Navigator.of(context).pop(),
-            onSend: (result) async {
-              await _send(result);
-              if (context.mounted) Navigator.of(context).pop();
-            },
-          ),
+  }) {
+    final senders = intent is NewMessage ? _senders : const <SenderAccount>[];
+    var sender = _defaultSender(senders);
+    unawaited(
+      pushScreen<void>(
+        context,
+        guardPop: true,
+        (context) => StatefulBuilder(
+          builder: (context, setState) {
+            final source = _workdayOf(switch (intent) {
+              NewMessage() => sender,
+              ReplyEmail(:final emailId) ||
+              Forward(:final emailId) => _workday.accountIdOfEmail(emailId),
+              _ => null,
+            });
+            return Scaffold(
+              body: SafeArea(
+                child: Composer(
+                  intent: intent,
+                  context: composerContext,
+                  suggestions: source.recipientSuggestions(),
+                  userDomain: source.currentUserDomain,
+                  senders: senders,
+                  initialSender: sender,
+                  onSenderChanged: (id) => setState(() => sender = id),
+                  onClose: () => Navigator.of(context).pop(),
+                  onSend: (result) async {
+                    await _send(result);
+                    if (context.mounted) Navigator.of(context).pop();
+                  },
+                ),
+              ),
+            );
+          },
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Future<void> _send(ComposerResult result) => switch (result.intent) {
-    NewMessage() when result.mode == ComposerMode.chat => _guardSender(
+    NewMessage() when result.mode == ComposerMode.chat => _sendFrom(
+      result.sender,
       (inbox) => inbox.startChat(result.to, result.body),
     ),
-    NewMessage() => _guardSender(
+    NewMessage() => _sendFrom(
+      result.sender,
       (inbox) => inbox.sendNewEmail(
         subject: result.subject,
         body: result.body,
@@ -259,30 +301,46 @@ class SummaryActions {
     pushScreen<void>(context, (context) => _AgendaScreen(actions: this)),
   );
 
-  void openNewMeeting(BuildContext context) => unawaited(
-    pushScreen<void>(
-      context,
-      (context) => NewMeetingForm(
-        now: controller.clock.value,
-        currentUserMail: _workday.currentUserMail,
-        suggestions: _workday.recipientSuggestions(),
-        loadAvailability: (attendees, start, end) => _guardSender(
-          (inbox) => inbox.freeBusy(attendees, start: start, end: end),
+  void openNewMeeting(BuildContext context) {
+    final senders = _senders;
+    var sender = _defaultSender(senders);
+    unawaited(
+      pushScreen<void>(
+        context,
+        (context) => StatefulBuilder(
+          builder: (context, setState) {
+            final source = _workdayOf(sender);
+            return NewMeetingForm(
+              now: controller.clock.value,
+              currentUserMail: source.currentUserMail,
+              suggestions: source.recipientSuggestions(),
+              senders: senders,
+              initialSender: sender,
+              onSenderChanged: (id) => setState(() => sender = id),
+              loadAvailability: (attendees, start, end) =>
+                  controller.guardInbox(
+                    sender,
+                    (inbox) =>
+                        inbox.freeBusy(attendees, start: start, end: end),
+                  ),
+              onCreate: (request) => _sendFrom(
+                request.sender,
+                (inbox) => inbox.scheduleMeeting(
+                  subject: request.subject,
+                  notes: request.notes,
+                  start: request.start,
+                  end: request.end,
+                  attendees: request.attendees,
+                  teams: true,
+                ),
+              ),
+              onClose: () => Navigator.of(context).pop(),
+            );
+          },
         ),
-        onCreate: (request) => _guardSender(
-          (inbox) => inbox.scheduleMeeting(
-            subject: request.subject,
-            notes: request.notes,
-            start: request.start,
-            end: request.end,
-            attendees: request.attendees,
-            teams: true,
-          ),
-        ),
-        onClose: () => Navigator.of(context).pop(),
       ),
-    ),
-  );
+    );
+  }
 
   void openEmailList(BuildContext context) => unawaited(
     pushScreen<void>(
