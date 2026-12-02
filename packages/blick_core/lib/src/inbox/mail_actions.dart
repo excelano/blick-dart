@@ -239,6 +239,8 @@ mixin _MailActions on _InboxCore {
     _changed();
   }
 
+  Future<void> unstarSenderOf(Email email) => unstar(email.fromAddress);
+
   // Email reminders
 
   /// Schedules a reminder of [email] at [date], replacing any earlier one.

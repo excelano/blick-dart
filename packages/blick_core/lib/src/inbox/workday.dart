@@ -111,6 +111,9 @@ abstract interface class Workday {
 
   Future<void> star(Email email);
 
+  /// Unstars [email]'s sender in the account that holds [email].
+  Future<void> unstarSenderOf(Email email);
+
   Future<void> remind(Email email, DateTime date);
 
   Future<void> cancelReminder(String emailId);

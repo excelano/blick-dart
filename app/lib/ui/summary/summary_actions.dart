@@ -48,10 +48,14 @@ class SummaryActions {
       ? null
       : controller.accounts.labelFor(accountId);
 
-  /// The open inbox of the account [accountId], or the workday shown when
-  /// there is none.
-  Workday _workdayOf(String? accountId) =>
-      (accountId == null ? null : controller.inboxFor(accountId)) ?? _workday;
+  /// The open inbox of the account that holds the email [emailId]; null
+  /// when no open account does, so no other account's identity shows in its
+  /// place.
+  Workday? _ownerOfEmail(String emailId) =>
+      switch (controller.ownerOfEmail(emailId)) {
+        final owner? => controller.inboxFor(owner),
+        null => null,
+      };
 
   /// The workday of the account [sender] a new message or meeting goes from;
   /// null when that account is not open, so no other account's identity
@@ -59,9 +63,10 @@ class SummaryActions {
   Workday? _senderWorkday(String? sender) =>
       sender == null ? _workday : controller.inboxFor(sender);
 
-  /// The user's address in the account that holds [email].
+  /// The user's address in the account that holds [email]; empty when no
+  /// open account does.
   String userMailFor(Email email) =>
-      _workdayOf(_workday.accountIdOfEmail(email.id)).currentUserMail;
+      _ownerOfEmail(email.id)?.currentUserMail ?? '';
 
   /// The tags of the accounts that star each address, while viewing all
   /// accounts.
@@ -156,8 +161,8 @@ class SummaryActions {
           builder: (context, setState) {
             final source = switch (intent) {
               NewMessage() => _senderWorkday(sender),
-              ReplyEmail(:final emailId) || Forward(:final emailId) =>
-                _workdayOf(_workday.accountIdOfEmail(emailId)),
+              ReplyEmail(:final emailId) ||
+              Forward(:final emailId) => _ownerOfEmail(emailId),
               _ => _workday,
             };
             return Scaffold(
@@ -506,7 +511,7 @@ class SummaryActions {
       case EmailAction.starSender:
         unawaited(_run((workday) => workday.star(email)));
       case EmailAction.unstarSender:
-        unawaited(_run((workday) => workday.unstar(email.fromAddress)));
+        unawaited(_run((workday) => workday.unstarSenderOf(email)));
       case EmailAction.archive:
         onDisposed?.call();
         unawaited(_run((workday) => workday.archiveEmail(email)));
@@ -595,15 +600,22 @@ class SummaryActions {
       unawaited(_run((workday) => workday.markTodayUnread()));
 
   /// Fetches the body for the preview, and marks the message read once the
-  /// body is there, so a failed load leaves it unread.
+  /// body is there, so a failed load leaves it unread. The read goes to the
+  /// account that held the message when it opened, whatever is viewed by
+  /// then.
   Future<EmailContent> loadEmail(Email email) async {
+    final owner = controller.ownerOfEmail(email.id);
     final content = await controller.guard(
       (workday) => workday.fetchEmailContent(email.id),
       byUser: false,
     );
     if (!email.isRead) {
       unawaited(
-        controller.run((workday) => workday.markRead(email.id), byUser: false),
+        controller.runInbox(
+          owner,
+          (inbox) => inbox.markRead(email.id),
+          byUser: false,
+        ),
       );
     }
     return content;
@@ -677,16 +689,19 @@ class SummaryActions {
     _ => Future.sync(() => chatAction(context, chat, action)),
   };
 
-  /// Fetches the chat's thread for the preview, and marks the chat read once
-  /// the frame that opened the preview is built.
+  /// Fetches the chat's thread for the preview, and marks the chat read, on
+  /// the account that holds it now, once the frame that opened the preview is
+  /// built.
   Future<ChatThread> loadChat(ChatMessage chat) {
     final chatId = chat.chatId;
     if (chatId == null) throw StateError('chat has no id');
     if (!chat.isRead) {
+      final owner = controller.ownerOfChat(chat);
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => unawaited(
-          controller.run(
-            (workday) => workday.markChatRead(chat),
+          controller.runInbox(
+            owner,
+            (inbox) => inbox.markChatRead(chat),
             byUser: false,
           ),
         ),

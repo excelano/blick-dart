@@ -1,10 +1,13 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+
 import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/l10n/app_localizations.dart';
 import 'package:blick_desktop/state/app_controller.dart';
 import 'package:blick_desktop/ui/meeting/availability_list.dart';
+import 'package:blick_desktop/ui/summary/email_menu.dart';
 import 'package:blick_desktop/ui/summary/summary_actions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +24,7 @@ void main() {
   late SummaryActions actions;
 
   late List<String> sentBy;
+  late Map<String, Completer<void>> holdBodies;
 
   Future<void> open(
     List<String> domains, {
@@ -31,12 +35,17 @@ void main() {
       for (final domain in domains) testAccount(domain),
     ], viewAll: viewAll);
     sentBy = [];
+    holdBodies = {};
     controller = startController(
       accounts,
       now: testNow,
       graph: (session) => sharedEvent
           ? _SharedEventGraph(session.account.id, sentBy)
-          : _RecordingGraph(session.account.id, sentBy),
+          : _RecordingGraph(
+              session.account.id,
+              sentBy,
+              beforeBody: () => holdBodies[session.account.id]?.future,
+            ),
     );
     actions = SummaryActions(controller);
   }
@@ -328,7 +337,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('body')), 'thanks');
       await send(tester);
-      expect(sentBy, ['replyAll $tailspin']);
+      expect(sentBy, ['replyAll $tailspin', 'markEmailRead $tailspin']);
       await finish(tester);
     });
 
@@ -345,6 +354,77 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('body')), 'quick one');
       await send(tester);
       expect(sentBy, ['createChat $tailspin']);
+      await finish(tester);
+    });
+  });
+
+  group('the owner of an item in the merged view', () {
+    List<String> logged(String call) =>
+        sentBy.where((entry) => entry.startsWith('$call ')).toList();
+
+    testWidgets('an email whose body loads after a switch to another account '
+        'is marked read on its own', (tester) async {
+      await open([northwind, tailspin], viewAll: true);
+      await tester.pump();
+      final email = emailOf(tailspin);
+      final held = holdBodies[tailspin] = Completer<void>();
+
+      final loading = actions.loadEmail(email);
+      await tester.pump();
+      await controller.accounts.view(northwind);
+      await tester.pump();
+      held.complete();
+      await loading;
+      await tester.pump();
+
+      expect(logged('markEmailRead'), ['markEmailRead $tailspin']);
+      await finish(tester);
+    });
+
+    testWidgets('a chat opened before a switch to another account is marked '
+        'read on its own', (tester) async {
+      await open([northwind, tailspin], viewAll: true);
+      await screen(tester);
+      final workday = controller.workday!;
+      final chat = workday.summary!.chats.firstWhere(
+        (chat) => workday.accountIdOfChat(chat) == tailspin,
+      );
+
+      unawaited(actions.loadChat(chat));
+      await controller.accounts.view(northwind);
+      await tester.pump();
+      await tester.pump();
+
+      expect(logged('markChatRead'), ['markChatRead $tailspin']);
+      await finish(tester);
+    });
+
+    testWidgets("unstarring an email's sender leaves the other account's "
+        'star', (tester) async {
+      await open([northwind, tailspin], viewAll: true);
+      final context = await screen(tester);
+      final email = emailOf(tailspin);
+      for (final (:inbox, session: _) in controller.openInboxes) {
+        await inbox.starSender(
+          displayName: email.from,
+          address: email.fromAddress,
+        );
+      }
+
+      actions.emailAction(context, email, EmailAction.unstarSender);
+      await tester.pump();
+
+      expect(controller.inboxFor(tailspin)!.starredSenders, isEmpty);
+      expect(controller.inboxFor(northwind)!.starredSenders, isNotEmpty);
+      await finish(tester);
+    });
+
+    testWidgets('an email no account holds shows no identity', (tester) async {
+      await open([northwind, tailspin], viewAll: true);
+      await tester.pump();
+
+      expect(actions.userMailFor(emailWith()), isEmpty);
+      expect(actions.userMailFor(emailOf(tailspin)), 'alex.morgan@$tailspin');
       await finish(tester);
     });
   });
@@ -441,11 +521,30 @@ void main() {
 /// The demo workday of the account [domain], noting every message and
 /// meeting it sends and every free/busy it looks up in [log].
 class _RecordingGraph extends DemoGraphApi {
-  _RecordingGraph(this.domain, this.log)
+  _RecordingGraph(this.domain, this.log, {this.beforeBody})
     : super(now: () => testNow, domain: domain, second: domain == tailspin);
 
   final String domain;
   final List<String> log;
+  final Future<void>? Function()? beforeBody;
+
+  @override
+  Future<EmailContent> fetchEmailContent(String id) async {
+    await beforeBody?.call();
+    return super.fetchEmailContent(id);
+  }
+
+  @override
+  Future<void> markEmailRead(String id) async {
+    log.add('markEmailRead $domain');
+    await super.markEmailRead(id);
+  }
+
+  @override
+  Future<void> markChatRead(String chatId) async {
+    log.add('markChatRead $domain');
+    await super.markChatRead(chatId);
+  }
 
   @override
   Future<void> sendMail({

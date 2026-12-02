@@ -202,12 +202,37 @@ void main() {
 
     final rebuilt = MergedWorkday([
       (accountId: 'tailspin', inbox: tailspin),
-    ], rememberedOwners: merged.rememberedOwners);
+    ], memory: merged.memory);
     addTearDown(rebuilt.dispose);
 
     expect(rebuilt.accountIdOfEmail(fromTailspin.id), 'tailspin');
     expect(rebuilt.accountIdOfEmail(fromNorthwind.id), isNull);
-    expect(rebuilt.rememberedOwners.emails.values.toSet(), {'tailspin'});
+    expect(rebuilt.memory.emails.values.toSet(), {'tailspin'});
+  });
+
+  test('an owner remembered for an open account is kept; one for another '
+      'account is not', () {
+    merged
+      ..rememberOwner('tailspin', emailId: 'mail-x', chatId: 'chat-x')
+      ..rememberOwner('closed', emailId: 'mail-y');
+
+    expect(merged.accountIdOfEmail('mail-x'), 'tailspin');
+    expect(
+      merged.accountIdOfChat(
+        ChatMessage(
+          id: 'row-x',
+          chatId: 'chat-x',
+          topic: '',
+          from: 'Pat',
+          preview: '',
+          sent: now,
+          otherParticipants: const [],
+          webUrl: null,
+        ),
+      ),
+      'tailspin',
+    );
+    expect(merged.accountIdOfEmail('mail-y'), isNull);
   });
 
   test('a change in any inbox notifies the merged workday', () async {
@@ -626,6 +651,87 @@ void main() {
         isNot(anyOf(contains('markEmailUnread'), contains('markChatRead'))),
       );
     });
+
+    test('a reminded email read off every list belongs to the account '
+        'holding the reminder', () async {
+      final reminded = tail.summary!.emails.firstWhere((e) => e.id == 't1');
+      await tail.remind(reminded, at.add(const Duration(hours: 1)));
+      await tail.markRead('t1');
+      final fresh = MergedWorkday([
+        (accountId: 'north', inbox: north),
+        (accountId: 'tail', inbox: tail),
+      ]);
+      addTearDown(fresh.dispose);
+
+      expect(fresh.accountIdOfEmail('t1'), 'tail');
+      await fresh.markUnread(reminded);
+      expect(tailGraph.trace, contains('markEmailUnread(t1)'));
+      expect(northGraph.calls, isNot(contains('markEmailUnread')));
+    });
+
+    test("unstarring an email's sender unstars it in that email's account "
+        'only', () async {
+      tailGraph.emails = [
+        email('t-pat', fromAddress: 'pat@x.example', received: at),
+      ];
+      await tail.refresh();
+      for (final inbox in [north, tail]) {
+        await inbox.starSender(displayName: 'Pat', address: 'pat@x.example');
+      }
+
+      await both.unstarSenderOf(
+        both.summary!.emails.firstWhere((e) => e.id == 't-pat'),
+      );
+
+      expect(tail.starredSenders, isEmpty);
+      expect(north.starredSenders.map((s) => s.address), ['pat@x.example']);
+    });
+
+    test('older chats page on in a rebuilt workday', () async {
+      final northNext = Uri.parse('https://graph.example/north/2');
+      northGraph.chatPages = {
+        null: (chats: [chat('n-recent', sent: at)], nextLink: northNext),
+        northNext: (
+          chats: [chat('n-older', sent: at.subtract(_hours(9)))],
+          nextLink: null,
+        ),
+      };
+      tailGraph.chatPages = {
+        null: (chats: [chat('t-recent', sent: at)], nextLink: null),
+      };
+      final first = await both.recentChats();
+
+      final rebuilt = MergedWorkday([
+        (accountId: 'tail', inbox: tail),
+        (accountId: 'north', inbox: north),
+      ], memory: both.memory);
+      addTearDown(rebuilt.dispose);
+      final second = await rebuilt.recentChats(after: first.nextLink);
+
+      expect(second.chats.map((c) => c.chatId), ['n-older']);
+      expect(northGraph.trace.last, 'recentChatsPage($northNext)');
+      expect(tailGraph.calls, ['recentChatsPage']);
+    });
+
+    test(
+      'a page link handed out by the rebuilt workday is a new one',
+      () async {
+        final northNext = Uri.parse('https://graph.example/north/2');
+        northGraph.chatPages = {
+          null: (chats: [chat('n-recent', sent: at)], nextLink: northNext),
+        };
+        final first = await both.recentChats();
+        final rebuilt = MergedWorkday([
+          (accountId: 'north', inbox: north),
+          (accountId: 'tail', inbox: tail),
+        ], memory: both.memory);
+        addTearDown(rebuilt.dispose);
+
+        final again = await rebuilt.recentChats();
+
+        expect(again.nextLink, isNot(first.nextLink));
+      },
+    );
 
     test('an item live in one account belongs to it before any list', () async {
       tailGraph.recent = [email('n1', received: at)];

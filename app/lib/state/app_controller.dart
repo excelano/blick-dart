@@ -184,22 +184,42 @@ class AppController extends ChangeNotifier {
     return _guard(accountId == null ? null : inboxFor(accountId), action);
   }
 
-  /// Like [guardInbox] on the account that holds the email: the viewed one,
-  /// or while viewing all accounts the one the merged workday finds it in.
-  /// An email no open account holds fails with a [StateError].
+  /// Like [run] on the open inbox of the account [accountId]; does nothing
+  /// when that account has none.
+  Future<T?> runInbox<T>(
+    String? accountId,
+    Future<T> Function(Inbox inbox) action, {
+    bool byUser = true,
+  }) async {
+    if (byUser) _userActed();
+    final inbox = accountId == null ? null : inboxFor(accountId);
+    if (inbox == null) return null;
+    return _attempt(inbox, action);
+  }
+
+  /// Like [guardInbox] on the account that holds the email. An email no open
+  /// account holds fails with a [StateError].
   Future<T> guardOwnerOfEmail<T>(
     String emailId,
     Future<T> Function(Inbox inbox) action,
   ) async {
-    final workday = this.workday;
-    final owner = accounts.viewingAll
-        ? workday?.accountIdOfEmail(emailId)
-        : accounts.viewed?.account.id;
+    final owner = ownerOfEmail(emailId);
     if (owner == null && workday != null) {
       throw StateError('no account holds $emailId');
     }
     return guardInbox(owner, action);
   }
+
+  /// The account that holds the email [emailId]: the viewed one, or while
+  /// viewing all accounts the one the merged workday finds it in.
+  String? ownerOfEmail(String emailId) => accounts.viewingAll
+      ? _merged?.accountIdOfEmail(emailId)
+      : accounts.viewed?.account.id;
+
+  /// The account that holds [chat], as [ownerOfEmail] finds an email's.
+  String? ownerOfChat(ChatMessage chat) => accounts.viewingAll
+      ? _merged?.accountIdOfChat(chat)
+      : accounts.viewed?.account.id;
 
   Future<T> _guard<W extends Workday, T>(
     W? workday,
@@ -230,13 +250,23 @@ class AppController extends ChangeNotifier {
   }
 
   /// Views the account a clicked notification belongs to, unless viewing
-  /// all accounts, and hands the notification to the summary; one whose
-  /// account was removed opens nothing, and one whose account is signed out
-  /// only views it.
+  /// all accounts, where the merged workday learns that account owns the
+  /// email or chat it names, and hands the notification to the summary; one
+  /// whose account was removed opens nothing, and one whose account is
+  /// signed out only views it.
   Future<void> openNotification(LocalNotification notification) async {
-    final session = _sessionOf(notification.payload['account']);
+    final payload = notification.payload;
+    final session = _sessionOf(payload['account']);
     if (session == null) return;
-    if (!accounts.viewingAll) await accounts.view(session.account.id);
+    if (accounts.viewingAll) {
+      _merged?.rememberOwner(
+        session.account.id,
+        emailId: payload['emailId'],
+        chatId: payload['chatId'],
+      );
+    } else {
+      await accounts.view(session.account.id);
+    }
     if (_signedIn(session)) notificationToOpen.value = notification;
   }
 
@@ -427,7 +457,7 @@ class AppController extends ChangeNotifier {
     final open = [if (accounts.viewingAll && !_disposed) ...openInboxes];
     final inboxes = [for (final (:inbox, session: _) in open) inbox];
     if (listEquals(inboxes, _mergedInboxes)) return;
-    final remembered = _merged?.rememberedOwners;
+    final memory = _merged?.memory;
     _merged
       ?..removeListener(notifyListeners)
       ..dispose();
@@ -442,7 +472,7 @@ class AppController extends ChangeNotifier {
     ];
     _merged = MergedWorkday(
       members,
-      rememberedOwners: remembered,
+      memory: memory,
       onSignInRequired: (id) => _signInRequired(
         members.firstWhere((member) => member.accountId == id).inbox,
       ),

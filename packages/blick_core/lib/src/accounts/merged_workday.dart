@@ -23,12 +23,15 @@ import '../model/outgoing_attachment.dart';
 
 typedef _Account = ({String accountId, Inbox inbox});
 
-/// The account id of every email (by id), chat (by chat id, else row id)
-/// and meeting (by id) a merged workday has shown.
-typedef RememberedOwners = ({
+/// What a merged workday hands the one that replaces it: the account id of
+/// every email (by id), chat (by chat id, else row id) and meeting (by id)
+/// it has shown, and each account's next chat page link (by account id) for
+/// every link it handed out.
+typedef MergedMemory = ({
   Map<String, String> emails,
   Map<String, String> chats,
   Map<String, String> meetings,
+  Map<Uri, Map<String, Uri>> chatPages,
 });
 
 /// Every open account's workday as one. Reads merge across the inboxes; an
@@ -40,26 +43,35 @@ class MergedWorkday implements Workday {
   /// shown through [showTransientMessage]. [onSignInRequired] hears of each
   /// account whose call threw [SignInRequired]; while it is set, an action
   /// run in every account goes on past that account and does not rethrow.
-  /// [rememberedOwners], from the workday this one replaces, keeps the owners
-  /// of items already shown; entries for accounts not in [accounts] drop.
+  /// [memory], from the workday this one replaces, keeps the owners of items
+  /// already shown and the chat page links handed out; entries for accounts
+  /// not in [accounts] drop.
   MergedWorkday(
     List<({String accountId, Inbox inbox})> accounts, {
     Future<void> Function(Duration)? delay,
     void Function(String accountId)? onSignInRequired,
-    RememberedOwners? rememberedOwners,
+    MergedMemory? memory,
   }) : _accounts = List.unmodifiable(accounts),
        _onSignInRequired = onSignInRequired {
-    if (rememberedOwners != null) {
+    if (memory != null) {
       for (final (into, from) in [
-        (_rememberedEmails, rememberedOwners.emails),
-        (_rememberedChats, rememberedOwners.chats),
-        (_rememberedMeetings, rememberedOwners.meetings),
+        (_rememberedEmails, memory.emails),
+        (_rememberedChats, memory.chats),
+        (_rememberedMeetings, memory.meetings),
       ]) {
         into.addAll({
           for (final MapEntry(:key, :value) in from.entries)
             if (_indexOf(value) != null) key: value,
         });
       }
+      _chatPageLinks.addAll({
+        for (final MapEntry(key: link, value: links)
+            in memory.chatPages.entries)
+          link: {
+            for (final MapEntry(:key, :value) in links.entries)
+              if (_indexOf(key) != null) key: value,
+          },
+      });
     }
     _remember();
     _transient = ExpiringValue(
@@ -106,17 +118,29 @@ class MergedWorkday implements Workday {
   final Map<String, String> _rememberedChats = {};
   final Map<String, String> _rememberedMeetings = {};
 
-  /// The owners remembered so far, to seed the workday that replaces this
-  /// one.
-  RememberedOwners get rememberedOwners => (
+  /// What this workday remembers so far, to seed the one that replaces it.
+  MergedMemory get memory => (
     emails: Map.unmodifiable(_rememberedEmails),
     chats: Map.unmodifiable(_rememberedChats),
     meetings: Map.unmodifiable(_rememberedMeetings),
+    chatPages: Map.unmodifiable(_chatPageLinks),
   );
 
-  /// Each account's next chat page link, by the link handed out for them;
-  /// null for an account with no more.
-  final Map<Uri, List<Uri?>> _chatPageLinks = {};
+  /// Notes [accountId], when it is one of this workday's, as the owner of the
+  /// email [emailId] and the chat [chatId], unless they already have one.
+  void rememberOwner(String accountId, {String? emailId, String? chatId}) {
+    if (_indexOf(accountId) == null) return;
+    if (emailId != null) {
+      _rememberedEmails.putIfAbsent(emailId, () => accountId);
+    }
+    if (chatId != null) {
+      _rememberedChats.putIfAbsent(chatId, () => accountId);
+    }
+  }
+
+  /// Each account's next chat page link, by account id, for the link handed
+  /// out for them; an account with no more has none.
+  final Map<Uri, Map<String, Uri>> _chatPageLinks = {};
 
   _Snapshot get _snapshot => _cached ??= _Snapshot(_accounts);
 
@@ -175,7 +199,18 @@ class MergedWorkday implements Workday {
   }
 
   int? _emailIndex(String emailId) =>
-      _snapshot.emailOwners[emailId] ?? _indexOf(_rememberedEmails[emailId]);
+      _snapshot.emailOwners[emailId] ??
+      _indexOf(_rememberedEmails[emailId]) ??
+      _reminderIndex(emailId);
+
+  /// The account holding a reminder of [emailId], which may have left every
+  /// list.
+  int? _reminderIndex(String emailId) {
+    final index = _accounts.indexWhere(
+      (account) => account.inbox.reminders.containsKey(emailId),
+    );
+    return index < 0 ? null : index;
+  }
 
   int? _chatIndex(String chatKey) =>
       _snapshot.chatOwners[chatKey] ?? _indexOf(_rememberedChats[chatKey]);
@@ -397,21 +432,19 @@ class MergedWorkday implements Workday {
       _inEmailOwner(email.id, (inbox) => inbox.star(email));
 
   @override
+  Future<void> unstarSenderOf(Email email) async =>
+      _inEmailOwner(email.id, (inbox) => inbox.unstarSenderOf(email));
+
+  @override
   Future<void> remind(Email email, DateTime date) async =>
       _inEmailOwner(email.id, (inbox) => inbox.remind(email, date));
 
-  /// Runs on the inbox holding the reminder, since a reminded email may have
-  /// left every list.
+  /// Runs on the inbox holding the reminder.
   @override
-  Future<void> cancelReminder(String emailId) async {
-    final index = _accounts.indexWhere(
-      (account) => account.inbox.reminders.containsKey(emailId),
-    );
-    await _in(
-      _owner(index < 0 ? null : index, emailId),
-      (inbox) => inbox.cancelReminder(emailId),
-    );
-  }
+  Future<void> cancelReminder(String emailId) async => _in(
+    _owner(_reminderIndex(emailId), emailId),
+    (inbox) => inbox.cancelReminder(emailId),
+  );
 
   @override
   Future<void> setEmailReadFromBrowse(
@@ -737,10 +770,10 @@ class MergedWorkday implements Workday {
               (throw ArgumentError.value(after, 'after', 'was not handed out'));
     final pages = [
       for (final page in await _settle({
-        for (final (index, _) in _accounts.indexed)
+        for (final (index, account) in _accounts.indexed)
           if (links == null)
             index: (inbox) => inbox.recentChats()
-          else if (links[index] case final link?)
+          else if (links[account.accountId] case final link?)
             index: (inbox) => inbox.recentChats(after: link),
       }))
         page ?? (chats: const <ChatMessage>[], nextLink: null),
@@ -753,9 +786,12 @@ class MergedWorkday implements Workday {
         );
       }
     }
-    final nextLinks = [for (final page in pages) page.nextLink];
+    final nextLinks = {
+      for (final (index, page) in pages.indexed)
+        _accounts[index].accountId: ?page.nextLink,
+    };
     Uri? nextLink;
-    if (nextLinks.any((link) => link != null)) {
+    if (nextLinks.isNotEmpty) {
       nextLink = Uri(
         scheme: 'blick-merged',
         path: 'chats/${_chatPageLinks.length}',

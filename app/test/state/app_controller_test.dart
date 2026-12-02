@@ -1039,6 +1039,31 @@ void main() {
       await finish(tester);
     });
 
+    testWidgets('a notification click while viewing all keeps the owner of '
+        'an email no list holds', (tester) async {
+      await open(tester, viewAll: true);
+      final email = inboxOf('b').summary!.emails.first;
+      await inboxOf('b').markRead(email.id);
+      await accounts.view('a');
+      await accounts.viewAll();
+      await tester.pump();
+      expect(controller.workday!.accountIdOfEmail(email.id), isNull);
+
+      await controller.openNotification(
+        LocalNotification(
+          id: 'blick.message.mail.${email.id}@b',
+          title: email.from,
+          body: email.preview,
+          group: 'blick.mail',
+          payload: {'account': 'b', 'emailId': email.id},
+        ),
+      );
+
+      expect(controller.workday!.accountIdOfEmail(email.id), 'b');
+      await controller.guard((workday) => workday.fetchEmailContent(email.id));
+      await finish(tester);
+    });
+
     testWidgets('a notification click while viewing all keeps all accounts', (
       tester,
     ) async {
