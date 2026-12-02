@@ -166,7 +166,10 @@ class _NewMeetingFormState extends State<NewMeetingForm> {
 
   void _chooseSender(String? id) {
     if (id == null || id == _sender) return;
-    setState(() => _sender = id);
+    setState(() {
+      _sender = id;
+      _schedules = {};
+    });
     widget.onSenderChanged?.call(id);
     final attendees = _parsed.valid;
     if (attendees.isEmpty) return;

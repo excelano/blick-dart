@@ -15,16 +15,17 @@ List<Meeting> markConflicts(Iterable<Meeting> meetings) {
   ];
 }
 
-bool _overlapsAny(Meeting meeting, List<Meeting> pool) {
-  if (meeting.responseStatus == MeetingResponse.declined) return false;
-  return pool.any(
-    (other) =>
-        other.responseStatus != MeetingResponse.declined &&
-        !_sameMeeting(meeting, other) &&
-        other.start.isBefore(meeting.end) &&
-        meeting.start.isBefore(other.end),
-  );
-}
+bool _overlapsAny(Meeting meeting, List<Meeting> pool) =>
+    pool.any((other) => meetingsOverlap(meeting, other));
+
+/// Whether [a] and [b] conflict: both attended, not copies of one event, and
+/// sharing some time.
+bool meetingsOverlap(Meeting a, Meeting b) =>
+    a.responseStatus != MeetingResponse.declined &&
+    b.responseStatus != MeetingResponse.declined &&
+    !_sameMeeting(a, b) &&
+    b.start.isBefore(a.end) &&
+    a.start.isBefore(b.end);
 
 bool _sameMeeting(Meeting a, Meeting b) {
   if (a.id == b.id) return true;

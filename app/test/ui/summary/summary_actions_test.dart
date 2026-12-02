@@ -4,6 +4,7 @@
 import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/l10n/app_localizations.dart';
 import 'package:blick_desktop/state/app_controller.dart';
+import 'package:blick_desktop/ui/meeting/availability_list.dart';
 import 'package:blick_desktop/ui/summary/summary_actions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,7 +22,11 @@ void main() {
 
   late List<String> sentBy;
 
-  Future<void> open(List<String> domains, {bool viewAll = false}) async {
+  Future<void> open(
+    List<String> domains, {
+    bool viewAll = false,
+    bool sharedEvent = false,
+  }) async {
     final accounts = await loadAccounts([
       for (final domain in domains) testAccount(domain),
     ], viewAll: viewAll);
@@ -29,7 +34,9 @@ void main() {
     controller = startController(
       accounts,
       now: testNow,
-      graph: (session) => _RecordingGraph(session.account.id, sentBy),
+      graph: (session) => sharedEvent
+          ? _SharedEventGraph(session.account.id, sentBy)
+          : _RecordingGraph(session.account.id, sentBy),
     );
     actions = SummaryActions(controller);
   }
@@ -226,6 +233,90 @@ void main() {
       await finish(tester);
     });
 
+    testWidgets('a new meeting from the chosen account is created on it '
+        'only', (tester) async {
+      await open([northwind, tailspin], viewAll: true);
+      final context = await screen(tester);
+      actions.openNewMeeting(context);
+      await tester.pumpAndSettle();
+      await chooseSender(tester, northwind, tailspin);
+      await tester.enterText(
+        find.widgetWithText(TextField, _l10n.meetingTitle),
+        'Sync',
+      );
+      await tester.pump();
+      await tester.tap(find.text(_l10n.save));
+      await tester.pumpAndSettle();
+      expect(sentBy, ['createMeeting $tailspin']);
+      await finish(tester);
+    });
+
+    testWidgets('a new chat from the chosen account starts on it only', (
+      tester,
+    ) async {
+      await open([northwind, tailspin], viewAll: true);
+      final context = await screen(tester);
+      actions.compose(context);
+      await tester.pumpAndSettle();
+      await chooseSender(tester, northwind, tailspin);
+      await tester.tap(find.text(_l10n.composeChannelChat));
+      await tester.pumpAndSettle();
+      await tester.enterText(field(_l10n.composeTo), 'ada@example.com');
+      await tester.enterText(find.byKey(const ValueKey('body')), 'quick one');
+      await tester.pump();
+      await send(tester);
+      expect(sentBy, ['createChat $tailspin']);
+      await finish(tester);
+    });
+
+    testWidgets('a sender signed out shows no identity of another account', (
+      tester,
+    ) async {
+      await open([northwind, tailspin], viewAll: true);
+      final context = await screen(tester);
+      actions.openNewMeeting(context);
+      await tester.pumpAndSettle();
+      final attendees = find.widgetWithText(TextField, _l10n.attendees);
+      await tester.tap(attendees);
+      await tester.enterText(attendees, 'elena');
+      await tester.pump();
+      expect(find.text('Elena Fischer'), findsOneWidget);
+
+      await chooseSender(tester, northwind, tailspin);
+      controller.accounts.sessions
+          .firstWhere((session) => session.account.id == tailspin)
+          .signInRequired();
+      await tester.pump();
+      await tester.tap(attendees);
+      await tester.pump();
+      expect(find.text('Elena Fischer'), findsNothing);
+      await finish(tester);
+    });
+
+    testWidgets("switching sender drops the previous sender's free/busy", (
+      tester,
+    ) async {
+      await open([northwind, tailspin], viewAll: true);
+      final context = await screen(tester);
+      actions.openNewMeeting(context);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, _l10n.attendees),
+        'ada@example.com',
+      );
+      await tester.pump(const Duration(seconds: 1));
+      final list = find.byType(AvailabilityList);
+      expect(tester.widget<AvailabilityList>(list).schedules, isNotEmpty);
+
+      controller.accounts.sessions
+          .firstWhere((session) => session.account.id == tailspin)
+          .signInRequired();
+      await tester.pump();
+      await chooseSender(tester, northwind, tailspin);
+      expect(tester.widget<AvailabilityList>(list).schedules, isEmpty);
+      await finish(tester);
+    });
+
     testWidgets("a reply in the merged view goes from the email's account "
         'without asking', (tester) async {
       await open([northwind, tailspin], viewAll: true);
@@ -254,6 +345,94 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('body')), 'quick one');
       await send(tester);
       expect(sentBy, ['createChat $tailspin']);
+      await finish(tester);
+    });
+  });
+
+  group('conflicts and agenda across accounts', () {
+    Future<void> openWithConflict(WidgetTester tester) async {
+      await open([northwind, tailspin], viewAll: true);
+      await tester.pump();
+    }
+
+    Meeting meetingOf(String id) => controller.workday!.allKnownMeetings
+        .firstWhere((meeting) => meeting.id == id);
+
+    testWidgets('a conflict across accounts opens a dialog listing both, '
+        'tagged', (tester) async {
+      await openWithConflict(tester);
+      final context = await screen(tester);
+      final meeting = meetingOf('demo-mtg-1');
+      expect(meeting.hasConflict, isTrue);
+      actions.resolveConflict(context, meeting);
+      await tester.pumpAndSettle();
+      expect(find.text('Store Layout Planning'), findsOneWidget);
+      expect(
+        find.text('Portfolio Review — Steering Committee'),
+        findsOneWidget,
+      );
+      expect(find.text(label(northwind)), findsOneWidget);
+      expect(find.text(label(tailspin)), findsOneWidget);
+      await finish(tester);
+    });
+
+    testWidgets("declining in the dialog goes to that meeting's account", (
+      tester,
+    ) async {
+      await openWithConflict(tester);
+      final context = await screen(tester);
+      actions.resolveConflict(context, meetingOf('demo-mtg-1'));
+      await tester.pumpAndSettle();
+      final card = find.ancestor(
+        of: find.text('Store Layout Planning'),
+        matching: find.byType(Column),
+      );
+      await tester.tap(
+        find.descendant(of: card.first, matching: find.text('Decline')),
+      );
+      await tester.pumpAndSettle();
+      final tailspinInbox = controller.inboxFor(tailspin)!;
+      final northwindInbox = controller.inboxFor(northwind)!;
+      expect(
+        tailspinInbox.allKnownMeetings
+            .firstWhere((meeting) => meeting.id == 'demo-mtg-21')
+            .responseStatus,
+        MeetingResponse.declined,
+      );
+      expect(
+        northwindInbox.allKnownMeetings
+            .firstWhere((meeting) => meeting.id == 'demo-mtg-1')
+            .responseStatus,
+        isNot(MeetingResponse.declined),
+      );
+      await finish(tester);
+    });
+
+    testWidgets("the agenda merges both accounts' days", (tester) async {
+      await openWithConflict(tester);
+      final context = await screen(tester);
+      actions.openAgenda(context);
+      await tester.pumpAndSettle();
+      expect(find.text('Store Layout Planning'), findsOneWidget);
+      expect(
+        find.text('Portfolio Review — Steering Committee'),
+        findsOneWidget,
+      );
+      expect(find.text(label(northwind)), findsWidgets);
+      expect(find.text(label(tailspin)), findsWidgets);
+      await finish(tester);
+    });
+
+    testWidgets('a meeting shared by two accounts is not offered as a '
+        'conflict with itself', (tester) async {
+      await open([northwind, tailspin], viewAll: true, sharedEvent: true);
+      await tester.pump();
+      final context = await screen(tester);
+      final meeting = meetingOf('demo-mtg-1');
+      expect(meeting.hasConflict, isFalse);
+      actions.resolveConflict(context, meeting);
+      await tester.pumpAndSettle();
+      expect(find.text('Store Layout Planning'), findsNothing);
       await finish(tester);
     });
   });
@@ -295,6 +474,26 @@ class _RecordingGraph extends DemoGraphApi {
   }
 
   @override
+  Future<String> createMeeting({
+    required String subject,
+    required String notes,
+    required DateTime start,
+    required DateTime end,
+    required List<String> attendees,
+    required bool teams,
+  }) {
+    log.add('createMeeting $domain');
+    return super.createMeeting(
+      subject: subject,
+      notes: notes,
+      start: start,
+      end: end,
+      attendees: attendees,
+      teams: teams,
+    );
+  }
+
+  @override
   Future<List<ScheduleInformation>> schedules(
     List<String> addresses, {
     required DateTime start,
@@ -309,4 +508,42 @@ class _RecordingGraph extends DemoGraphApi {
       interval: interval,
     );
   }
+}
+
+/// [_RecordingGraph] where the meetings northwind and tailspin overlap on
+/// are two copies of one event.
+class _SharedEventGraph extends _RecordingGraph {
+  _SharedEventGraph(super.domain, super.log);
+
+  static const _copies = {'demo-mtg-1', 'demo-mtg-21'};
+
+  Meeting _shared(Meeting meeting) => _copies.contains(meeting.id)
+      ? Meeting(
+          id: meeting.id,
+          subject: meeting.subject,
+          organizer: meeting.organizer,
+          organizerEmail: meeting.organizerEmail,
+          start: meeting.start,
+          end: meeting.end,
+          joinUrl: meeting.joinUrl,
+          responseStatus: meeting.responseStatus,
+          hasConflict: false,
+          iCalUId: 'shared',
+        )
+      : meeting;
+
+  @override
+  Future<({Meeting? next, List<Meeting> laterToday})> todaysMeetings() async {
+    final found = await super.todaysMeetings();
+    return (
+      next: found.next == null ? null : _shared(found.next!),
+      laterToday: [for (final meeting in found.laterToday) _shared(meeting)],
+    );
+  }
+
+  @override
+  Future<List<Meeting>> eventsInRange(DateTime start, DateTime end) async => [
+    for (final meeting in await super.eventsInRange(start, end))
+      _shared(meeting),
+  ];
 }

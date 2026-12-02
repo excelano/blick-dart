@@ -5,6 +5,7 @@ import 'package:blick_core/blick_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../accounts/account_tag.dart';
 import '../format.dart';
 import '../summary/rsvp_buttons.dart';
 import '../summary/summary_theme.dart';
@@ -14,12 +15,14 @@ Future<void> showConflictDialog(
   required List<Meeting> meetings,
   required void Function(Meeting meeting, MeetingResponse response) onRespond,
   required ValueChanged<Meeting> onDelete,
+  String? Function(Meeting meeting)? accountLabelFor,
 }) => showDialog<void>(
   context: context,
   builder: (context) => ConflictDialog(
     meetings: meetings,
     onRespond: onRespond,
     onDelete: onDelete,
+    accountLabelFor: accountLabelFor,
     onClose: () => Navigator.of(context).pop(),
   ),
 );
@@ -33,9 +36,14 @@ class ConflictDialog extends StatefulWidget {
     required this.onRespond,
     required this.onDelete,
     required this.onClose,
+    this.accountLabelFor,
   });
 
   final List<Meeting> meetings;
+
+  /// The short name of the account a meeting belongs to, for its tag while
+  /// viewing all accounts.
+  final String? Function(Meeting meeting)? accountLabelFor;
   final void Function(Meeting meeting, MeetingResponse response) onRespond;
   final ValueChanged<Meeting> onDelete;
   final VoidCallback onClose;
@@ -94,6 +102,7 @@ class _ConflictDialogState extends State<ConflictDialog> {
                 const SizedBox(height: 12),
                 _ConflictMeetingCard(
                   meeting: meeting,
+                  accountLabel: widget.accountLabelFor?.call(meeting),
                   onRespond: (response) => _respond(meeting, response),
                   onDelete: () => _delete(meeting),
                 ),
@@ -110,11 +119,13 @@ class _ConflictDialogState extends State<ConflictDialog> {
 class _ConflictMeetingCard extends StatelessWidget {
   const _ConflictMeetingCard({
     required this.meeting,
+    required this.accountLabel,
     required this.onRespond,
     required this.onDelete,
   });
 
   final Meeting meeting;
+  final String? accountLabel;
   final ValueChanged<MeetingResponse> onRespond;
   final VoidCallback onDelete;
 
@@ -134,11 +145,21 @@ class _ConflictMeetingCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              meeting.subject,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: text.titleMedium,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    meeting.subject,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleMedium,
+                  ),
+                ),
+                if (accountLabel case final label?) ...[
+                  const SizedBox(width: 8),
+                  AccountTag(label: label),
+                ],
+              ],
             ),
             const SizedBox(height: 4),
             Text(

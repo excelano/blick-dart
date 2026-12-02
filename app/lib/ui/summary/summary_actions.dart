@@ -53,6 +53,12 @@ class SummaryActions {
   Workday _workdayOf(String? accountId) =>
       (accountId == null ? null : controller.inboxFor(accountId)) ?? _workday;
 
+  /// The workday of the account [sender] a new message or meeting goes from;
+  /// null when that account is not open, so no other account's identity
+  /// shows in its place.
+  Workday? _senderWorkday(String? sender) =>
+      sender == null ? _workday : controller.inboxFor(sender);
+
   /// The user's address in the account that holds [email].
   String userMailFor(Email email) =>
       _workdayOf(_workday.accountIdOfEmail(email.id)).currentUserMail;
@@ -148,19 +154,19 @@ class SummaryActions {
         guardPop: true,
         (context) => StatefulBuilder(
           builder: (context, setState) {
-            final source = _workdayOf(switch (intent) {
-              NewMessage() => sender,
-              ReplyEmail(:final emailId) ||
-              Forward(:final emailId) => _workday.accountIdOfEmail(emailId),
-              _ => null,
-            });
+            final source = switch (intent) {
+              NewMessage() => _senderWorkday(sender),
+              ReplyEmail(:final emailId) || Forward(:final emailId) =>
+                _workdayOf(_workday.accountIdOfEmail(emailId)),
+              _ => _workday,
+            };
             return Scaffold(
               body: SafeArea(
                 child: Composer(
                   intent: intent,
                   context: composerContext,
-                  suggestions: source.recipientSuggestions(),
-                  userDomain: source.currentUserDomain,
+                  suggestions: source?.recipientSuggestions() ?? const [],
+                  userDomain: source?.currentUserDomain,
                   senders: senders,
                   initialSender: sender,
                   onSenderChanged: (id) => setState(() => sender = id),
@@ -309,11 +315,11 @@ class SummaryActions {
         context,
         (context) => StatefulBuilder(
           builder: (context, setState) {
-            final source = _workdayOf(sender);
+            final source = _senderWorkday(sender);
             return NewMeetingForm(
               now: controller.clock.value,
-              currentUserMail: source.currentUserMail,
-              suggestions: source.recipientSuggestions(),
+              currentUserMail: source?.currentUserMail ?? '',
+              suggestions: source?.recipientSuggestions() ?? const [],
               senders: senders,
               initialSender: sender,
               onSenderChanged: (id) => setState(() => sender = id),
@@ -424,20 +430,18 @@ class SummaryActions {
     if (meeting != null) respond(meeting, response);
   }
 
-  /// The meetings that overlap [meeting], declined ones left out.
+  /// The meetings that conflict with [meeting].
   List<Meeting> overlapping(Meeting meeting) => [
     for (final other in _workday.allKnownMeetings)
-      if (other.id != meeting.id &&
-          other.responseStatus != MeetingResponse.declined &&
-          other.start.isBefore(meeting.end) &&
-          other.end.isAfter(meeting.start))
-        other,
+      if (meetingsOverlap(meeting, other)) other,
   ];
 
   void resolveConflict(BuildContext context, Meeting meeting) => unawaited(
     showConflictDialog(
       context,
       meetings: [meeting, ...overlapping(meeting)],
+      accountLabelFor: (meeting) =>
+          tagFor(_workday.accountIdOfMeeting(meeting.id)),
       onRespond: respond,
       onDelete: (meeting) =>
           unawaited(_run((workday) => workday.deleteMeeting(meeting.id))),

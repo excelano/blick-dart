@@ -26,6 +26,36 @@ Map<String, bool> conflictsById(Iterable<Meeting> meetings) => {
 };
 
 void main() {
+  group('meetingsOverlap', () {
+    test('shared time conflicts, touching ends do not', () {
+      expect(
+        meetingsOverlap(meeting('a', 9, 11), meeting('b', 10, 12)),
+        isTrue,
+      );
+      expect(
+        meetingsOverlap(meeting('a', 9, 10), meeting('b', 10, 12)),
+        isFalse,
+      );
+    });
+
+    test('copies of one event and declined meetings do not conflict', () {
+      expect(
+        meetingsOverlap(
+          meeting('a', 9, 11, iCalUId: 'u'),
+          meeting('b', 10, 12, iCalUId: 'u'),
+        ),
+        isFalse,
+      );
+      expect(
+        meetingsOverlap(
+          meeting('a', 9, 11),
+          meeting('b', 10, 12, response: MeetingResponse.declined),
+        ),
+        isFalse,
+      );
+    });
+  });
+
   group('markConflicts', () {
     test('overlapping meetings conflict', () {
       expect(conflictsById([meeting('a', 9, 11), meeting('b', 10, 12)]), {
