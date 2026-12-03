@@ -19,9 +19,11 @@ import 'summary/summary_screen.dart';
 /// the merged workday being rebuilt as accounts sign in or out does not.
 /// Ctrl+Q quits from any screen.
 class AppRoot extends StatefulWidget {
-  const AppRoot({super.key, required this.controller});
+  const AppRoot({super.key, required this.controller, this.onTrySample});
 
   final AppController controller;
+
+  final VoidCallback? onTrySample;
 
   @override
   State<AppRoot> createState() => _AppRootState();
@@ -93,6 +95,9 @@ class _AppRootState extends State<AppRoot> {
           accounts: widget.controller.accounts,
           session: _reconnect,
           onRemove: (id) => unawaited(widget.controller.removeAccount(id)),
+          onTrySample: widget.controller.accounts.sessions.isEmpty
+              ? widget.onTrySample
+              : null,
         )
       : SummaryScreen(controller: widget.controller);
 }

@@ -9,6 +9,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../app.dart';
 import '../state/app_controller.dart';
+import '../state/app_host.dart';
 import '../state/tray_menu.dart';
 import 'browser.dart';
 import 'tray.dart';
@@ -17,11 +18,13 @@ import 'tray.dart';
 /// while a tray icon can bring it back, and minimizes it otherwise, so Blick
 /// keeps refreshing and notifying either way; Quit exits.
 class DesktopShell with WindowListener {
-  DesktopShell(this._controller) {
+  DesktopShell(this._host) : _controller = _host.controller {
     _controller.onQuit = () => unawaited(quit());
+    _host.addListener(_controllerChanged);
   }
 
-  final AppController _controller;
+  final AppHost _host;
+  AppController _controller;
   Tray? _tray;
   Timer? _trayUpdate;
 
@@ -70,6 +73,20 @@ class DesktopShell with WindowListener {
 
   @override
   void onWindowBlur() => _controller.windowFocusLost();
+
+  void _controllerChanged() {
+    final next = _host.controller;
+    if (identical(next, _controller)) return;
+    if (_tray != null) {
+      _controller.removeListener(_scheduleTrayUpdate);
+      _controller.clock.removeListener(_scheduleTrayUpdate);
+      next.addListener(_scheduleTrayUpdate);
+      next.clock.addListener(_scheduleTrayUpdate);
+      _scheduleTrayUpdate();
+    }
+    next.onQuit = () => unawaited(quit());
+    _controller = next;
+  }
 
   void _scheduleTrayUpdate() {
     _trayUpdate?.cancel();

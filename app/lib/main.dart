@@ -17,39 +17,20 @@ import 'platform/time_zone.dart';
 import 'platform/window.dart';
 import 'platform/windows_time_zone.dart';
 import 'state/app_controller.dart';
+import 'state/app_host.dart';
 import 'state/accounts.dart';
 import 'state/migration.dart';
 import 'state/session.dart';
 import 'state/settings.dart';
-import 'ui/app_root.dart';
+import 'ui/hosted_app.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   useLocalTimeZone(
     Platform.isWindows ? windowsTimeZoneName() : systemTimeZoneName(),
   );
-  final demo = Platform.environment['BLICK_DEMO'] == '1';
   final l10n = lookupAppLocalizations(const Locale('en'));
   final prefs = await PrefsStore.load();
-  final settings = Settings(prefs);
-  final store = demo ? await _demoStore() : prefs;
-  final demoTokens = _demoTokenStores();
-  final accounts = Accounts(
-    store: store,
-    tokenStoreFor: demo
-        ? (id) => demoTokens.putIfAbsent(id, MemoryTokenStore.new)
-        : (id) => SecureTokenStore(key: SecureTokenStore.keyFor(id)),
-    openBrowser: openBrowser,
-    signIn: demo ? _neverSignIn : signInInteractive,
-  );
-  if (!demo) {
-    await migrateSingleAccount(
-      store: prefs,
-      legacyTokens: const SecureTokenStore(key: SecureTokenStore.legacyKey),
-      tokenStoreFor: accounts.tokenStoreFor,
-    ).catchError((Object _) {});
-  }
-  await accounts.load();
 
   final notifier = DesktopNotifier(
     LocalNotificationPlugin(
@@ -60,33 +41,58 @@ Future<void> main() async {
   );
   await notifier.start();
 
-  final controller = AppController(
-    accounts: accounts,
-    settings: settings,
-    l10n: l10n,
-    notifier: notifier,
-    store: store,
-    demo: demo,
-    makeGraph: demo
-        ? _demoGraph
-        : (session) => GraphApi(
-            GraphHttp(session.auth.accessToken),
-            clientId: session.account.registration.clientId,
-            token: session.auth.accessToken,
-          ),
+  Future<AppController> buildController({required bool demo}) async {
+    final store = demo ? await _demoStore() : prefs;
+    final demoTokens = _demoTokenStores();
+    final accounts = Accounts(
+      store: store,
+      tokenStoreFor: demo
+          ? (id) => demoTokens.putIfAbsent(id, MemoryTokenStore.new)
+          : (id) => SecureTokenStore(key: SecureTokenStore.keyFor(id)),
+      openBrowser: openBrowser,
+      signIn: demo ? _neverSignIn : signInInteractive,
+    );
+    if (!demo) {
+      await migrateSingleAccount(
+        store: prefs,
+        legacyTokens: const SecureTokenStore(key: SecureTokenStore.legacyKey),
+        tokenStoreFor: accounts.tokenStoreFor,
+      ).catchError((Object _) {});
+    }
+    await accounts.load();
+    return AppController(
+      accounts: accounts,
+      settings: Settings(demo ? MemoryKeyValueStore() : prefs),
+      l10n: l10n,
+      notifier: notifier,
+      store: store,
+      demo: demo,
+      makeGraph: demo
+          ? _demoGraph
+          : (session) => GraphApi(
+              GraphHttp(session.auth.accessToken),
+              clientId: session.account.registration.clientId,
+              token: session.auth.accessToken,
+            ),
+    );
+  }
+
+  final host = await AppHost.start(
+    build: buildController,
+    clearNotifications: notifier.cancelAll,
+    demo: Platform.environment['BLICK_DEMO'] == '1',
   );
-  final shell = DesktopShell(controller);
+  final shell = DesktopShell(host);
   notifier.onTap = (notification) {
     unawaited(shell.bringForward());
     if (notification.payload['joinUrl'] case final url?) {
       unawaited(openBrowser(Uri.parse(url)).catchError((_) {}));
     } else {
-      unawaited(controller.openNotification(notification));
+      unawaited(host.controller.openNotification(notification));
     }
   };
 
-  controller.start();
-  runApp(BlickApp(home: AppRoot(controller: controller)));
+  runApp(HostedApp(host: host));
   await shell.start();
 }
 

@@ -51,6 +51,26 @@ void main() {
       expect(find.text(_l10n.waitingForBrowser), findsNothing);
     });
 
+    testWidgets('offers the sample workday when it is given', (tester) async {
+      accounts = await loadAccounts([]);
+      var tried = 0;
+      await pumpScreen(
+        tester,
+        SignInScreen(
+          accounts: accounts,
+          onRemove: (_) {},
+          onTrySample: () => tried++,
+        ),
+      );
+      await tester.tap(find.text(_l10n.trySample));
+      expect(tried, 1);
+    });
+
+    testWidgets('offers no sample workday without it', (tester) async {
+      await pumpFirstRun(tester);
+      expect(find.text(_l10n.trySample), findsNothing);
+    });
+
     testWidgets('the add-account button opens the dialog', (tester) async {
       await pumpFirstRun(tester);
       await tester.tap(find.byTooltip(_l10n.addAccount));

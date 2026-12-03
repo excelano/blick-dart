@@ -23,6 +23,7 @@ class SignInScreen extends StatelessWidget {
     required this.accounts,
     required this.onRemove,
     this.session,
+    this.onTrySample,
   });
 
   final Accounts accounts;
@@ -30,6 +31,8 @@ class SignInScreen extends StatelessWidget {
 
   /// Removes the account with this id, after the user has confirmed.
   final ValueChanged<String> onRemove;
+
+  final VoidCallback? onTrySample;
 
   Future<void> _confirmRemove(BuildContext context, Account account) async {
     if (await confirmRemoveAccount(context, account.address)) {
@@ -89,7 +92,11 @@ class SignInScreen extends StatelessWidget {
                     onPressed: () =>
                         unawaited(_confirmRemove(context, session.account)),
                     child: Text(l10n.removeAccount),
-                  ),
+                  )
+                else if (onTrySample case final trySample?) ...[
+                  const SizedBox(height: 12),
+                  TextButton(onPressed: trySample, child: Text(l10n.trySample)),
+                ],
                 if (error != null) ...[
                   const SizedBox(height: 12),
                   SessionErrorText(

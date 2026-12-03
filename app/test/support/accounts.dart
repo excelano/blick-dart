@@ -110,3 +110,22 @@ TokenSet tokensFor(Account account) => TokenSet(
     'name': account.name,
   }),
 );
+
+/// An unstarted controller for an [AppHost]: no accounts, or for [demo] one
+/// account reading the demo workday.
+Future<AppController> buildHostedController({
+  required bool demo,
+  DateTime Function()? now,
+}) async {
+  final accounts = await loadAccounts(demo ? [testAccount(northwind)] : []);
+  return AppController(
+    accounts: accounts,
+    settings: Settings(MemoryKeyValueStore()),
+    l10n: lookupAppLocalizations(const Locale('en')),
+    notifier: QuietNotifier(),
+    store: accounts.store,
+    demo: demo,
+    now: now,
+    makeGraph: (session) => DemoGraphApi(now: now, domain: session.account.id),
+  );
+}

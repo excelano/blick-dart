@@ -5,6 +5,12 @@
     "description": "Line under the app name on the sign-in screen."
   },
   "signInWithMicrosoft": "Sign in with Microsoft",
+  "trySample": "Try a sample workday",
+  "@trySample": {
+    "description": "Link on the first sign-in screen that shows made-up meetings, mail and chats in place of an account."
+  },
+  "sampleBanner": "This is a sample workday. Its meetings, mail and chats are made up, and nothing is sent.",
+  "leaveSample": "Leave the sample",
   "cancel": "Cancel",
   "waitingForBrowser": "Finish signing in in your browser.",
   "settings": "Settings",

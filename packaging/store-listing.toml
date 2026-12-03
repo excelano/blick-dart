@@ -1,0 +1,64 @@
+# The listing copy ship-winstore pushes to the Microsoft Store on every
+# release. Edit here, not in Partner Center.
+#
+# Limits, counted in characters: description 10,000,
+# microsoft.short-description 500, microsoft.features 20 of 200,
+# microsoft.keywords 7 of 30, microsoft-review-notes 2,000.
+
+microsoft-review-notes = """
+Blick is a status panel for a Microsoft 365 work or school account (Microsoft Entra ID): the next meeting, the rest of today's calendar, unread Outlook email, Teams chats with new activity and Teams presence in one window.
+
+No sign-in is needed to review it. On the first screen, choose Try a sample workday: Blick then shows two made-up Microsoft 365 accounts with meetings, unread mail, Teams chats and presence, held in memory, and nothing is sent anywhere. A banner across the top says so, and Leave the sample returns to the first screen.
+
+A real account signs in with Sign in with Microsoft, which opens Microsoft's own page in the default browser and returns to the app through a loopback address on 127.0.0.1. Only work or school accounts (Microsoft Entra ID) can sign in.
+
+Open a meeting, email or chat from the summary to read or answer it; right-click a row for its actions. The presence menu at the top sets Teams presence and Out of Office. Closing the window keeps Blick in the notification area, whose icon shows the next meeting and the unread counts; Quit in its menu ends the app.
+
+The package declares internetClient and runFullTrust. Blick connects only to Microsoft Graph and the Microsoft identity endpoints. Sign-in tokens are kept in a file encrypted for the Windows user with the Data Protection API. There is no server of our own, no telemetry and no analytics. The privacy statement is at https://excelano.com/legal/#blick.
+"""
+
+[locales."en-us"]
+website = "https://excelano.com/blick/"
+privacy = "https://excelano.com/legal/#blick"
+description = """
+Blick shows what's next in your Microsoft 365 day in one window: your next meeting, the rest of today's calendar, your unread Outlook email, your Teams chats with new activity, and your current Teams presence. RSVP to invitations, reply to email and chats, triage your inbox, schedule a meeting, and set your Teams presence and Out of Office without opening Outlook or Teams.
+
+A wide window shows the summary beside the meeting, email or chat you open. Right-click a row for everything you can do with it. Email opens as clean text first, with the original HTML on request and remote images held back until you load them.
+
+Blick keeps running after you close its window. Its icon in the notification area shows the next meeting and your unread counts, and sets your presence and Out of Office. Notifications for meeting reminders, new mail and chats, and a morning brief are each turned on in Settings.
+
+Work for more than one organization? Add each Microsoft 365 account, and Blick shows them as one day, every item tagged with its account, with conflicts found across accounts. Choose one account to see it alone.
+
+Blick signs in through your browser with your work or school account and asks for the same permissions as Blick for iPhone, so an organization that has approved one has approved the other. It talks only to Microsoft Graph and Microsoft identity endpoints. There is no backend, no analytics and no telemetry. The source code is public at https://github.com/excelano/blick-dart.
+
+Blick is an independent app, not affiliated with or endorsed by Microsoft Corporation. Microsoft, Outlook, Teams and Microsoft 365 are trademarks of Microsoft Corporation.
+"""
+
+[locales."en-us".microsoft]
+name = "Blick"
+short-description = """
+Your Microsoft 365 workday in one window: the next meeting, today's calendar, unread Outlook email, Teams chats and your Teams presence. RSVP, reply, triage mail and set your presence without opening Outlook or Teams.
+
+No server, no analytics, no telemetry.
+"""
+features = [
+  "The next meeting, the rest of today's calendar, unread email and Teams chats with new activity in one window.",
+  "RSVP to invitations from the meeting or the invitation email, and resolve conflicts between meetings.",
+  "Read and reply to email and Teams chats, with email shown as clean text first.",
+  "Mark unread mail read in bulk: the Other inbox, meeting notices, mailing lists and external senders.",
+  "Schedule a meeting and start a new email or chat.",
+  "Set your Teams presence and Out of Office.",
+  "Several work or school accounts shown as one day, each item tagged with its account.",
+  "Keeps running in the notification area, with the next meeting and unread counts in its menu.",
+  "Notifications for meeting reminders, new mail and chats, and a morning brief.",
+  "Talks only to Microsoft Graph and Microsoft identity: no backend, no analytics, no telemetry.",
+]
+keywords = [
+  "Microsoft 365",
+  "Outlook",
+  "Teams",
+  "presence",
+  "calendar",
+  "unread email",
+  "meetings",
+]
