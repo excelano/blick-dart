@@ -7,6 +7,8 @@ import 'dart:typed_data';
 
 import 'package:dbus/dbus.dart';
 
+import 'tray.dart';
+
 // A tray icon on Linux is a StatusNotifierItem, with its menu served over the
 // dbusmenu protocol: the panel reads both from this process over the session
 // bus. Only the parts a plain menu of labels needs are implemented.
@@ -25,7 +27,7 @@ class TrayMenuItem {
   final bool? checked;
   final void Function()? onTap;
   final List<TrayMenuItem> children;
-  final bool _isSeparator;
+  final bool isSeparator;
 
   const TrayMenuItem({
     required this.label,
@@ -33,7 +35,7 @@ class TrayMenuItem {
     this.checked,
     this.onTap,
     this.children = const [],
-  }) : _isSeparator = false;
+  }) : isSeparator = false;
 
   const TrayMenuItem.separator()
     : label = '',
@@ -41,7 +43,7 @@ class TrayMenuItem {
       checked = null,
       onTap = null,
       children = const [],
-      _isSeparator = true;
+      isSeparator = true;
 }
 
 class _MenuNode {
@@ -56,7 +58,7 @@ class _MenuNode {
     if (item == null) {
       return {'children-display': DBusString('submenu')};
     }
-    if (item._isSeparator) {
+    if (item.isSeparator) {
       return {'type': DBusString('separator'), 'visible': DBusBoolean(true)};
     }
     final checked = item.checked;
@@ -393,7 +395,7 @@ DBusIntrospectProperty _property(String name, String type) =>
     );
 
 /// The tray icon and its menu on the session bus.
-class StatusItem {
+class StatusItem implements Tray {
   final DBusClient _client;
   final StatusNotifierItem _item;
   final DbusMenu _menu;
@@ -459,10 +461,13 @@ class StatusItem {
         replySignature: DBusSignature(''),
       );
 
+  @override
   Future<void> setMenu(List<TrayMenuItem> items) => _menu.setItems(items);
 
+  @override
   Future<void> setTooltip(String text) => _item.setTooltip(text);
 
+  @override
   Future<void> close() async {
     await _watcherChanges.cancel();
     await _client.releaseName(_busName);

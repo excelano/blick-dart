@@ -1,10 +1,12 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'status_item.dart';
+import 'windows_tray.dart';
 
 export 'status_item.dart' show TrayMenuItem, TrayPixmap;
 
@@ -37,11 +39,7 @@ Future<TrayPixmap> pixmapFromPng(Uint8List png) async {
   return pixmap;
 }
 
-class Tray {
-  final StatusItem _item;
-
-  Tray._(this._item);
-
+abstract interface class Tray {
   /// Returns null, without throwing, when there is no session bus or no
   /// StatusNotifierWatcher, so the app runs without a tray.
   static Future<Tray?> start({
@@ -49,19 +47,18 @@ class Tray {
     required TrayPixmap iconPixmap,
     required void Function() onActivate,
     List<TrayMenuItem> menu = const [],
-  }) async {
-    final item = await StatusItem.start(
-      title: title,
-      icon: iconPixmap,
-      onActivate: onActivate,
-      menuItems: menu,
-    );
-    return item == null ? null : Tray._(item);
-  }
+  }) => Platform.isWindows
+      ? WindowsTray.start(title: title, onActivate: onActivate, menu: menu)
+      : StatusItem.start(
+          title: title,
+          icon: iconPixmap,
+          onActivate: onActivate,
+          menuItems: menu,
+        );
 
-  Future<void> setMenu(List<TrayMenuItem> items) => _item.setMenu(items);
+  Future<void> setMenu(List<TrayMenuItem> items);
 
-  Future<void> setTooltip(String text) => _item.setTooltip(text);
+  Future<void> setTooltip(String text);
 
-  Future<void> close() => _item.close();
+  Future<void> close();
 }

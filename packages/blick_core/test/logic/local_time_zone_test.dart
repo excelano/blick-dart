@@ -13,6 +13,11 @@ void main() {
     expect(tz.local.name, 'Europe/Berlin');
   });
 
+  test('a Windows zone name becomes its IANA zone', () {
+    expect(useLocalTimeZone('W. Europe Standard Time'), 'Europe/Berlin');
+    expect(tz.local.name, 'Europe/Berlin');
+  });
+
   test('an unknown or missing zone falls back to UTC', () {
     expect(useLocalTimeZone('Mars/Olympus'), tz.UTC.name);
     expect(tz.local, tz.UTC);

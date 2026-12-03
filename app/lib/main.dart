@@ -15,6 +15,7 @@ import 'platform/prefs_store.dart';
 import 'platform/secure_token_store.dart';
 import 'platform/time_zone.dart';
 import 'platform/window.dart';
+import 'platform/windows_time_zone.dart';
 import 'state/app_controller.dart';
 import 'state/accounts.dart';
 import 'state/migration.dart';
@@ -24,7 +25,9 @@ import 'ui/app_root.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  useLocalTimeZone(systemTimeZoneName());
+  useLocalTimeZone(
+    Platform.isWindows ? windowsTimeZoneName() : systemTimeZoneName(),
+  );
   final demo = Platform.environment['BLICK_DEMO'] == '1';
   final l10n = lookupAppLocalizations(const Locale('en'));
   final prefs = await PrefsStore.load();
@@ -49,7 +52,8 @@ Future<void> main() async {
   await accounts.load();
 
   final notifier = DesktopNotifier(
-    LinuxNotificationPlugin(
+    LocalNotificationPlugin(
+      appName: appName,
       actionName: l10n.notificationOpen,
       iconAsset: 'assets/tray/blick.png',
     ),

@@ -4,13 +4,17 @@
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-/// Loads the time zone database and makes the IANA zone [name] `tz.local`,
-/// or UTC when [name] is null or unknown. Returns the zone now in use.
+import '../graph/windows_zones.dart';
+
+/// Loads the time zone database and makes the zone [name], IANA or Windows,
+/// `tz.local`, or UTC when [name] is null or unknown. Returns the zone now in use.
 String useLocalTimeZone(String? name) {
   tzdata.initializeTimeZones();
   tz.Location location;
   try {
-    location = name == null ? tz.UTC : tz.getLocation(name);
+    location = name == null
+        ? tz.UTC
+        : tz.getLocation(windowsToIana[name] ?? name);
   } on tz.LocationNotFoundException {
     location = tz.UTC;
   }

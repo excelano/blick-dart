@@ -5,3 +5,4 @@ SPEC.md
 /target/
 /ship.toml
 /build/
+/packaging/windows/screenshots/

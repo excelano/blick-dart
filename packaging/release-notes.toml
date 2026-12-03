@@ -1,0 +1,9 @@
+# What this release tells the Microsoft Store it changed. The version must
+# match the release being shipped, or ship-winstore stops.
+
+version = "0.4.0"
+
+[locales."en-us"]
+whats-new = """
+Blick comes to Windows.
+"""

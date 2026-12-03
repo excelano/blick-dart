@@ -16,9 +16,17 @@ abstract interface class NotificationPlugin {
   Future<void> cancel(int id);
 }
 
-class LinuxNotificationPlugin implements NotificationPlugin {
-  LinuxNotificationPlugin({required this.actionName, required this.iconAsset});
+class LocalNotificationPlugin implements NotificationPlugin {
+  LocalNotificationPlugin({
+    required this.appName,
+    required this.actionName,
+    required this.iconAsset,
+  });
 
+  static const _windowsAppUserModelId = 'Excelano.Blick';
+  static const _windowsActivationGuid = '498f7a7d-7844-453e-8c84-2aead1ef1646';
+
+  final String appName;
   final String actionName;
   final String iconAsset;
   final _plugin = FlutterLocalNotificationsPlugin();
@@ -30,6 +38,11 @@ class LinuxNotificationPlugin implements NotificationPlugin {
           linux: LinuxInitializationSettings(
             defaultActionName: actionName,
             defaultIcon: AssetsLinuxIcon(iconAsset),
+          ),
+          windows: WindowsInitializationSettings(
+            appName: appName,
+            appUserModelId: _windowsAppUserModelId,
+            guid: _windowsActivationGuid,
           ),
         ),
         onDidReceiveNotificationResponse: (response) => onTap(response.payload),
