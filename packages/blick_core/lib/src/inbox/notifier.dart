@@ -60,6 +60,8 @@ abstract interface class Notifier {
 
   Future<void> cancel(String id);
 
+  Future<void> cancelPending(String id);
+
   /// Times every pending notification again from its [LocalNotification.fireAt]
   /// on the wall clock, after the clock jumped (a suspend and resume). One
   /// whose time passed shows now unless its [LocalNotification.expiresAt]

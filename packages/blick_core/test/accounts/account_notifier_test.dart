@@ -48,6 +48,22 @@ void main() {
     expect(inner.scheduled.keys, unorderedEquals(['m3@A', 'm1@B']));
   });
 
+  test('replacing meeting reminders leaves the shown ones alone', () async {
+    await a.scheduleMeetingReminders([notification('m1')]);
+    await a.scheduleMeetingReminders([notification('m2')]);
+    await a.clearMeetingReminders();
+
+    expect(inner.cancelledIds, isEmpty);
+    expect(inner.cancelledPendingIds, ['m1@A', 'm2@A']);
+  });
+
+  test('cancelPending maps the inbox id to the scheduled id', () async {
+    await a.schedule(notification('blick.reminder.e1'));
+    await a.cancelPending('blick.reminder.e1');
+
+    expect(inner.cancelledPendingIds, ['blick.reminder.e1@A']);
+  });
+
   test('clearMeetingReminders cancels this account\'s meetings', () async {
     await a.scheduleMeetingReminders([notification('m1')]);
     await b.scheduleMeetingReminders([notification('m1')]);

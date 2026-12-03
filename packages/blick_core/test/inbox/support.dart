@@ -264,6 +264,7 @@ class FakeNotifier implements Notifier {
   LocalNotification? brief;
   final Map<String, LocalNotification> scheduled = {};
   final List<String> cancelledIds = [];
+  final List<String> cancelledPendingIds = [];
   int cancelAllCount = 0;
   int rearmCount = 0;
 
@@ -293,6 +294,12 @@ class FakeNotifier implements Notifier {
   @override
   Future<void> cancel(String id) async {
     cancelledIds.add(id);
+    scheduled.remove(id);
+  }
+
+  @override
+  Future<void> cancelPending(String id) async {
+    cancelledPendingIds.add(id);
     scheduled.remove(id);
   }
 
@@ -339,6 +346,9 @@ class FailingNotifier implements Notifier {
 
   @override
   Future<void> cancel(String id) async => _fail();
+
+  @override
+  Future<void> cancelPending(String id) async => _fail();
 
   @override
   Future<void> rearm() async => _fail();

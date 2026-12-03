@@ -125,6 +125,12 @@ class RecordingNotifier implements Notifier {
   }
 
   @override
+  Future<void> cancelPending(String id) async {
+    pending.remove(id);
+    calls.add('cancelPending:$id');
+  }
+
+  @override
   Future<void> rearm() async => calls.add('rearm');
   @override
   Future<void> cancelAll() async {}

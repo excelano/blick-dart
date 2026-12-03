@@ -138,6 +138,15 @@ class DesktopNotifier implements Notifier {
   Future<void> cancel(String id) => _cancel(numericId(id));
 
   @override
+  Future<void> cancelPending(String id) async {
+    final numeric = numericId(id);
+    if (_pending.remove(numeric) case (_, final timer)) {
+      timer.cancel();
+      _groups.remove(numeric);
+    }
+  }
+
+  @override
   Future<void> rearm() async {
     for (final MapEntry(key: id, value: (notification, timer)) in [
       ..._pending.entries,

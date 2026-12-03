@@ -157,6 +157,19 @@ void main() {
     expect(plugin.cancelled, [DesktopNotifier.numericId('blick.reminder.e1')]);
   });
 
+  test('cancelPending stops the timer and leaves a shown one', () async {
+    await notifier.schedule(
+      note('blick.reminder.e1', fireAt: now.add(const Duration(minutes: 5))),
+    );
+    await notifier.schedule(note('blick.reminder.e2'));
+
+    await notifier.cancelPending('blick.reminder.e1');
+    await notifier.cancelPending('blick.reminder.e2');
+
+    expect(timers.single.cancelled, isTrue);
+    expect(plugin.cancelled, isEmpty);
+  });
+
   test('meeting reminders replace the whole set', () async {
     final later = now.add(const Duration(hours: 1));
     await notifier.scheduleMeetingReminders([

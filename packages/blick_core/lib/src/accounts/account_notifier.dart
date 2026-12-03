@@ -55,7 +55,7 @@ class AccountNotifier implements Notifier {
     _meetingIds = {};
     for (final id in ids) {
       _scheduledIds.remove(id);
-      await _inner.cancel(id);
+      await _inner.cancelPending(id);
     }
   }
 
@@ -85,6 +85,13 @@ class AccountNotifier implements Notifier {
     final scopedId = _scopedId(id);
     _scheduledIds.remove(scopedId);
     return _inner.cancel(scopedId);
+  }
+
+  @override
+  Future<void> cancelPending(String id) {
+    final scopedId = _scopedId(id);
+    _scheduledIds.remove(scopedId);
+    return _inner.cancelPending(scopedId);
   }
 
   @override
