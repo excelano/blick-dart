@@ -400,6 +400,8 @@ class _SummaryList extends StatelessWidget {
     final active = workday.currentMeeting(now);
     final later = workday.remainingLaterToday(now);
     final combined = controller.settings.combinedInbox;
+    final emails = withOpenEmail(summary.emails, selection);
+    final chats = withOpenChat(summary.chats, selection);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
       children: [
@@ -457,10 +459,10 @@ class _SummaryList extends StatelessWidget {
             ),
           ),
         if (combined)
-          ..._combinedSection(context, workday, summary)
+          ..._combinedSection(context, workday, summary, emails, chats)
         else ...[
-          ..._chatSection(context, workday, summary),
-          ..._emailSection(context, workday, summary),
+          ..._chatSection(context, workday, summary, chats),
+          ..._emailSection(context, workday, summary, emails),
         ],
       ],
     );
@@ -480,6 +482,7 @@ class _SummaryList extends StatelessWidget {
     BuildContext context,
     Workday workday,
     InboxSummary summary,
+    List<ChatMessage> chats,
   ) {
     final l10n = AppLocalizations.of(context);
     return [
@@ -488,14 +491,14 @@ class _SummaryList extends StatelessWidget {
         count: summary.chats.length,
         onOpen: () => actions.openChatList(context),
       ),
-      if (summary.chats.isEmpty)
+      if (chats.isEmpty)
         _EmptyAction(
           label: l10n.markTodaysChatsUnread,
           icon: Icons.chat_bubble_outline,
           busy: workday.activeBulkActivity == BulkActivity.todaysChats,
           onPressed: actions.markTodaysChatsUnread,
         ),
-      for (final chat in summary.chats) _chatRow(context, workday, chat),
+      for (final chat in chats) _chatRow(context, workday, chat),
     ];
   }
 
@@ -503,6 +506,7 @@ class _SummaryList extends StatelessWidget {
     BuildContext context,
     Workday workday,
     InboxSummary summary,
+    List<Email> emails,
   ) {
     final l10n = AppLocalizations.of(context);
     final extras = summary.totalUnreadEmails - summary.emails.length;
@@ -515,9 +519,8 @@ class _SummaryList extends StatelessWidget {
         subtitle: extras > 0 ? l10n.moreUnread(extras) : null,
         trailing: _bulkMenu(workday, summary),
       ),
-      if (summary.emails.isEmpty) _markEmailsUnread(context, workday),
-      for (final email in summary.emails)
-        _emailRow(context, workday, email, counts),
+      if (emails.isEmpty) _markEmailsUnread(context, workday),
+      for (final email in emails) _emailRow(context, workday, email, counts),
     ];
   }
 
@@ -525,17 +528,16 @@ class _SummaryList extends StatelessWidget {
     BuildContext context,
     Workday workday,
     InboxSummary summary,
+    List<Email> emails,
+    List<ChatMessage> chats,
   ) {
     final l10n = AppLocalizations.of(context);
-    final items = InboxItem.merged(
-      emails: summary.emails,
-      chats: summary.chats,
-    );
+    final items = InboxItem.merged(emails: emails, chats: chats);
     final counts = _UnreadCounts(summary.emails);
     return [
       _SectionHeader(
         title: l10n.inbox,
-        count: items.length,
+        count: summary.emails.length + summary.chats.length,
         menu: [
           MenuAction(
             value: () => actions.openEmailList(context),

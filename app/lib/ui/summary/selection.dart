@@ -99,3 +99,23 @@ final class MeetingSelection extends Selection {
   @override
   bool _shownIn(Workday workday) => workday.meetingWithId(meeting.id) != null;
 }
+
+List<Email> withOpenEmail(List<Email> emails, Selection? selection) {
+  if (selection is! EmailSelection) return emails;
+  final opened = selection.email;
+  if (emails.any((email) => email.id == opened.id)) return emails;
+  final at = emails.indexWhere(
+    (email) => email.received.isBefore(opened.received),
+  );
+  return [...emails]
+    ..insert(at < 0 ? emails.length : at, opened.copyWith(isRead: true));
+}
+
+List<ChatMessage> withOpenChat(List<ChatMessage> chats, Selection? selection) {
+  if (selection is! ChatSelection) return chats;
+  if (chats.any(selection._sameChat)) return chats;
+  final opened = selection.chat;
+  final at = chats.indexWhere((chat) => chat.sent.isBefore(opened.sent));
+  return [...chats]
+    ..insert(at < 0 ? chats.length : at, opened.copyWith(isRead: true));
+}

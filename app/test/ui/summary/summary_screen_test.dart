@@ -232,6 +232,64 @@ void main() {
     await finish(tester, controller);
   });
 
+  testWidgets('an opened email stays in the list, read, until another opens', (
+    tester,
+  ) async {
+    final controller = await pumpApp(tester);
+    final opened = shownEmails(tester)
+        .firstWhere((e) => e.subject == 'Steering committee deck (v3)');
+    final next = shownEmails(tester).firstWhere((e) => e.id != opened.id);
+    final order = shownEmails(tester).map((e) => e.id).toList();
+
+    await tester.tap(rowOf(opened));
+    await tester.pumpAndSettle();
+    expect(
+      controller.workday!.summary!.emails.map((e) => e.id),
+      isNot(contains(opened.id)),
+    );
+    final kept = tester.widget<EmailRow>(rowOf(opened));
+    expect(kept.email.isRead, isTrue);
+    expect(shownEmails(tester).map((e) => e.id), order);
+
+    await controller.refresh();
+    await tester.pumpAndSettle();
+    expect(rowOf(opened), findsOneWidget);
+
+    await tester.tap(rowOf(next));
+    await tester.pumpAndSettle();
+    expect(rowOf(opened), findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(rowOf(next), findsNothing);
+
+    await finish(tester, controller);
+  });
+
+  testWidgets('an opened chat stays in the list, read, until the pane clears', (
+    tester,
+  ) async {
+    final controller = await pumpApp(tester);
+    final chat = tester.widgetList<ChatRow>(find.byType(ChatRow)).first.chat;
+    Finder chatRow() => find.byWidgetPredicate(
+      (widget) => widget is ChatRow && widget.chat.chatId == chat.chatId,
+    );
+
+    await tester.tap(chatRow());
+    await tester.pumpAndSettle();
+    expect(
+      controller.workday!.summary!.chats.map((c) => c.chatId),
+      isNot(contains(chat.chatId)),
+    );
+    expect(tester.widget<ChatRow>(chatRow()).chat.isRead, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(chatRow(), findsNothing);
+
+    await finish(tester, controller);
+  });
+
   testWidgets('Escape clears the selection and Ctrl+N composes', (
     tester,
   ) async {
@@ -412,10 +470,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(calls, ['$tailspin:markRead ${email.id}']);
-    expect(shownEmails(tester).map((e) => e.id), isNot(contains(email.id)));
+    expect(shownEmails(tester).map((e) => e.id), contains(email.id));
 
     tester.widget<EmailPreview>(find.byType(EmailPreview)).onArchive();
     await tester.pumpAndSettle();
+    expect(shownEmails(tester).map((e) => e.id), isNot(contains(email.id)));
 
     expect(calls, [
       '$tailspin:markRead ${email.id}',
