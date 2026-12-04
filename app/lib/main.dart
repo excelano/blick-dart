@@ -17,6 +17,7 @@ import 'platform/phone.dart';
 import 'platform/platform_notifier.dart';
 import 'platform/prefs_store.dart';
 import 'platform/secure_token_store.dart';
+import 'platform/android_property.dart';
 import 'platform/time_zone.dart';
 import 'platform/window.dart';
 import 'platform/windows_time_zone.dart';
@@ -91,7 +92,9 @@ Future<void> main() async {
   final host = await AppHost.start(
     build: buildController,
     clearNotifications: notifier.cancelAll,
-    demo: Platform.environment['BLICK_DEMO'] == '1',
+    demo:
+        Platform.environment['BLICK_DEMO'] == '1' ||
+        Platform.isAndroid && await androidProperty('debug.blick.demo') == '1',
   );
   final shell = Platform.isAndroid ? null : DesktopShell(host);
   if (shell == null) {

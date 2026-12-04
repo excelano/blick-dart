@@ -3,6 +3,8 @@
 
 import 'dart:io';
 
+import 'android_property.dart';
+
 /// The system's IANA zone in the order libc reads it, so the zone agrees
 /// with `DateTime.toLocal`: the `TZ` variable, the target of
 /// `/etc/localtime`, then `/etc/timezone`. Null when none names a zone.
@@ -39,16 +41,5 @@ String? _readFile(String path) {
   }
 }
 
-Future<String?> androidTimeZoneName({
-  Future<ProcessResult> Function(String command, List<String> args)? run,
-}) async {
-  try {
-    final result = await (run ?? Process.run)('getprop', [
-      'persist.sys.timezone',
-    ]);
-    final name = '${result.stdout}'.trim();
-    return name.isEmpty ? null : name;
-  } on ProcessException {
-    return null;
-  }
-}
+Future<String?> androidTimeZoneName({ProcessRunner? run}) =>
+    androidProperty('persist.sys.timezone', run: run);
