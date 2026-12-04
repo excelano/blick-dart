@@ -5,12 +5,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:blick_core/blick_core.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
 import 'l10n/app_localizations.dart';
 import 'platform/browser.dart';
 import 'platform/desktop_notifier.dart';
+import 'platform/phone.dart';
 import 'platform/prefs_store.dart';
 import 'platform/secure_token_store.dart';
 import 'platform/time_zone.dart';
@@ -27,7 +29,12 @@ import 'ui/hosted_app.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   useLocalTimeZone(
-    Platform.isWindows ? windowsTimeZoneName() : systemTimeZoneName(),
+    Platform.isAndroid
+        ? await const MethodChannel('com.excelano.blick/time-zone')
+              .invokeMethod<String>('name')
+        : Platform.isWindows
+        ? windowsTimeZoneName()
+        : systemTimeZoneName(),
   );
   final l10n = lookupAppLocalizations(const Locale('en'));
   final prefs = await PrefsStore.load();
@@ -50,7 +57,11 @@ Future<void> main() async {
           ? (id) => demoTokens.putIfAbsent(id, MemoryTokenStore.new)
           : (id) => SecureTokenStore(key: SecureTokenStore.keyFor(id)),
       openBrowser: openBrowser,
-      signIn: demo ? _neverSignIn : signInInteractive,
+      signIn: demo
+          ? _neverSignIn
+          : Platform.isAndroid
+          ? _signInOnPhone
+          : signInInteractive,
     );
     if (!demo) {
       await migrateSingleAccount(
@@ -82,9 +93,16 @@ Future<void> main() async {
     clearNotifications: notifier.cancelAll,
     demo: Platform.environment['BLICK_DEMO'] == '1',
   );
-  final shell = DesktopShell(host);
+  final shell = Platform.isAndroid ? null : DesktopShell(host);
+  if (shell == null) {
+    followVisibility(
+      (visible) => visible
+          ? host.controller.windowFocusGained()
+          : host.controller.windowFocusLost(),
+    );
+  }
   notifier.onTap = (notification) {
-    unawaited(shell.bringForward());
+    if (shell != null) unawaited(shell.bringForward());
     if (notification.payload['joinUrl'] case final url?) {
       unawaited(openBrowser(Uri.parse(url)).catchError((_) {}));
     } else {
@@ -93,7 +111,7 @@ Future<void> main() async {
   };
 
   runApp(HostedApp(host: host));
-  await shell.start();
+  await shell?.start();
 }
 
 const _demoDomains = ['northwind.example', 'tailspin.example'];
@@ -126,6 +144,20 @@ Map<String, TokenStore> _demoTokenStores() => {
       ),
     ),
 };
+
+Future<TokenSet> _signInOnPhone(
+  Registration registration, {
+  required Future<void> Function(Uri url) openBrowser,
+  String? loginHint,
+  Future<void>? cancel,
+}) => signInInteractive(
+  registration,
+  openBrowser: openBrowser,
+  loginHint: loginHint,
+  cancel: cancel,
+  returnLink: signInReturnLink,
+  beforeExchange: untilResumed,
+);
 
 Future<TokenSet> _neverSignIn(
   Registration registration, {

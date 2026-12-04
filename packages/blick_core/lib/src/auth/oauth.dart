@@ -25,9 +25,12 @@ final class OAuthException implements Exception {
       'OAuthException: $code${description == null ? '' : ' ($description)'}';
 }
 
-String _page(String message) =>
-    '<!doctype html><meta charset="utf-8"><title>Blick</title>'
-    '<p>$message</p>';
+String _page(String message, String? returnLink) =>
+    '<!doctype html><meta charset="utf-8">'
+    '<meta name="viewport" content="width=device-width, initial-scale=1">'
+    '<title>Blick</title><p>$message</p>'
+    '${returnLink == null ? '' : '<p><a href="$returnLink">Return to Blick</a></p>'
+              '<script>location.href = "$returnLink";</script>'}';
 
 /// Signs in through the system browser: PKCE, and a redirect to a free port
 /// on localhost that this function listens on at 127.0.0.1. [openBrowser]
@@ -41,6 +44,8 @@ Future<TokenSet> signInInteractive(
   DateTime Function()? now,
   Duration timeout = const Duration(minutes: 5),
   Future<void>? cancel,
+  String? returnLink,
+  Future<void> Function()? beforeExchange,
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   try {
@@ -63,7 +68,7 @@ Future<TokenSet> signInInteractive(
       },
     );
 
-    final callback = _awaitCallback(server).timeout(
+    final callback = _awaitCallback(server, returnLink).timeout(
       timeout,
       onTimeout: () => throw const OAuthException('timeout'),
     )..ignore();
@@ -83,6 +88,7 @@ Future<TokenSet> signInInteractive(
       throw OAuthException(error, params['error_description']);
     }
     final code = params['code'] ?? (throw const OAuthException('no_code'));
+    await beforeExchange?.call();
     return await requestTokens(registration, client, now, {
       'grant_type': 'authorization_code',
       'code': code,
@@ -153,7 +159,10 @@ Map<String, Object?>? _jsonObjectOrNull(String body) {
 
 /// The query of the first request to reach [server] that carries a code or
 /// an error; anything else, such as a favicon request, gets a 404.
-Future<Map<String, String>> _awaitCallback(HttpServer server) async {
+Future<Map<String, String>> _awaitCallback(
+  HttpServer server,
+  String? returnLink,
+) async {
   await for (final request in server) {
     final params = request.uri.queryParameters;
     if (!params.containsKey('code') && !params.containsKey('error')) {
@@ -169,6 +178,7 @@ Future<Map<String, String>> _awaitCallback(HttpServer server) async {
           params.containsKey('error')
               ? 'Sign-in failed. Return to Blick for details.'
               : 'Signed in to Blick. You can close this tab.',
+          returnLink,
         ),
       );
     await request.response.close();

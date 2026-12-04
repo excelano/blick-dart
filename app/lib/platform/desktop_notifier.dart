@@ -32,22 +32,32 @@ class LocalNotificationPlugin implements NotificationPlugin {
   final _plugin = FlutterLocalNotificationsPlugin();
 
   @override
-  Future<bool> initialize(void Function(String? payload) onTap) async =>
-      await _plugin.initialize(
-        settings: InitializationSettings(
-          linux: LinuxInitializationSettings(
-            defaultActionName: actionName,
-            defaultIcon: AssetsLinuxIcon(iconAsset),
+  Future<bool> initialize(void Function(String? payload) onTap) async {
+    final ready =
+        await _plugin.initialize(
+          settings: InitializationSettings(
+            android: const AndroidInitializationSettings('ic_notification'),
+            linux: LinuxInitializationSettings(
+              defaultActionName: actionName,
+              defaultIcon: AssetsLinuxIcon(iconAsset),
+            ),
+            windows: WindowsInitializationSettings(
+              appName: appName,
+              appUserModelId: _windowsAppUserModelId,
+              guid: _windowsActivationGuid,
+            ),
           ),
-          windows: WindowsInitializationSettings(
-            appName: appName,
-            appUserModelId: _windowsAppUserModelId,
-            guid: _windowsActivationGuid,
-          ),
-        ),
-        onDidReceiveNotificationResponse: (response) => onTap(response.payload),
-      ) ??
-      false;
+          onDidReceiveNotificationResponse: (response) =>
+              onTap(response.payload),
+        ) ??
+        false;
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.requestNotificationsPermission();
+    return ready;
+  }
 
   @override
   Future<void> show(int id, String title, String body, String payload) =>

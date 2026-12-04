@@ -53,3 +53,19 @@ for size in 16 24 32 48 256; do
     desktop "$size" "$win/Square44x44Logo.targetsize-$size$form.png"
   done
 done
+
+res="$app/android/app/src/main/res"
+for pair in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+  rsvg-convert -w "${pair#*:}" -h "${pair#*:}" "$here/blick.svg" -o "$res/mipmap-${pair%:*}/ic_launcher.png"
+done
+sed -e '/<rect width="1024" height="1024" fill="url(#ground)"\/>/d' \
+    -e 's|<g transform="translate(0 40)">|<g transform="translate(512 512) scale(.68) translate(-512 -472)">|' \
+  "$here/blick.svg" > "$tmp/foreground.svg"
+grep -q 'scale(.68)' "$tmp/foreground.svg"
+sed -e '/fill="url(#halo)"/d' -e 's/fill="[^"]*"/fill="#FFFFFF"/g' \
+  "$tmp/foreground.svg" > "$tmp/monochrome.svg"
+sed 's|scale(.68)|scale(1.08)|' "$tmp/monochrome.svg" > "$tmp/notification.svg"
+mkdir -p "$res/drawable-nodpi"
+rsvg-convert -w 432 -h 432 "$tmp/foreground.svg" -o "$res/drawable-nodpi/ic_launcher_foreground.png"
+rsvg-convert -w 432 -h 432 "$tmp/monochrome.svg" -o "$res/drawable-nodpi/ic_launcher_monochrome.png"
+rsvg-convert -w 96 -h 96 "$tmp/notification.svg" -o "$res/drawable-nodpi/ic_notification.png"

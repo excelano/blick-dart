@@ -233,6 +233,73 @@ void main() {
       expect(q.containsKey('login_hint'), isFalse);
     });
 
+    test('a return link sends the browser back to the app', () async {
+      const link = 'com.excelano.blick://signed-in';
+      Future<String> pageFor(Map<String, String> Function(String) query) async {
+        late String body;
+        await signInInteractive(
+          Registration.published,
+          returnLink: link,
+          openBrowser: (url) async {
+            final q = url.queryParameters;
+            body = (await _visit(
+              Uri.parse(q['redirect_uri']!),
+              query(q['state']!),
+            )).body;
+          },
+          client: _tokenEndpoint((_, _) {}),
+        ).then((_) {}, onError: (_) {});
+        return body;
+      }
+
+      final signedIn = await pageFor((s) => {'code': 'c', 'state': s});
+      final failed = await pageFor(
+        (s) => {'error': 'access_denied', 'state': s},
+      );
+      for (final page in [signedIn, failed]) {
+        expect(page, contains('href="$link"'));
+        expect(page, contains('location.href = "$link"'));
+      }
+    });
+
+    test('without a return link the page has no link', () async {
+      late String body;
+      await signInInteractive(
+        Registration.published,
+        openBrowser: (url) async {
+          final q = url.queryParameters;
+          body = (await _visit(Uri.parse(q['redirect_uri']!), {
+            'code': 'c',
+            'state': q['state']!,
+          })).body;
+        },
+        client: _tokenEndpoint((_, _) {}),
+      );
+      expect(body, isNot(contains('href=')));
+    });
+
+    test('the code is exchanged only once beforeExchange completes', () async {
+      final back = Completer<void>();
+      var exchanged = false;
+      final signIn = signInInteractive(
+        Registration.published,
+        beforeExchange: () => back.future,
+        openBrowser: (url) async {
+          final q = url.queryParameters;
+          await _visit(Uri.parse(q['redirect_uri']!), {
+            'code': 'c',
+            'state': q['state']!,
+          });
+        },
+        client: _tokenEndpoint((_, _) => exchanged = true),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(exchanged, isFalse);
+      back.complete();
+      await signIn;
+      expect(exchanged, isTrue);
+    });
+
     test('the wait can be cancelled', () async {
       final cancelled = Future<void>.value();
       await expectLater(
