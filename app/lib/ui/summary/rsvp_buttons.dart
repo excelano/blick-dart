@@ -18,9 +18,11 @@ class RsvpButton extends StatelessWidget {
     this.label,
     this.isCurrentResponse = false,
     this.outlineColor,
+    this.showIcon = true,
   });
 
   final IconData icon;
+  final bool showIcon;
   final String semanticLabel;
   final String? label;
   final bool isCurrentResponse;
@@ -56,9 +58,10 @@ class RsvpButton extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 16, color: context.strongTextColor),
+                if (showIcon || label == null)
+                  Icon(icon, size: 16, color: context.strongTextColor),
                 if (label case final label?) ...[
-                  const SizedBox(width: 4),
+                  if (showIcon) const SizedBox(width: 4),
                   Flexible(
                     child: Text(
                       label,
@@ -79,6 +82,8 @@ class RsvpButton extends StatelessWidget {
   }
 }
 
+const _iconsFromWidth = 300.0;
+
 /// Accept, Maybe and Decline side by side, with the current response
 /// highlighted when [currentResponse] is set.
 class RsvpRow extends StatelessWidget {
@@ -96,7 +101,12 @@ class RsvpRow extends StatelessWidget {
   final MeetingResponse? currentResponse;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) =>
+        _buttons(context, showIcons: constraints.maxWidth >= _iconsFromWidth),
+  );
+
+  Widget _buttons(BuildContext context, {required bool showIcons}) {
     final l10n = AppLocalizations.of(context);
     Widget button(
       MeetingResponse response,
@@ -110,6 +120,7 @@ class RsvpRow extends StatelessWidget {
         semanticLabel: label,
         isCurrentResponse: currentResponse == response,
         outlineColor: outlineColor,
+        showIcon: showIcons,
         onPressed: () => onRsvp(response),
       ),
     );

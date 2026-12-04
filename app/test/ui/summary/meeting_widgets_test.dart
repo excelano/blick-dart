@@ -259,4 +259,39 @@ void main() {
       expect(joined, 0);
     });
   });
+
+  group('RsvpRow', () {
+    Future<void> pumpRow(WidgetTester tester, double width) async {
+      tester.view.physicalSize = const Size(900, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        BlickApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: width,
+                child: RsvpRow(onRsvp: (_) {}),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('a narrow row keeps the words and drops the icons', (
+      tester,
+    ) async {
+      await pumpRow(tester, 244);
+      expect(find.text('Accept'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsNothing);
+    });
+
+    testWidgets('a wide row shows icons and words', (tester) async {
+      await pumpRow(tester, 400);
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.text('Accept'), findsOneWidget);
+    });
+  });
 }
