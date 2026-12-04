@@ -550,6 +550,7 @@
   "noStarredChats": "No recent chats from starred senders.",
   "notifications": "Notifications",
   "notificationsFooter": "Meeting reminders arrive 1 minute before each meeting. New-message alerts arrive on each refresh while Blick is running.",
+  "notificationsFooterPhone": "Meeting reminders arrive 1 minute before each meeting. New-message alerts arrive on each refresh, about every 15 minutes while Blick is closed, or later when Android holds back background work.",
   "meetingReminders": "Meeting reminders",
   "newEmailNudge": "New email",
   "newChatNudge": "New chats",

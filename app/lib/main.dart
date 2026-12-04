@@ -5,12 +5,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:blick_core/blick_core.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
 import 'l10n/app_localizations.dart';
 import 'platform/android_notifier.dart';
+import 'platform/background_refresh.dart';
 import 'platform/browser.dart';
 import 'platform/desktop_notifier.dart';
 import 'platform/phone.dart';
@@ -32,8 +32,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   useLocalTimeZone(
     Platform.isAndroid
-        ? await const MethodChannel('com.excelano.blick/time-zone')
-              .invokeMethod<String>('name')
+        ? await androidTimeZoneName()
         : Platform.isWindows
         ? windowsTimeZoneName()
         : systemTimeZoneName(),
@@ -42,13 +41,7 @@ Future<void> main() async {
   final prefs = await PrefsStore.load();
 
   final alarms = FlutterAlarmNotifications(
-    channelNames: {
-      'blick.meeting': l10n.meetingReminders,
-      'blick.mail': l10n.newEmailNudge,
-      'blick.chat': l10n.newChatNudge,
-      'blick.brief': l10n.morningBrief,
-      'blick.reminder': l10n.emailReminders,
-    },
+    channelNames: notificationChannelNames(l10n),
   );
   final PlatformNotifier notifier = Platform.isAndroid
       ? AndroidNotifier(alarms)
@@ -91,13 +84,7 @@ Future<void> main() async {
       notifier: notifier,
       store: store,
       demo: demo,
-      makeGraph: demo
-          ? _demoGraph
-          : (session) => GraphApi(
-              GraphHttp(session.auth.accessToken),
-              clientId: session.account.registration.clientId,
-              token: session.auth.accessToken,
-            ),
+      makeGraph: demo ? _demoGraph : graphFor,
     );
   }
 
@@ -108,6 +95,7 @@ Future<void> main() async {
   );
   final shell = Platform.isAndroid ? null : DesktopShell(host);
   if (shell == null) {
+    unawaited(scheduleBackgroundRefresh(host));
     askForPermissions(
       host,
       notifications: alarms.requestPermission,

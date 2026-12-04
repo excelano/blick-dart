@@ -1,30 +1,30 @@
-# Blick for Linux and Windows: Privacy Statement
+# Blick for Linux, Windows and Android: Privacy Statement
 
-Blick is a desktop app for Linux and Windows that reads from and writes to your Microsoft 365 accounts on your behalf. This document is the canonical statement of what it does and does not do with your data. The repository is open source so that every claim here can be checked against the code.
+Blick is an app for Linux, Windows and Android that reads from and writes to your Microsoft 365 accounts on your behalf. This document is the canonical statement of what it does and does not do with your data. The repository is open source so that every claim here can be checked against the code.
 
-## What stays on your computer
+## What stays on your device
 
-When Blick refreshes, it fetches calendar events, unread email, Teams chats and your presence from the Microsoft Graph API with each account's own credentials. That data is held in memory long enough to show it, and is fetched again on the next refresh rather than kept between runs.
+When Blick refreshes, it fetches calendar events, unread email, Teams chats and your presence from the Microsoft Graph API with each account's own credentials. That data is held in memory long enough to show it, and is fetched again on the next refresh rather than kept between runs. On Android, Blick also refreshes in the background while it is closed, about every 15 minutes or as often as Android allows, so that its notifications arrive; that refresh makes the same requests as one in the open app.
 
-Each account's Microsoft sign-in tokens are stored separately, under a key for that account: on Linux in Blick's item in your desktop's Secret Service (GNOME Keyring, KWallet or another provider), and on Windows in a file in Blick's application data folder, encrypted for your Windows user with the Data Protection API.
+Each account's Microsoft sign-in tokens are stored separately, under a key for that account: on Linux in Blick's item in your desktop's Secret Service (GNOME Keyring, KWallet or another provider), on Windows in a file in Blick's application data folder, encrypted for your Windows user with the Data Protection API, and on Android in Blick's private storage, encrypted with a key held in the Android Keystore.
 
-Blick keeps a settings file in your user account's application data. It holds the list of accounts you have added, with each one's address, display name and the app registration it signs in with; your choices in Settings; for each account the senders you have starred, a Teams status you have pinned with the time that pin expires, and the message identifiers it uses to tell a new message from one you have already seen. If you turn on Bogenzeit, the latitude and longitude you type in are kept there too, to compute solar times for your meetings; Blick never asks the operating system for your location. Removing an account deletes its tokens and its entries, and uninstalling Blick removes the rest.
+Blick keeps a settings file in your user account's application data, or on Android in Blick's private storage, which Android's backup to your Google account leaves out. It holds the list of accounts you have added, with each one's address, display name and the app registration it signs in with; your choices in Settings; for each account the senders you have starred, a Teams status you have pinned with the time that pin expires, and the message identifiers it uses to tell a new message from one you have already seen. If you turn on Bogenzeit, the latitude and longitude you type in are kept there too, to compute solar times for your meetings; Blick never asks the operating system for your location. Removing an account deletes its tokens and its entries, and uninstalling Blick removes the rest.
 
-Notifications you turn on, for meeting reminders, new mail and chats, and the morning brief, are shown by your desktop's notification service. Their text, such as a sender and a subject, appears there and stays in the notification history your desktop keeps, under that desktop's own settings.
+Notifications you turn on, for meeting reminders, new mail and chats, and the morning brief, are shown by your desktop's notification service or by Android. Their text, such as a sender and a subject, appears there and stays in the notification history the system keeps, under its own settings.
 
 When you open an attachment, Blick writes it to your temporary folder and hands it to the application your computer uses for that kind of file. When you save one, it is written where you choose.
 
 Try a sample workday, on the first screen, shows made-up accounts held in memory, and sends nothing anywhere.
 
-## What leaves your computer
+## What leaves your device
 
-**Sign-in.** Adding an account opens Microsoft's sign-in page in your web browser. Blick never sees your password. The browser hands the result back to Blick over a loopback address on your own computer (`http://localhost`), protected by PKCE, and Blick exchanges it for tokens at `login.microsoftonline.com`.
+**Sign-in.** Adding an account opens Microsoft's sign-in page in your web browser. Blick never sees your password. The browser hands the result back to Blick over a loopback address on your own device (`http://localhost`), protected by PKCE, and Blick exchanges it for tokens at `login.microsoftonline.com`.
 
 **Microsoft Graph API calls.** Every request Blick makes goes to `graph.microsoft.com` or to `login.microsoftonline.com` for sign-in and token renewal. Each carries the access token of one account and returns the calendar, mail, chat and presence data that account can see. When you act on something, the write goes to the same destinations through the account the item came from; a token is never used for another account's data. Blick adds no headers, identifiers or analytics of its own to this traffic.
 
 **What you choose to open.** An email's remote images are held back until you choose to load them for that message; loading them fetches them from wherever the sender put them, as any mail client does. A link, a Teams meeting's join link or a chat you open in Teams goes to your web browser or the Teams app, and from there is that application's business.
 
-**Nothing else.** Blick makes no other network requests: no analytics, no crash reporting, no telemetry, no logging that leaves the computer, and no third-party SDK that would. There is no Excelano server for it to talk to. This is enforced by the absence of code, not by a policy that depends on the developer behaving well.
+**Nothing else.** Blick makes no other network requests: no analytics, no crash reporting, no telemetry, no logging that leaves the device, and no third-party SDK that would. There is no Excelano server for it to talk to. This is enforced by the absence of code, not by a policy that depends on the developer behaving well.
 
 ## Writes
 
@@ -36,9 +36,9 @@ The Microsoft 365 permissions Blick requests match that surface and are the same
 
 Blick does not collect Microsoft 365 content, usage events, screen views, clicks, feature counts, crash reports, performance metrics, diagnostic logs, device identifiers, advertising identifiers, installation identifiers or anything else. Nothing is sent to Excelano.
 
-## One thing outside the app's control
+## Outside the app's control
 
-On Windows, Windows Error Reporting can send a report to Microsoft when an app crashes, under the diagnostic-data setting in **Settings > Privacy & security > Diagnostics & feedback**, and Microsoft shows developers aggregate failure data for their Microsoft Store apps. Blick neither collects nor sends this data, and the repository contains no code that touches it, but the developer account may still see aggregate crash signatures. That setting applies to every app on the computer.
+On Windows, Windows Error Reporting can send a report to Microsoft when an app crashes, under the diagnostic-data setting in **Settings > Privacy & security > Diagnostics & feedback**, and Microsoft shows developers aggregate failure data for their Microsoft Store apps. Blick neither collects nor sends this data, and the repository contains no code that touches it, but the developer account may still see aggregate crash signatures. That setting applies to every app on the computer. On Android, Google Play's Android vitals collects crash and app-not-responding data for apps installed from Play when the phone's usage and diagnostics setting allows it, and shows developers aggregate figures. Blick does not touch that data either.
 
 ## How to verify the claims yourself
 

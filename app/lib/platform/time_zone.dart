@@ -38,3 +38,17 @@ String? _readFile(String path) {
     return null;
   }
 }
+
+Future<String?> androidTimeZoneName({
+  Future<ProcessResult> Function(String command, List<String> args)? run,
+}) async {
+  try {
+    final result = await (run ?? Process.run)('getprop', [
+      'persist.sys.timezone',
+    ]);
+    final name = '${result.stdout}'.trim();
+    return name.isEmpty ? null : name;
+  } on ProcessException {
+    return null;
+  }
+}

@@ -5,8 +5,17 @@ import 'package:blick_core/blick_core.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../l10n/app_localizations.dart';
 import 'notification_codec.dart';
 import 'platform_notifier.dart';
+
+Map<String, String> notificationChannelNames(AppLocalizations l10n) => {
+  'blick.meeting': l10n.meetingReminders,
+  'blick.mail': l10n.newEmailNudge,
+  'blick.chat': l10n.newChatNudge,
+  'blick.brief': l10n.morningBrief,
+  'blick.reminder': l10n.emailReminders,
+};
 
 abstract interface class AlarmNotificationPlugin {
   Future<bool> initialize(void Function(String? payload) onTap);

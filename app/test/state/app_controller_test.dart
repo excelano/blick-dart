@@ -208,6 +208,7 @@ void main() {
     WidgetTester tester, {
     List<String> ids = const ['a', 'b'],
     bool viewAll = false,
+    bool background = false,
   }) async {
     final store = MemoryKeyValueStore();
     final list = AccountList(store);
@@ -251,7 +252,12 @@ void main() {
               controller.inbox?.preferences.meetingReminders,
         );
       },
-    )..start();
+    );
+    if (background) {
+      await controller.refreshInBackground();
+    } else {
+      controller.start();
+    }
     await tester.pump();
   }
 
@@ -276,6 +282,37 @@ void main() {
   }
 
   int count(String call) => calls.where((c) => c == call).length;
+
+  testWidgets('a background refresh loads every signed-in account once, '
+      'without timers and without counting as the user', (tester) async {
+    settings.meetingReminders = true;
+    await open(tester, background: true);
+
+    expect(count('a:unreadEmails'), 1);
+    expect(count('b:unreadEmails'), 1);
+    expect(count('a:refreshPresenceSession'), 0);
+    expect(controller.userPresent, isFalse);
+    expect(notifier.pending, isNotEmpty);
+    await advance(tester, const Duration(minutes: 6));
+    expect(count('a:unreadEmails'), 1);
+    controller.dispose();
+  });
+
+  testWidgets('a background refresh of a running app refreshes its inboxes '
+      'without counting as the user', (tester) async {
+    await open(tester, ids: ['a']);
+    controller.windowFocusLost();
+    await advance(tester, const Duration(minutes: 16));
+    final before = count('a:unreadEmails');
+    final inbox = inboxOf('a');
+
+    await controller.refreshInBackground();
+
+    expect(inboxOf('a'), same(inbox));
+    expect(count('a:unreadEmails'), before + 1);
+    expect(controller.userPresent, isFalse);
+    await finish(tester);
+  });
 
   group('one account', () {
     testWidgets('settings reach the inbox before its first refresh', (

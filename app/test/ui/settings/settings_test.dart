@@ -7,6 +7,7 @@ import 'package:blick_desktop/state/settings.dart';
 import 'package:blick_desktop/ui/accounts/accounts_section.dart';
 import 'package:blick_desktop/ui/settings/bogenzeit_section.dart';
 import 'package:blick_desktop/ui/settings/settings_screen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -64,6 +65,30 @@ void main() {
     await tester.tap(find.text('Everyone').last);
     await tester.pumpAndSettle();
     expect(settings.newEmailNudge, NudgeScope.everyone);
+  });
+
+  Future<void> footerOn(
+    WidgetTester tester,
+    TargetPlatform platform,
+    String says,
+  ) async {
+    debugDefaultTargetPlatformOverride = platform;
+    try {
+      await pumpScreen(tester, screen());
+      expect(find.textContaining(says), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  }
+
+  testWidgets('on the desktop alerts arrive while Blick runs', (tester) async {
+    await footerOn(tester, TargetPlatform.linux, 'while Blick is running');
+  });
+
+  testWidgets('on Android alerts arrive with the background refresh', (
+    tester,
+  ) async {
+    await footerOn(tester, TargetPlatform.android, 'about every 15 minutes');
   });
 
   testWidgets('lists the accounts', (tester) async {

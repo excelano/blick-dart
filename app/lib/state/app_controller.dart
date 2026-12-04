@@ -239,6 +239,16 @@ class AppController extends ChangeNotifier {
     return _refresh(_inboxes.keys);
   }
 
+  Future<void> refreshInBackground() async {
+    if (_inboxes.isNotEmpty) return _refresh(_inboxes.keys);
+    final sessions = [
+      for (final session in accounts.sessions)
+        if (_signedIn(session)) session,
+    ];
+    sessions.forEach(_open);
+    await _firstLoad(sessions);
+  }
+
   void windowFocusGained() {
     windowFocused = true;
     unawaited(_refresh(_inboxes.keys, ifStale: true));
@@ -432,6 +442,7 @@ class AppController extends ChangeNotifier {
       _open(session);
     }
     if (opened.isNotEmpty) {
+      _startTimers();
       unawaited(_firstLoad(opened));
     } else if (closed) {
       unawaited(_scheduleBrief());
@@ -494,15 +505,17 @@ class AppController extends ChangeNotifier {
       isUserPresent: () => userPresent,
     );
     inbox.addListener(notifyListeners);
-    if (_refreshTimer == null) {
-      _userActed();
-      clock.value = _now();
-      _refreshTimer = Timer.periodic(
-        _refreshInterval,
-        (_) => unawaited(_refresh(_inboxes.keys)),
-      );
-      _tickTimer = Timer.periodic(_tickInterval, (_) => _tick());
-    }
+  }
+
+  void _startTimers() {
+    if (_refreshTimer != null) return;
+    _userActed();
+    clock.value = _now();
+    _refreshTimer = Timer.periodic(
+      _refreshInterval,
+      (_) => unawaited(_refresh(_inboxes.keys)),
+    );
+    _tickTimer = Timer.periodic(_tickInterval, (_) => _tick());
   }
 
   Future<void> _firstLoad(List<Session> sessions) async {

@@ -120,7 +120,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 _Section(
                   title: l10n.notifications,
-                  footer: l10n.notificationsFooter,
+                  footer: Theme.of(context).platform == TargetPlatform.android
+                      ? l10n.notificationsFooterPhone
+                      : l10n.notificationsFooter,
                   children: [
                     SwitchListTile(
                       title: Text(l10n.meetingReminders),

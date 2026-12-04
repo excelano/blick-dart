@@ -43,6 +43,12 @@ class SessionError {
   final String? detail;
 }
 
+GraphApi graphFor(Session session) => GraphApi(
+  GraphHttp(session.auth.accessToken),
+  clientId: session.account.registration.clientId,
+  token: session.auth.accessToken,
+);
+
 class Session extends ChangeNotifier {
   Session({
     required this.account,
