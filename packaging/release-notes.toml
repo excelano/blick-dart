@@ -1,9 +1,9 @@
 # What this release tells the Microsoft Store it changed. The version must
 # match the release being shipped, or ship-winstore stops.
 
-version = "0.4.0"
+version = "0.5.0"
 
 [locales."en-us"]
 whats-new = """
-Blick comes to Windows.
+Page through your unread chats and email with the arrow keys, or J and K, and act on the open message with a single key: E archives, Delete deletes, U keeps it unread, R replies and F forwards. The last email you read no longer stays in the list.
 """
