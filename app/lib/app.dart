@@ -13,11 +13,11 @@ import 'ui/brand.dart';
 const appName = 'Blick';
 
 class BlickApp extends StatelessWidget {
-  const BlickApp({super.key, required this.home, this.banner});
+  const BlickApp({super.key, required this.home, this.frame});
 
   final Widget home;
 
-  final Widget? banner;
+  final Widget Function(Widget navigator)? frame;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -33,13 +33,6 @@ class BlickApp extends StatelessWidget {
     ],
     supportedLocales: AppLocalizations.supportedLocales,
     home: home,
-    builder: banner == null
-        ? null
-        : (context, navigator) => Column(
-            children: [
-              banner!,
-              Expanded(child: navigator!),
-            ],
-          ),
+    builder: frame == null ? null : (context, navigator) => frame!(navigator!),
   );
 }

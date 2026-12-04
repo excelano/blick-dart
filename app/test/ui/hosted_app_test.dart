@@ -61,6 +61,25 @@ void main() {
     await finish(tester, host);
   });
 
+  testWidgets('the screens under the banner leave the status bar to it, '
+      'and take it back when the sample ends', (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 120);
+    addTearDown(tester.view.resetPadding);
+    final host = await pumpHosted(tester);
+    double topInset() =>
+        MediaQuery.paddingOf(tester.element(find.byType(Scaffold).first)).top;
+    expect(topInset(), 120);
+
+    await tester.tap(find.text(_l10n.trySample));
+    await tester.pumpAndSettle();
+    expect(topInset(), 0);
+
+    await tester.tap(find.text(_l10n.leaveSample));
+    await tester.pumpAndSettle();
+    expect(topInset(), 120);
+    await finish(tester, host);
+  });
+
   testWidgets('leaving the sample closes a screen opened over it', (
     tester,
   ) async {

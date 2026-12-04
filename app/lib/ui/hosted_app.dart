@@ -17,11 +17,22 @@ class HostedApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BlickApp(
-    banner: ListenableBuilder(
+    frame: (navigator) => ListenableBuilder(
       listenable: host,
-      builder: (context, _) => host.inSample
-          ? _SampleBanner(onLeave: () => unawaited(host.leaveSample()))
-          : const SizedBox.shrink(),
+      builder: (context, _) => Column(
+        children: [
+          host.inSample
+              ? _SampleBanner(onLeave: () => unawaited(host.leaveSample()))
+              : const SizedBox.shrink(),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: host.inSample,
+              child: navigator,
+            ),
+          ),
+        ],
+      ),
     ),
     home: ListenableBuilder(
       listenable: host,
