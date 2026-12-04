@@ -10,8 +10,6 @@ final _iso8601 = RegExp(
   r'^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})?$',
 );
 
-bool _zonesLoaded = false;
-
 /// Parses the ISO 8601 timestamps Graph returns, with or without fractional
 /// seconds, as a UTC instant. Null when the string is not a timestamp.
 DateTime? parseIso8601(String value) {
@@ -64,10 +62,7 @@ DateTime _wallClock(RegExpMatch match) {
 }
 
 tz.Location? _location(String name) {
-  if (!_zonesLoaded) {
-    tzdata.initializeTimeZones();
-    _zonesLoaded = true;
-  }
+  if (!tz.timeZoneDatabase.isInitialized) tzdata.initializeTimeZones();
   try {
     return tz.getLocation(windowsToIana[name] ?? name);
   } on tz.LocationNotFoundException {

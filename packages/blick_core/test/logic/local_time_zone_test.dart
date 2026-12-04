@@ -24,4 +24,11 @@ void main() {
     useLocalTimeZone('Europe/Berlin');
     expect(useLocalTimeZone(null), tz.UTC.name);
   });
+
+  test('reading a Graph date keeps the local zone', () {
+    useLocalTimeZone('America/Chicago');
+    final start = parseGraphDate('2026-12-04T17:00:00.0000000', 'UTC')!;
+    expect(tz.local.name, 'America/Chicago');
+    expect(wallClockOf(start).hour, 11);
+  });
 }
