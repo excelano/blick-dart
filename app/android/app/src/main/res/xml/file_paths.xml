@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Author: David M. Anderson -->
+<!-- Built with AI assistance (Claude, Anthropic) -->
+<paths>
+    <cache-path name="attachments" path="." />
+</paths>

@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../platform/phone_files.dart';
 import '../../state/app_controller.dart';
 import '../agenda/agenda_view.dart';
 import '../compose/composer.dart';
@@ -647,12 +648,17 @@ class SummaryActions {
     );
     final file = File('${directory.path}/${_fileName(attachment)}');
     await file.writeAsBytes(bytes, flush: true);
+    if (Platform.isAndroid) return const PhoneFiles().open(file.path);
     if (!await launchUrl(Uri.file(file.path))) {
       throw StateError('no application opens ${file.path}');
     }
   }
 
   Future<void> saveAttachment(Email email, Attachment attachment) async {
+    if (Platform.isAndroid) {
+      final bytes = await _attachmentBytes(email, attachment);
+      return const PhoneFiles().save(_fileName(attachment), bytes);
+    }
     final location = await getSaveLocation(
       suggestedName: _fileName(attachment),
     );
