@@ -30,6 +30,7 @@ import 'summary_theme.dart';
 /// Windows at least this wide show the list and a detail pane side by side.
 const splitViewMinWidth = 900.0;
 const _listMaxWidth = 460.0;
+const _topBarStackBelowWidth = 520.0;
 
 /// The day at a glance: the next meeting, the rest of today, unread chats
 /// and email, with the selected item beside them in a wide window.
@@ -392,68 +393,96 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final status = workday.customStatusMessage;
+    final filter = AccountFilter(accounts: actions.controller.accounts);
+    final title = Text(
+      appName,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+        color: context.strongTextColor,
+      ),
+    );
+    final presence = PresenceMenu(
+      presence: workday.currentPresence,
+      isOutOfOffice: workday.isOutOfOffice,
+      mixed: actions.controller.mixedPresences,
+      onSelect: actions.setPresence,
+      onSelectOutOfOffice: actions.toggleOutOfOffice,
+    );
+    final statusButton = Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton(
+        onPressed: () => actions.editStatusMessage(context),
+        child: Text(
+          status.isEmpty ? l10n.setStatusMessage : status,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontStyle: FontStyle.italic,
+            color: context.mutedColor,
+          ),
+        ),
+      ),
+    );
+    final buttons = [
+      IconButton(
+        tooltip: l10n.newMessage,
+        icon: const Icon(Icons.edit_square),
+        color: context.accentColor,
+        onPressed: () => actions.compose(context),
+      ),
+      IconButton(
+        tooltip: l10n.refresh,
+        icon: const Icon(Icons.refresh),
+        color: context.accentColor,
+        onPressed: () => unawaited(actions.controller.refresh()),
+      ),
+      IconButton(
+        tooltip: l10n.agenda,
+        icon: const Icon(Icons.calendar_month_outlined),
+        color: context.accentColor,
+        onPressed: () => actions.openAgenda(context),
+      ),
+      IconButton(
+        tooltip: l10n.settings,
+        icon: const Icon(Icons.settings_outlined),
+        color: context.accentColor,
+        onPressed: () => actions.openSettings(context),
+      ),
+    ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
-      child: Row(
-        children: [
-          AccountFilter(accounts: actions.controller.accounts),
-          Text(
-            appName,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: context.strongTextColor,
-            ),
-          ),
-          const SizedBox(width: 12),
-          PresenceMenu(
-            presence: workday.currentPresence,
-            isOutOfOffice: workday.isOutOfOffice,
-            mixed: actions.controller.mixedPresences,
-            onSelect: actions.setPresence,
-            onSelectOutOfOffice: actions.toggleOutOfOffice,
-          ),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => actions.editStatusMessage(context),
-                child: Text(
-                  status.isEmpty ? l10n.setStatusMessage : status,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontStyle: FontStyle.italic,
-                    color: context.mutedColor,
+      child: LayoutBuilder(
+        builder: (context, constraints) =>
+            constraints.maxWidth < _topBarStackBelowWidth
+            ? Column(
+                children: [
+                  Row(
+                    children: [
+                      title,
+                      const SizedBox(width: 12),
+                      presence,
+                      const Spacer(),
+                      ...buttons,
+                    ],
                   ),
-                ),
+                  Row(
+                    children: [
+                      filter,
+                      Expanded(child: statusButton),
+                    ],
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  filter,
+                  title,
+                  const SizedBox(width: 12),
+                  presence,
+                  Expanded(child: statusButton),
+                  ...buttons,
+                ],
               ),
-            ),
-          ),
-          IconButton(
-            tooltip: l10n.newMessage,
-            icon: const Icon(Icons.edit_square),
-            color: context.accentColor,
-            onPressed: () => actions.compose(context),
-          ),
-          IconButton(
-            tooltip: l10n.refresh,
-            icon: const Icon(Icons.refresh),
-            color: context.accentColor,
-            onPressed: () => unawaited(actions.controller.refresh()),
-          ),
-          IconButton(
-            tooltip: l10n.agenda,
-            icon: const Icon(Icons.calendar_month_outlined),
-            color: context.accentColor,
-            onPressed: () => actions.openAgenda(context),
-          ),
-          IconButton(
-            tooltip: l10n.settings,
-            icon: const Icon(Icons.settings_outlined),
-            color: context.accentColor,
-            onPressed: () => actions.openSettings(context),
-          ),
-        ],
       ),
     );
   }

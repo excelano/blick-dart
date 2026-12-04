@@ -181,6 +181,30 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   }
 
+  testWidgets('on a phone the header fits, with the status message on a '
+      'line of its own', (tester) async {
+    final controller = await pumpTwoAccounts(tester, width: 411);
+    expect(tester.takeException(), isNull);
+    final message = controller.workday!.customStatusMessage;
+    final status = find.text(
+      message.isEmpty ? _l10n.setStatusMessage : message,
+    );
+    final settings = find.byTooltip(_l10n.settings);
+    expect(tester.getSize(status).width, greaterThan(100));
+    expect(
+      tester.getRect(status).top,
+      greaterThanOrEqualTo(tester.getRect(settings).bottom),
+    );
+    expect(find.text(_l10n.allAccounts), findsOneWidget);
+    await finish(tester, controller);
+  });
+
+  testWidgets('on a phone the header fits with one account', (tester) async {
+    final controller = await pumpApp(tester, width: 411);
+    expect(tester.takeException(), isNull);
+    await finish(tester, controller);
+  });
+
   testWidgets('the summary shows the day in its sections', (tester) async {
     final controller = await pumpApp(tester);
 
