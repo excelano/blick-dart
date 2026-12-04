@@ -1,0 +1,10 @@
+# What this release tells Google Play it changed. The version is checked
+# against the release being shipped, so notes left from last time stop the
+# release rather than reaching the listing. Limit: 500 characters.
+
+version = "0.6.0"
+
+[locales."en-US"]
+whats-new = """
+Blick on Android: your meetings, unread mail, Teams chats and presence on one screen, with meeting reminders, new-message alerts and a morning brief that arrive with Blick closed.
+"""

@@ -1,0 +1,27 @@
+# The copy the Google Play listing is filled in from, pushed by ship-play.
+# Edit here, not in Play Console. The description follows
+# packaging/store-listing.toml, rewritten for a phone.
+#
+# Limits, counted in characters: title 30, short-description 80,
+# description 4,000.
+
+website = "https://excelano.com/blick/"
+email = "support@excelano.com"
+privacy = "https://excelano.com/legal/#blick"
+
+[locales."en-US"]
+title = "Blick"
+short-description = "Your Microsoft 365 day on one screen: meetings, unread mail, Teams chats."
+description = """
+Blick shows what's next in your Microsoft 365 day on one screen: your next meeting, the rest of today's calendar, your unread Outlook email, your Teams chats with new activity, and your current Teams presence. RSVP to invitations, reply to email and chats, triage your inbox, schedule a meeting, and set your Teams presence and Out of Office without opening Outlook or Teams.
+
+Tap a meeting, email or chat to open it, and its menu for everything you can do with it. Email opens as clean text first, with the original HTML on request and remote images held back until you load them.
+
+Notifications for meeting reminders, new mail and chats, and a morning brief are each turned on in Settings. Meeting reminders arrive on time with Blick closed, and Blick checks for new mail and chats in the background about every 15 minutes, or as often as Android allows.
+
+Work for more than one organization? Add each Microsoft 365 account, and Blick shows them as one day, every item tagged with its account, with conflicts found across accounts. Choose one account to see it alone.
+
+Blick signs in through your browser with your work or school account and asks for the same permissions as Blick for iPhone, so an organization that has approved one has approved the other. It talks only to Microsoft Graph and Microsoft identity endpoints. There is no backend, no analytics and no telemetry. The source code is public at https://github.com/excelano/blick-dart.
+
+Blick is an independent app, not affiliated with or endorsed by Microsoft Corporation. Microsoft, Outlook, Teams and Microsoft 365 are trademarks of Microsoft Corporation.
+"""
