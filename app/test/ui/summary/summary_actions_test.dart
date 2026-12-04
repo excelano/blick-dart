@@ -125,6 +125,28 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('a pushed screen stays clear of the system bars at the '
+      'bottom', (tester) async {
+    await open([northwind]);
+    tester.view.padding = const FakeViewPadding(bottom: 63);
+    addTearDown(tester.view.resetPadding);
+    final context = await screen(tester);
+    unawaited(
+      actions.pushScreen<void>(
+        context,
+        (context) => const Scaffold(
+          body: Align(alignment: Alignment.bottomCenter, child: Text('Reply')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final viewHeight =
+        tester.view.physicalSize.height / tester.view.devicePixelRatio;
+    final inset = 63 / tester.view.devicePixelRatio;
+    expect(tester.getBottomLeft(find.text('Reply')).dy, viewHeight - inset);
+    await finish(tester);
+  });
+
   testWidgets('presence and Out of Office reach every account', (tester) async {
     await open([northwind, tailspin]);
     await tester.pump();

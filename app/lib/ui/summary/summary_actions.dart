@@ -123,13 +123,19 @@ class SummaryActions {
     Widget Function(BuildContext context) builder, {
     bool guardPop = false,
   }) => MaterialPageRoute(
-    builder: (context) => PopScope(
-      canPop: !guardPop,
-      child: ListenableBuilder(
-        listenable: Listenable.merge([controller, controller.clock]),
-        builder: (context, _) => controller.workday == null
-            ? const SizedBox.shrink()
-            : builder(context),
+    builder: (context) => ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: SafeArea(
+        top: false,
+        child: PopScope(
+          canPop: !guardPop,
+          child: ListenableBuilder(
+            listenable: Listenable.merge([controller, controller.clock]),
+            builder: (context, _) => controller.workday == null
+                ? const SizedBox.shrink()
+                : builder(context),
+          ),
+        ),
       ),
     ),
   );
