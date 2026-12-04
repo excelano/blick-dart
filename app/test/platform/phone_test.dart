@@ -1,9 +1,13 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/platform/phone.dart';
+import 'package:blick_desktop/state/app_host.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/accounts.dart';
 
 const _toBackground = [
   AppLifecycleState.inactive,
@@ -65,5 +69,24 @@ void main() {
     asker.update(wanted: false);
     asker.update(wanted: true);
     expect(asked, 2);
+  });
+
+  test('the sample never asks for permissions', () async {
+    final host = await AppHost.start(
+      build: ({required demo}) => buildHostedController(demo: demo),
+      clearNotifications: () async {},
+      demo: false,
+    );
+    final asked = <String>[];
+    askForPermissions(
+      host,
+      notifications: () async => asked.add('notifications'),
+      exactAlarms: () async => asked.add('alarms'),
+    );
+    await host.trySample();
+    host.controller.settings.meetingReminders = true;
+    host.controller.settings.newEmailNudge = NudgeScope.everyone;
+    expect(asked, isEmpty);
+    host.controller.dispose();
   });
 }

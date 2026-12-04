@@ -52,9 +52,11 @@ void askForPermissions(
   final alarmsAsker = PermissionAsker(exactAlarms);
   void check() {
     final controller = host.controller;
-    final signedIn = controller.accounts.sessions.any(
-      (session) => session.state == SessionState.signedIn,
-    );
+    final signedIn =
+        !controller.demo &&
+        controller.accounts.sessions.any(
+          (session) => session.state == SessionState.signedIn,
+        );
     final settings = controller.settings;
     notificationsAsker.update(wanted: signedIn && settings.wantsNotifications);
     alarmsAsker.update(wanted: signedIn && settings.meetingReminders);
