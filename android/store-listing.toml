@@ -4,9 +4,7 @@
 #
 # play-review-notes is what Play Console's App access page tells the reviewer,
 # pasted there by hand since Play has no API for it; the demo account's
-# username and password go in that page's own fields, never here. The data
-# safety answers are android/data-safety.csv, Play Console's own export,
-# which ship-play sends on every release.
+# username and password go in that page's own fields, never here.
 #
 # Limits, counted in characters: title 30, short-description 80,
 # description 4,000, play-review-notes 500.
