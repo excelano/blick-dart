@@ -594,7 +594,7 @@
   "longitude": "Longitude",
   "latitudeRange": "Between -90 and 90",
   "longitudeRange": "Between -180 and 180",
-  "bogenzeitFooter": "Shows meeting times as Bogenzeit, solar time read from the Sun's arc: spans or kiloseconds before or after solar noon or solar midnight where you are. Enter your latitude and longitude; they stay on this computer.",
+  "bogenzeitFooter": "Shows meeting times as Bogenzeit, solar time read from the Sun's arc: spans or kiloseconds before or after solar noon or solar midnight where you are. Enter your latitude and longitude; they stay on this device.",
   "versionLabel": "Version {version}",
   "@versionLabel": {
     "placeholders": {
