@@ -2,12 +2,21 @@
 # Edit here, not in Play Console. The description follows
 # packaging/store-listing.toml, rewritten for a phone.
 #
+# play-review-notes is what Play Console's App access page tells the reviewer,
+# pasted there by hand since Play has no API for it; the demo account's
+# username and password go in that page's own fields, never here. The data
+# safety answers are android/data-safety.csv, Play Console's own export,
+# which ship-play sends on every release.
+#
 # Limits, counted in characters: title 30, short-description 80,
-# description 4,000.
+# description 4,000, play-review-notes 500.
 
 website = "https://excelano.com/blick/"
 email = "support@excelano.com"
 privacy = "https://excelano.com/legal/#blick"
+play-review-notes = """
+Sign in with a Microsoft 365 work or school account: use the username and password above. Tap Sign in with Microsoft; the browser opens Microsoft's sign-in page and returns to Blick, which then shows the next meeting, today's calendar, unread email, Teams chats and presence. Tap the presence dot to set presence, open an email or chat to reply, and use a meeting's menu to RSVP. Try a sample workday, on the first screen, shows made-up data without signing in.
+"""
 
 [locales."en-US"]
 title = "Blick"
