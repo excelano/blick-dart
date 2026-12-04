@@ -20,13 +20,57 @@ close() {
     sleep 1
 }
 
-header_y=220
-presence_x=205
-agenda_x=870
-settings_x=995
-card_menu=(958 551)
-resolve_conflict=(670 557)
-conflict_done=(828 1887)
+phone() {
+    local header_y=220 presence_x=205 agenda_x=870 settings_x=995
+
+    shoot 1-summary 1
+
+    tap 958 551
+    shoot 2-meeting-menu 2
+
+    tap 670 557
+    shoot 3-overlapping 2
+    tap 828 1887
+    sleep 1
+
+    tap "$agenda_x" "$header_y"
+    shoot 4-agenda 2
+    close
+
+    tap "$presence_x" "$header_y"
+    shoot 5-presence 2
+    adb shell input keyevent 4
+    sleep 1
+
+    tap "$settings_x" "$header_y"
+    shoot 6-settings 2
+}
+
+tablet() {
+    local header_y=164
+
+    adb shell wm user-rotation lock 1
+    sleep 3
+
+    tap 349 1428
+    shoot 1-chat 2
+
+    tap 978 320
+    sleep 1
+    tap 1112 324
+    shoot 2-overlapping 2
+    tap 1750 1263
+    sleep 1
+
+    tap 2399 "$header_y"
+    shoot 3-agenda 2
+    tap 205 159
+    sleep 1
+
+    tap 561 "$header_y"
+    shoot 4-presence 2
+    adb shell input keyevent 4
+}
 
 adb shell pm clear "$package" >/dev/null
 adb shell setprop debug.blick.demo 1
@@ -34,24 +78,8 @@ trap 'adb shell setprop debug.blick.demo 0' EXIT
 adb shell monkey -p "$package" 1 >/dev/null 2>&1
 sleep 9
 
-shoot 1-summary 1
-
-tap "${card_menu[@]}"
-shoot 2-meeting-menu 2
-
-tap "${resolve_conflict[@]}"
-shoot 3-overlapping 2
-tap "${conflict_done[@]}"
-sleep 1
-
-tap "$agenda_x" "$header_y"
-shoot 4-agenda 2
-close
-
-tap "$presence_x" "$header_y"
-shoot 5-presence 2
-adb shell input keyevent 4
-sleep 1
-
-tap "$settings_x" "$header_y"
-shoot 6-settings 2
+case "${SHOTS_DEVICE:-phone}" in
+    phone) phone ;;
+    tablet) tablet ;;
+    *) echo "shots.sh: no recipe for SHOTS_DEVICE=$SHOTS_DEVICE" >&2; exit 1 ;;
+esac
