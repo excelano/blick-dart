@@ -20,6 +20,8 @@ Map<String, String> notificationChannelNames(AppLocalizations l10n) => {
 abstract interface class AlarmNotificationPlugin {
   Future<bool> initialize(void Function(String? payload) onTap);
 
+  Future<String?> launchPayload();
+
   Future<void> show(
     int id,
     String title,
@@ -52,8 +54,16 @@ class AndroidNotifier implements PlatformNotifier {
   final DateTime Function() _now;
   bool _enabled = false;
 
+  void Function(LocalNotification notification)? _onTap;
+  LocalNotification? _launchedBy;
+
   @override
-  void Function(LocalNotification notification)? onTap;
+  set onTap(void Function(LocalNotification notification)? callback) {
+    _onTap = callback;
+    final launchedBy = _launchedBy;
+    _launchedBy = null;
+    if (launchedBy != null) callback?.call(launchedBy);
+  }
 
   static const _meetingGroup = 'blick.meeting';
   static const _briefGroup = 'blick.brief';
@@ -62,6 +72,8 @@ class AndroidNotifier implements PlatformNotifier {
   Future<void> start() async {
     try {
       _enabled = await _plugin.initialize(_tapped);
+      final payload = await _plugin.launchPayload();
+      _launchedBy = payload == null ? null : decodeNotification(payload);
     } on Object {
       _enabled = false;
     }
@@ -149,7 +161,7 @@ class AndroidNotifier implements PlatformNotifier {
 
   void _tapped(String? payload) {
     final notification = payload == null ? null : decodeNotification(payload);
-    if (notification != null) onTap?.call(notification);
+    if (notification != null) _onTap?.call(notification);
   }
 }
 
@@ -173,6 +185,14 @@ class FlutterAlarmNotifications implements AlarmNotificationPlugin {
         onDidReceiveNotificationResponse: (response) => onTap(response.payload),
       ) ??
       false;
+
+  @override
+  Future<String?> launchPayload() async {
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    return details?.didNotificationLaunchApp == true
+        ? details?.notificationResponse?.payload
+        : null;
+  }
 
   Future<void> requestPermission() async {
     await _android?.requestNotificationsPermission();

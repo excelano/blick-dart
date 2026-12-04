@@ -11,6 +11,10 @@ class FakeAlarms implements AlarmNotificationPlugin {
   final List<({int id, String title, String body, String group})> shown = [];
   final List<int> cancelled = [];
   void Function(String? payload)? onTap;
+  String? launchedBy;
+
+  @override
+  Future<String?> launchPayload() async => launchedBy;
 
   @override
   Future<bool> initialize(void Function(String? payload) onTap) async {
@@ -166,5 +170,16 @@ void main() {
     );
     expect(tapped?.id, 'blick.meeting.m1');
     expect(tapped?.group, 'blick.meeting');
+  });
+
+  test('the tap that launched the app reaches the first onTap', () async {
+    alarms = FakeAlarms()
+      ..launchedBy = encodeNotification(note('blick.reminder.e1'));
+    notifier = AndroidNotifier(alarms, now: () => now);
+    await notifier.start();
+    final tapped = <String>[];
+    notifier.onTap = (notification) => tapped.add(notification.id);
+    notifier.onTap = (notification) => tapped.add('again ${notification.id}');
+    expect(tapped, ['blick.reminder.e1']);
   });
 }
