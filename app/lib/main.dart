@@ -10,9 +10,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
 import 'l10n/app_localizations.dart';
+import 'platform/android_notifier.dart';
 import 'platform/browser.dart';
 import 'platform/desktop_notifier.dart';
 import 'platform/phone.dart';
+import 'platform/platform_notifier.dart';
 import 'platform/prefs_store.dart';
 import 'platform/secure_token_store.dart';
 import 'platform/time_zone.dart';
@@ -39,12 +41,24 @@ Future<void> main() async {
   final l10n = lookupAppLocalizations(const Locale('en'));
   final prefs = await PrefsStore.load();
 
-  final notifications = LocalNotificationPlugin(
-    appName: appName,
-    actionName: l10n.notificationOpen,
-    iconAsset: 'assets/tray/blick.png',
+  final alarms = FlutterAlarmNotifications(
+    channelNames: {
+      'blick.meeting': l10n.meetingReminders,
+      'blick.mail': l10n.newEmailNudge,
+      'blick.chat': l10n.newChatNudge,
+      'blick.brief': l10n.morningBrief,
+      'blick.reminder': l10n.emailReminders,
+    },
   );
-  final notifier = DesktopNotifier(notifications);
+  final PlatformNotifier notifier = Platform.isAndroid
+      ? AndroidNotifier(alarms)
+      : DesktopNotifier(
+          LocalNotificationPlugin(
+            appName: appName,
+            actionName: l10n.notificationOpen,
+            iconAsset: 'assets/tray/blick.png',
+          ),
+        );
   await notifier.start();
 
   Future<AppController> buildController({required bool demo}) async {
@@ -94,7 +108,11 @@ Future<void> main() async {
   );
   final shell = Platform.isAndroid ? null : DesktopShell(host);
   if (shell == null) {
-    askForNotifications(host, notifications.requestPermission);
+    askForPermissions(
+      host,
+      notifications: alarms.requestPermission,
+      exactAlarms: alarms.requestExactAlarms,
+    );
     followVisibility(
       (visible) => visible
           ? host.controller.windowFocusGained()

@@ -670,5 +670,9 @@
   "trayPresence": "Presence",
   "trayShow": "Show Blick",
   "trayQuit": "Quit",
-  "notificationOpen": "Open"
+  "notificationOpen": "Open",
+  "emailReminders": "Email reminders",
+  "@emailReminders": {
+    "description": "Name of the Android notification channel for reminders set with Remind me on an email."
+  }
 }

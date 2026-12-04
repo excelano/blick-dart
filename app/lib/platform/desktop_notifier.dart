@@ -7,6 +7,7 @@ import 'package:blick_core/blick_core.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'notification_codec.dart';
+import 'platform_notifier.dart';
 
 typedef TimerFactory = Timer Function(Duration delay, void Function() fire);
 
@@ -51,14 +52,6 @@ class LocalNotificationPlugin implements NotificationPlugin {
       ) ??
       false;
 
-  Future<void> requestPermission() async {
-    await _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >()
-        ?.requestNotificationsPermission();
-  }
-
   @override
   Future<void> show(int id, String title, String body, String payload) =>
       _plugin.show(id: id, title: title, body: body, payload: payload);
@@ -72,7 +65,7 @@ class LocalNotificationPlugin implements NotificationPlugin {
 /// timer here; scheduling an id again replaces its timer. Replacing or
 /// clearing a group withdraws only what has not shown yet. Without a working
 /// daemon every call does nothing.
-class DesktopNotifier implements Notifier {
+class DesktopNotifier implements PlatformNotifier {
   DesktopNotifier(
     this._plugin, {
     DateTime Function()? now,
@@ -88,11 +81,13 @@ class DesktopNotifier implements Notifier {
   bool _enabled = false;
 
   /// Called with the notification the user clicked.
+  @override
   void Function(LocalNotification notification)? onTap;
 
   static const _meetingGroup = 'blick.meeting';
   static const _briefGroup = 'blick.brief';
 
+  @override
   Future<void> start() async {
     try {
       _enabled = await _plugin.initialize(_tapped);

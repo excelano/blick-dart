@@ -43,17 +43,21 @@ class PermissionAsker {
   }
 }
 
-void askForNotifications(AppHost host, Future<void> Function() request) {
-  final asker = PermissionAsker(request);
+void askForPermissions(
+  AppHost host, {
+  required Future<void> Function() notifications,
+  required Future<void> Function() exactAlarms,
+}) {
+  final notificationsAsker = PermissionAsker(notifications);
+  final alarmsAsker = PermissionAsker(exactAlarms);
   void check() {
     final controller = host.controller;
-    asker.update(
-      wanted:
-          controller.settings.wantsNotifications &&
-          controller.accounts.sessions.any(
-            (session) => session.state == SessionState.signedIn,
-          ),
+    final signedIn = controller.accounts.sessions.any(
+      (session) => session.state == SessionState.signedIn,
     );
+    final settings = controller.settings;
+    notificationsAsker.update(wanted: signedIn && settings.wantsNotifications);
+    alarmsAsker.update(wanted: signedIn && settings.meetingReminders);
   }
 
   Listenable? watched;
