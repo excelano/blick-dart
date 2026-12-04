@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/platform/desktop_notifier.dart';
+import 'package:blick_desktop/platform/notification_codec.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class FakePlugin implements NotificationPlugin {
@@ -105,12 +106,12 @@ void main() {
     expect(timers, isEmpty);
     expect(plugin.shown, [
       (
-        DesktopNotifier.numericId('blick.message.mail.e1'),
+        notificationId('blick.message.mail.e1'),
         'Grace Hopper',
         'Quarterly numbers\nPlease review.',
       ),
       (
-        DesktopNotifier.numericId('blick.reminder.e2'),
+        notificationId('blick.reminder.e2'),
         'Grace Hopper',
         'Quarterly numbers\nPlease review.',
       ),
@@ -127,10 +128,7 @@ void main() {
     clock = now.add(const Duration(minutes: 5));
     timers.single.fire();
     await pumpEventQueue();
-    expect(
-      plugin.shown.single.$1,
-      DesktopNotifier.numericId('blick.reminder.e1'),
-    );
+    expect(plugin.shown.single.$1, notificationId('blick.reminder.e1'));
   });
 
   test('scheduling the same id again replaces its timer', () async {
@@ -154,7 +152,7 @@ void main() {
     await notifier.cancel('blick.reminder.e1');
 
     expect(timers.single.cancelled, isTrue);
-    expect(plugin.cancelled, [DesktopNotifier.numericId('blick.reminder.e1')]);
+    expect(plugin.cancelled, [notificationId('blick.reminder.e1')]);
   });
 
   test('cancelPending stops the timer and leaves a shown one', () async {
@@ -226,10 +224,7 @@ void main() {
 
     expect(
       [for (final s in plugin.shown) s.$1],
-      [
-        DesktopNotifier.numericId('blick.meeting.m1'),
-        DesktopNotifier.numericId('blick.reminder.e1'),
-      ],
+      [notificationId('blick.meeting.m1'), notificationId('blick.reminder.e1')],
     );
     expect(timers.where((t) => !t.cancelled), isEmpty);
   });
@@ -268,7 +263,7 @@ void main() {
     expect(plugin.cancelled, isEmpty);
 
     await notifier.cancelAll();
-    expect(plugin.cancelled, [DesktopNotifier.numericId('blick.meeting.m1')]);
+    expect(plugin.cancelled, [notificationId('blick.meeting.m1')]);
   });
 
   test('a click hands back the notification with its payload', () async {

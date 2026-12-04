@@ -2,10 +2,11 @@
 // Built with AI assistance (Claude, Anthropic)
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:blick_core/blick_core.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
+import 'notification_codec.dart';
 
 typedef TimerFactory = Timer Function(Duration delay, void Function() fire);
 
@@ -100,16 +101,6 @@ class DesktopNotifier implements Notifier {
     }
   }
 
-  /// Stable across runs, so a notification shown before a restart is still
-  /// the one a later call replaces or cancels.
-  static int numericId(String id) {
-    var hash = 0x811c9dc5;
-    for (final unit in utf8.encode(id)) {
-      hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
-    }
-    return hash & 0x7fffffff;
-  }
-
   @override
   Future<void> scheduleMeetingReminders(
     List<LocalNotification> reminders,
@@ -144,11 +135,11 @@ class DesktopNotifier implements Notifier {
       _schedule(notification);
 
   @override
-  Future<void> cancel(String id) => _cancel(numericId(id));
+  Future<void> cancel(String id) => _cancel(notificationId(id));
 
   @override
   Future<void> cancelPending(String id) async {
-    final numeric = numericId(id);
+    final numeric = notificationId(id);
     if (_pending.remove(numeric) case (_, final timer)) {
       timer.cancel();
       _groups.remove(numeric);
@@ -175,7 +166,7 @@ class DesktopNotifier implements Notifier {
 
   Future<void> _schedule(LocalNotification notification) async {
     if (!_enabled) return;
-    final id = numericId(notification.id);
+    final id = notificationId(notification.id);
     _pending.remove(id)?.$2.cancel();
     _groups[id] = notification.group;
     await _arm(id, notification);
@@ -205,15 +196,12 @@ class DesktopNotifier implements Notifier {
   }
 
   Future<void> _show(int id, LocalNotification notification) async {
-    final subtitle = notification.subtitle;
     try {
       await _plugin.show(
         id,
         notification.title,
-        subtitle == null || subtitle.isEmpty
-            ? notification.body
-            : '$subtitle\n${notification.body}',
-        _encode(notification),
+        notificationText(notification),
+        encodeNotification(notification),
       );
     } on Object {
       return;
@@ -243,32 +231,7 @@ class DesktopNotifier implements Notifier {
   }
 
   void _tapped(String? payload) {
-    final notification = payload == null ? null : _decode(payload);
+    final notification = payload == null ? null : decodeNotification(payload);
     if (notification != null) onTap?.call(notification);
-  }
-
-  static String _encode(LocalNotification notification) => jsonEncode({
-    'id': notification.id,
-    'title': notification.title,
-    'subtitle': notification.subtitle,
-    'body': notification.body,
-    'group': notification.group,
-    'payload': notification.payload,
-  });
-
-  static LocalNotification? _decode(String payload) {
-    try {
-      final json = jsonDecode(payload) as Map<String, Object?>;
-      return LocalNotification(
-        id: json['id']! as String,
-        title: json['title']! as String,
-        subtitle: json['subtitle'] as String?,
-        body: json['body']! as String,
-        group: json['group']! as String,
-        payload: Map<String, String>.from(json['payload']! as Map),
-      );
-    } on Object {
-      return null;
-    }
   }
 }
