@@ -22,7 +22,7 @@ Try a sample workday, on the first screen, shows made-up accounts held in memory
 
 **Microsoft Graph API calls.** Every request Blick makes goes to `graph.microsoft.com` or to `login.microsoftonline.com` for sign-in and token renewal. Each carries the access token of one account and returns the calendar, mail, chat and presence data that account can see. When you act on something, the write goes to the same destinations through the account the item came from; a token is never used for another account's data. Blick adds no headers, identifiers or analytics of its own to this traffic.
 
-**What you choose to open.** An email's remote images are held back until you choose to load them for that message; loading them fetches them from wherever the sender put them, as any mail client does. A link, a Teams meeting's join link or a chat you open in Teams goes to your web browser or the Teams app, and from there is that application's business.
+**What you choose to open.** An email's remote images are held back until you choose to load them for that message. Loading them fetches them from wherever the sender put them, as any mail client does. A link, a Teams meeting's join link or a chat you open in Teams goes to your web browser or the Teams app, and from there is that application's business.
 
 **Nothing else.** Blick makes no other network requests: no analytics, no crash reporting, no telemetry, no logging that leaves the device, and no third-party SDK that would. There is no Excelano server for it to talk to. This is enforced by the absence of code, not by a policy that depends on the developer behaving well.
 
