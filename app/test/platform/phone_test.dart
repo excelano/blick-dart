@@ -53,4 +53,17 @@ void main() {
     _step(tester, [..._toBackground, ..._toForeground]);
     expect(events, [false, true]);
   });
+
+  test('permission is asked each time notifications become wanted', () {
+    var asked = 0;
+    final asker = PermissionAsker(() async => asked++);
+    asker.update(wanted: false);
+    expect(asked, 0);
+    asker.update(wanted: true);
+    asker.update(wanted: true);
+    expect(asked, 1);
+    asker.update(wanted: false);
+    asker.update(wanted: true);
+    expect(asked, 2);
+  });
 }

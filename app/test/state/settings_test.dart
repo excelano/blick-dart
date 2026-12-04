@@ -61,4 +61,22 @@ void main() {
     s.bogenzeitLatitude = null;
     expect(s.bogenzeitLatitude, isNull);
   });
+
+  test('notifications are wanted while any of them is on', () {
+    Settings quiet() => Settings(MemoryKeyValueStore())
+      ..newEmailNudge = NudgeScope.off
+      ..newChatNudge = NudgeScope.off;
+    expect(quiet().wantsNotifications, isFalse);
+    expect((quiet()..meetingReminders = true).wantsNotifications, isTrue);
+    expect((quiet()..morningBrief = true).wantsNotifications, isTrue);
+    expect(
+      (quiet()..newEmailNudge = NudgeScope.starred).wantsNotifications,
+      isTrue,
+    );
+    expect(
+      (quiet()..newChatNudge = NudgeScope.everyone).wantsNotifications,
+      isTrue,
+    );
+    expect(Settings(MemoryKeyValueStore()).wantsNotifications, isTrue);
+  });
 }

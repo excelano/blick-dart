@@ -32,6 +32,12 @@ class Settings extends ChangeNotifier {
   set morningBriefWeekdaysOnly(bool value) =>
       _set('morningBriefWeekdaysOnly', value);
 
+  bool get wantsNotifications =>
+      meetingReminders ||
+      morningBrief ||
+      newEmailNudge != NudgeScope.off ||
+      newChatNudge != NudgeScope.off;
+
   bool get combinedInbox => _bool('combinedInbox', false);
   set combinedInbox(bool value) => _set('combinedInbox', value);
 

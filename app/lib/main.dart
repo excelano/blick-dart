@@ -39,13 +39,12 @@ Future<void> main() async {
   final l10n = lookupAppLocalizations(const Locale('en'));
   final prefs = await PrefsStore.load();
 
-  final notifier = DesktopNotifier(
-    LocalNotificationPlugin(
-      appName: appName,
-      actionName: l10n.notificationOpen,
-      iconAsset: 'assets/tray/blick.png',
-    ),
+  final notifications = LocalNotificationPlugin(
+    appName: appName,
+    actionName: l10n.notificationOpen,
+    iconAsset: 'assets/tray/blick.png',
   );
+  final notifier = DesktopNotifier(notifications);
   await notifier.start();
 
   Future<AppController> buildController({required bool demo}) async {
@@ -95,6 +94,7 @@ Future<void> main() async {
   );
   final shell = Platform.isAndroid ? null : DesktopShell(host);
   if (shell == null) {
+    askForNotifications(host, notifications.requestPermission);
     followVisibility(
       (visible) => visible
           ? host.controller.windowFocusGained()
