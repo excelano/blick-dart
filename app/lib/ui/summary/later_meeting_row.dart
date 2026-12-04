@@ -17,6 +17,8 @@ import 'summary_theme.dart';
 /// for an unanswered invitation and a conflict triangle. Tapping joins, but
 /// only for a meeting that has a join link. [isPast] dims a meeting that has
 /// ended, for the agenda.
+const _stackBelowWidth = 440.0;
+
 class LaterMeetingRow extends StatelessWidget {
   const LaterMeetingRow({
     super.key,
@@ -55,73 +57,120 @@ class LaterMeetingRow extends StatelessWidget {
       if (needsReply) l10n.needsReply,
     ].join(', ');
 
+    final time = MeetingTimeLabel(
+      start: meeting.start,
+      end: meeting.end,
+      solarClock: solarClock,
+      color: accent,
+    );
+    final subject = Text(
+      meeting.subject,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(color: context.strongTextColor),
+    );
+    final tag = switch (accountLabel) {
+      final label? => AccountTag(label: label),
+      null => null,
+    };
+    final pill = needsReply
+        ? RespondedPill(
+            label: l10n.needsReply,
+            outlineColor: context.accentColor,
+            textColor: context.accentColor,
+          )
+        : null;
+
+    Widget tappable(Widget child) => Semantics(
+      button: meeting.joinUrl != null,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: meeting.joinUrl == null ? null : onJoin,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+          child: child,
+        ),
+      ),
+    );
+
+    final icon = Icon(Icons.calendar_today, size: 16, color: accent);
+    final trailing = [
+      if (meeting.hasConflict)
+        IconButton(
+          tooltip: l10n.overlapsAnotherMeeting,
+          iconSize: 16,
+          visualDensity: VisualDensity.compact,
+          onPressed: onConflictTap,
+          icon: const Icon(Icons.warning_amber_rounded, color: Brand.warning),
+        ),
+      MeetingMenuButton(actions: actions, onSelected: onAction),
+      const SizedBox(width: 6),
+    ];
+
     return ContextMenuRegion<MeetingAction>(
       entries: meetingMenuEntries(l10n, actions),
       onSelected: onAction,
       child: Opacity(
         opacity: isPast ? 0.45 : 1,
-        child: Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                button: meeting.joinUrl != null,
-                label: semanticLabel,
-                excludeSemantics: true,
-                child: InkWell(
-                  onTap: meeting.joinUrl == null ? null : onJoin,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
-                    child: Row(
-                      children: [
-                        Icon(Icons.calendar_today, size: 16, color: accent),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: MeetingTimeLabel(
-                            start: meeting.start,
-                            end: meeting.end,
-                            solarClock: solarClock,
-                            color: accent,
-                          ),
+        child: LayoutBuilder(
+          builder: (context, constraints) =>
+              constraints.maxWidth < _stackBelowWidth
+              ? Row(
+                  children: [
+                    Expanded(
+                      child: tappable(
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: icon,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 4,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [time, ?tag, ?pill],
+                                  ),
+                                  const SizedBox(height: 2),
+                                  subject,
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            meeting.subject,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: context.strongTextColor),
-                          ),
-                        ),
-                        if (accountLabel case final label?) ...[
-                          const SizedBox(width: 6),
-                          AccountTag(label: label),
-                        ],
-                      ],
+                      ),
                     ),
-                  ),
+                    ...trailing,
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: tappable(
+                        Row(
+                          children: [
+                            icon,
+                            const SizedBox(width: 10),
+                            Flexible(child: time),
+                            const SizedBox(width: 12),
+                            Expanded(child: subject),
+                            if (tag != null) ...[const SizedBox(width: 6), tag],
+                          ],
+                        ),
+                      ),
+                    ),
+                    ?pill,
+                    ...trailing,
+                  ],
                 ),
-              ),
-            ),
-            if (needsReply)
-              RespondedPill(
-                label: l10n.needsReply,
-                outlineColor: context.accentColor,
-                textColor: context.accentColor,
-              ),
-            if (meeting.hasConflict)
-              IconButton(
-                tooltip: l10n.overlapsAnotherMeeting,
-                iconSize: 16,
-                visualDensity: VisualDensity.compact,
-                onPressed: onConflictTap,
-                icon: const Icon(
-                  Icons.warning_amber_rounded,
-                  color: Brand.warning,
-                ),
-              ),
-            MeetingMenuButton(actions: actions, onSelected: onAction),
-            const SizedBox(width: 6),
-          ],
         ),
       ),
     );

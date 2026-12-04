@@ -2,12 +2,14 @@
 // Built with AI assistance (Claude, Anthropic)
 
 import 'package:blick_core/blick_core.dart';
+import 'package:blick_desktop/app.dart';
 import 'package:blick_desktop/ui/brand.dart';
 import 'package:blick_desktop/ui/summary/later_meeting_row.dart';
 import 'package:blick_desktop/ui/summary/meeting_card.dart';
 import 'package:blick_desktop/ui/summary/meeting_menu.dart';
 import 'package:blick_desktop/ui/summary/rsvp_buttons.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -187,6 +189,59 @@ void main() {
       expect(find.text('Needs reply'), findsNothing);
       await tester.tap(find.text('Planning'));
       expect(joined, 1);
+    });
+
+    Future<void> pumpAtWidth(WidgetTester tester, double width) async {
+      tester.view.physicalSize = const Size(900, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        BlickApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: width,
+                child: LaterMeetingRow(
+                  meeting: meetingAt(
+                    const Duration(hours: 2),
+                    status: MeetingResponse.notResponded,
+                    hasConflict: true,
+                    subject: 'Licensing true-up',
+                  ),
+                  now: testNow,
+                  accountLabel: 'northwind',
+                  onJoin: () {},
+                  onConflictTap: () {},
+                  onAction: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('on a phone the subject gets a line of its own', (
+      tester,
+    ) async {
+      await pumpAtWidth(tester, 411);
+      final subject = tester.getRect(find.text('Licensing true-up'));
+      final tag = tester.getRect(find.text('northwind'));
+      expect(subject.top, greaterThanOrEqualTo(tag.bottom));
+      expect(
+        tester
+            .renderObject<RenderParagraph>(find.text('Licensing true-up'))
+            .didExceedMaxLines,
+        isFalse,
+      );
+    });
+
+    testWidgets('in a wide list the row stays on one line', (tester) async {
+      await pumpAtWidth(tester, 600);
+      final subject = tester.getRect(find.text('Licensing true-up'));
+      final tag = tester.getRect(find.text('northwind'));
+      expect(subject.center.dy, closeTo(tag.center.dy, 1));
     });
 
     testWidgets('a meeting without a join link is not tappable', (
