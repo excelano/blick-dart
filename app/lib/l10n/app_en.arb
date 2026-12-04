@@ -624,6 +624,7 @@
   "loadingYourDay": "Loading your day…",
   "couldNotLoadDay": "Couldn't load your day. Press F5 to retry.",
   "selectMessage": "Select a message to read it here",
+  "keyboardHint": "↓ ↑ next and previous · E archive · Delete delete · U keep unread · R reply · F forward · Esc close",
   "actionFailed": "Something went wrong. Try again.",
   "removeAccountFailed": "Couldn't remove that account. Try again.",
   "presenceFailedFor": "Couldn't update your status for {accounts}.",

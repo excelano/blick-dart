@@ -16,6 +16,7 @@ import '../brand.dart';
 import 'bulk_actions_menu.dart';
 import 'chat_row.dart';
 import 'detail_pane.dart';
+import 'email_menu.dart';
 import 'email_row.dart';
 import 'inbox_banners.dart';
 import 'later_meeting_row.dart';
@@ -44,6 +45,7 @@ class SummaryScreen extends StatefulWidget {
 class _SummaryScreenState extends State<SummaryScreen> {
   late final _actions = SummaryActions(widget.controller);
   ({Selection selection, Workday workday, String? accountId})? _selected;
+  Route<void>? _preview;
   bool _wide = false;
 
   AppController get _controller => widget.controller;
@@ -76,10 +78,17 @@ class _SummaryScreenState extends State<SummaryScreen> {
 
   bool get _onTop => ModalRoute.of(context)?.isCurrent ?? true;
 
+  /// Whether the summary, or the preview it opened, has the keyboard.
+  bool get _showsMessage => _onTop || (_preview?.isCurrent ?? false);
+
   bool _onKey(KeyEvent event) {
-    if (event is! KeyDownEvent || !mounted) return false;
+    if (event is KeyUpEvent || !mounted) return false;
     final key = event.logicalKey;
-    final control = HardwareKeyboard.instance.isControlPressed;
+    final keyboard = HardwareKeyboard.instance;
+    final control = keyboard.isControlPressed;
+    final plain = !control && !keyboard.isAltPressed && !keyboard.isMetaPressed;
+    if (plain && _showsMessage && _stepKey(key)) return true;
+    if (event is KeyRepeatEvent) return false;
     if (key == LogicalKeyboardKey.f5 ||
         (control && key == LogicalKeyboardKey.keyR)) {
       unawaited(_controller.refresh());
@@ -94,6 +103,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
       }
       return true;
     }
+    if (plain && _showsMessage) return _messageKey(key);
     if (!control || !_onTop) return false;
     if (key == LogicalKeyboardKey.keyN) {
       _actions.compose(context);
@@ -105,6 +115,74 @@ class _SummaryScreenState extends State<SummaryScreen> {
     }
     return false;
   }
+
+  bool _stepKey(LogicalKeyboardKey key) {
+    final step = switch (key) {
+      LogicalKeyboardKey.arrowDown || LogicalKeyboardKey.keyJ => 1,
+      LogicalKeyboardKey.arrowUp || LogicalKeyboardKey.keyK => -1,
+      _ => 0,
+    };
+    if (step == 0) return false;
+    _step(step);
+    return true;
+  }
+
+  /// Acts on the open email or chat; archiving, deleting and keeping it
+  /// unread move on to the next.
+  bool _messageKey(LogicalKeyboardKey key) {
+    switch (_selection) {
+      case EmailSelection(:final email):
+        final action = switch (key) {
+          LogicalKeyboardKey.keyE ||
+          LogicalKeyboardKey.backspace => EmailAction.archive,
+          LogicalKeyboardKey.delete => EmailAction.delete,
+          LogicalKeyboardKey.keyU => EmailAction.markUnread,
+          LogicalKeyboardKey.keyR => EmailAction.reply,
+          LogicalKeyboardKey.keyF => EmailAction.forward,
+          _ => null,
+        };
+        if (action == null) return false;
+        _actions.emailAction(context, email, action, onDisposed: _next);
+        if (action == EmailAction.markUnread) _next();
+        return true;
+      case ChatSelection(:final chat):
+        switch (key) {
+          case LogicalKeyboardKey.keyU:
+            unawaited(
+              _controller.run((workday) => workday.markChatUnread(chat)),
+            );
+            _next();
+          case LogicalKeyboardKey.keyR:
+            _actions.replyToChat(context, chat);
+          default:
+            return false;
+        }
+        return true;
+      case MeetingSelection() || null:
+        return false;
+    }
+  }
+
+  /// Opens the message [step] places on from the open one, or closes it past
+  /// the last.
+  void _step(int step) {
+    final summary = _controller.workday?.summary;
+    if (summary == null) return;
+    final selection = _selection;
+    final messages = shownMessages(
+      summary,
+      selection,
+      combined: _controller.settings.combinedInbox,
+    );
+    final next = stepFrom(messages, selection, step);
+    if (next == null) {
+      _clearSelection();
+    } else if (next.key != selection?.key) {
+      _open(next);
+    }
+  }
+
+  void _next() => _step(1);
 
   /// Keeps the selection when the workday shown changes, as the view
   /// switches or a merged workday is rebuilt, only while its item belongs to
@@ -119,33 +197,67 @@ class _SummaryScreenState extends State<SummaryScreen> {
         (selection.belongsTo(workday) ||
             (accountId != null &&
                 accountId == _controller.accounts.viewed?.account.id));
+    if (!stays) return _clearSelection();
     setState(
-      () => _selected = stays
-          ? (selection: selection, workday: workday, accountId: accountId)
-          : null,
+      () => _selected = (
+        selection: selection,
+        workday: workday,
+        accountId: accountId,
+      ),
     );
   }
 
+  /// Opens [selection] in the pane, or in a narrow window over the summary,
+  /// in place of the preview already open.
   void _open(Selection selection) {
     final workday = _controller.workday;
     if (workday == null) return;
-    if (_wide) {
-      final accountId =
-          selection.accountIdIn(workday) ??
-          _controller.accounts.viewed?.account.id;
-      setState(
-        () => _selected = (
-          selection: selection,
-          workday: workday,
-          accountId: accountId,
-        ),
-      );
-    } else {
-      unawaited(_actions.pushPreview(context, selection));
-    }
+    final accountId =
+        selection.accountIdIn(workday) ??
+        _controller.accounts.viewed?.account.id;
+    setState(
+      () => _selected = (
+        selection: selection,
+        workday: workday,
+        accountId: accountId,
+      ),
+    );
+    if (!_wide) _showPreview(selection);
   }
 
-  void _clearSelection() => setState(() => _selected = null);
+  void _showPreview(Selection selection) {
+    final navigator = Navigator.of(context);
+    final route = _actions.previewRoute(
+      selection,
+      onClose: _clearSelection,
+      onDone: _next,
+    );
+    final shown = _preview;
+    _preview = route;
+    if (shown != null && shown.isActive) {
+      navigator.replace(oldRoute: shown, newRoute: route);
+    } else {
+      unawaited(navigator.push(route));
+    }
+    unawaited(
+      route.popped.then((_) {
+        if (identical(_preview, route) && mounted) _clearSelection();
+      }),
+    );
+  }
+
+  void _clearSelection() {
+    final preview = _preview;
+    _preview = null;
+    if (preview != null && preview.isActive) {
+      if (preview.isCurrent) {
+        Navigator.of(context).pop();
+      } else {
+        Navigator.of(context).removeRoute(preview);
+      }
+    }
+    setState(() => _selected = null);
+  }
 
   void _openNotification() {
     final notification = _controller.notificationToOpen.value;
@@ -234,7 +346,8 @@ class _SummaryScreenState extends State<SummaryScreen> {
                               child: DetailPane(
                                 selection: selection,
                                 actions: _actions,
-                                onDone: _clearSelection,
+                                onClose: _clearSelection,
+                                onDone: _next,
                               ),
                             ),
                           ],
@@ -652,19 +765,50 @@ class _UnreadCounts {
       _subjects[normalizedSubjectKey(email.subject)] ?? 0;
 }
 
-class _Selectable extends StatelessWidget {
+/// A row that highlights while selected, and scrolls into view as it
+/// becomes so.
+class _Selectable extends StatefulWidget {
   const _Selectable({required this.selected, required this.child});
 
   final bool selected;
   final Widget child;
 
   @override
+  State<_Selectable> createState() => _SelectableState();
+}
+
+class _SelectableState extends State<_Selectable> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.selected) _showAfterLayout();
+  }
+
+  @override
+  void didUpdateWidget(_Selectable old) {
+    super.didUpdateWidget(old);
+    if (widget.selected && !old.selected) _showAfterLayout();
+  }
+
+  void _showAfterLayout() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    for (final policy in [
+      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    ]) {
+      unawaited(Scrollable.ensureVisible(context, alignmentPolicy: policy));
+    }
+  });
+
+  @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: selected ? context.accentColor.withValues(alpha: 0.14) : null,
+      color: widget.selected
+          ? context.accentColor.withValues(alpha: 0.14)
+          : null,
       borderRadius: BorderRadius.circular(10),
     ),
-    child: child,
+    child: widget.child,
   );
 }
 

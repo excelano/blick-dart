@@ -119,3 +119,38 @@ List<ChatMessage> withOpenChat(List<ChatMessage> chats, Selection? selection) {
   return [...chats]
     ..insert(at < 0 ? chats.length : at, opened.copyWith(isRead: true));
 }
+
+/// The chats and emails the summary lists, in its order, with the one
+/// [selection] holds open kept in its place.
+List<Selection> shownMessages(
+  InboxSummary summary,
+  Selection? selection, {
+  required bool combined,
+}) {
+  final emails = withOpenEmail(summary.emails, selection);
+  final chats = withOpenChat(summary.chats, selection);
+  if (!combined) {
+    return [
+      for (final chat in chats) ChatSelection(chat),
+      for (final email in emails) EmailSelection(email),
+    ];
+  }
+  return [
+    for (final item in InboxItem.merged(emails: emails, chats: chats))
+      switch (item) {
+        EmailItem(:final email) => EmailSelection(email),
+        ChatItem(:final chat) => ChatSelection(chat),
+      },
+  ];
+}
+
+/// The message [step] places on from [selection] in [messages]: the first
+/// when [selection] is not one of them, the first again before the first, and
+/// null past the last.
+Selection? stepFrom(List<Selection> messages, Selection? selection, int step) {
+  final at = messages.indexWhere((message) => message.key == selection?.key);
+  if (at < 0) return messages.firstOrNull;
+  final next = at + step;
+  if (next >= messages.length) return null;
+  return messages[next < 0 ? 0 : next];
+}

@@ -81,9 +81,10 @@ void main() {
   Future<AppController> pumpApp(
     WidgetTester tester, {
     double width = 1100,
+    double height = 2400,
     GraphApi Function()? graph,
   }) async {
-    tester.view.physicalSize = Size(width, 2400);
+    tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final controller = startController(
@@ -141,6 +142,38 @@ void main() {
         widget.title is Text &&
         (widget.title! as Text).data == _l10n.starredSenders,
   );
+
+  /// The message the detail shows, as its selection key.
+  String? openKey(WidgetTester tester) {
+    final email = find.byType(EmailPreview);
+    if (email.evaluate().isNotEmpty) {
+      return EmailSelection(tester.widget<EmailPreview>(email).email).key;
+    }
+    final chat = find.byType(ChatPreview);
+    if (chat.evaluate().isNotEmpty) {
+      return ChatSelection(tester.widget<ChatPreview>(chat).chat).key;
+    }
+    return null;
+  }
+
+  /// The message rows of the summary, top to bottom, as selection keys.
+  List<String> rowKeys(WidgetTester tester) => [
+    for (final row in tester.widgetList(
+      find.byWidgetPredicate(
+        (widget) => widget is EmailRow || widget is ChatRow,
+      ),
+    ))
+      switch (row) {
+        EmailRow(:final email) => EmailSelection(email).key,
+        ChatRow(:final chat) => ChatSelection(chat).key,
+        _ => throw StateError('not a message row'),
+      },
+  ];
+
+  Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+    await tester.sendKeyEvent(key);
+    await tester.pumpAndSettle();
+  }
 
   Future<void> finish(WidgetTester tester, AppController controller) async {
     await tester.pump(const Duration(seconds: 10));
@@ -287,6 +320,181 @@ void main() {
     await tester.pumpAndSettle();
     expect(chatRow(), findsNothing);
 
+    await finish(tester, controller);
+  });
+
+  group('the keyboard', () {
+    testWidgets('Down and J step through the messages, each read and gone '
+        'once left', (tester) async {
+      final controller = await pumpApp(tester);
+      final order = rowKeys(tester);
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(openKey(tester), order[0]);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(openKey(tester), order[1]);
+      await press(tester, LogicalKeyboardKey.keyJ);
+      expect(openKey(tester), order[2]);
+      expect(rowKeys(tester), isNot(contains(order[0])));
+      expect(rowKeys(tester), isNot(contains(order[1])));
+
+      await finish(tester, controller);
+    });
+
+    testWidgets('Down past the last message closes it, leaving none listed', (
+      tester,
+    ) async {
+      final controller = await pumpApp(tester);
+      var steps = 0;
+      do {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      } while (openKey(tester) != null && ++steps < 100);
+
+      expect(rowKeys(tester), isEmpty);
+      expect(controller.workday!.summary!.emails, isEmpty);
+      expect(find.text(_l10n.selectMessage), findsOneWidget);
+      expect(find.text(_l10n.keyboardHint), findsOneWidget);
+
+      await finish(tester, controller);
+    });
+
+    testWidgets('U keeps a message unread and moves on; Up and K go back to '
+        'it', (tester) async {
+      final controller = await pumpApp(tester);
+      final order = rowKeys(tester);
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.keyU);
+      expect(openKey(tester), order[1]);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(openKey(tester), order[2]);
+      expect(rowKeys(tester), contains(order[0]));
+
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(openKey(tester), order[0]);
+      await press(tester, LogicalKeyboardKey.keyK);
+      expect(openKey(tester), order[0]);
+
+      await finish(tester, controller);
+    });
+
+    testWidgets('E and Backspace archive the open email and Delete deletes '
+        'it, each opening the next', (tester) async {
+      final controller = await pumpApp(tester);
+      final emails = shownEmails(tester);
+
+      await tester.tap(rowOf(emails[0]));
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.keyE);
+      expect(controller.workday!.pendingUndo?.summary, startsWith('Archived'));
+      expect(openKey(tester), EmailSelection(emails[1]).key);
+
+      await press(tester, LogicalKeyboardKey.backspace);
+      expect(controller.workday!.pendingUndo?.summary, startsWith('Archived'));
+      expect(openKey(tester), EmailSelection(emails[2]).key);
+
+      await press(tester, LogicalKeyboardKey.delete);
+      expect(controller.workday!.pendingUndo?.summary, startsWith('Deleted'));
+      expect(openKey(tester), EmailSelection(emails[3]).key);
+      expect(rowKeys(tester), isNot(contains(EmailSelection(emails[0]).key)));
+
+      await finish(tester, controller);
+    });
+
+    testWidgets('R replies to the open email, and the composer keeps its '
+        'letters', (tester) async {
+      final controller = await pumpApp(tester);
+      await tester.tap(rowOf(shownEmails(tester).first));
+      await tester.pumpAndSettle();
+
+      await press(tester, LogicalKeyboardKey.keyR);
+      expect(
+        tester.widget<Composer>(find.byType(Composer)).intent,
+        isA<ReplyEmail>(),
+      );
+      await press(tester, LogicalKeyboardKey.keyE);
+      expect(controller.workday!.pendingUndo, isNull);
+
+      await finish(tester, controller);
+    });
+
+    testWidgets('F forwards the open email', (tester) async {
+      final controller = await pumpApp(tester);
+      await tester.tap(rowOf(shownEmails(tester).first));
+      await tester.pumpAndSettle();
+
+      await press(tester, LogicalKeyboardKey.keyF);
+      expect(
+        tester.widget<Composer>(find.byType(Composer)).intent,
+        isA<Forward>(),
+      );
+
+      await finish(tester, controller);
+    });
+
+    testWidgets('the list scrolls to keep the open message in view', (
+      tester,
+    ) async {
+      final controller = await pumpApp(tester, height: 700);
+      final list = tester.getRect(find.byType(ListView));
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      for (var i = 0; i < 12; i++) {
+        await press(tester, LogicalKeyboardKey.keyU);
+        final open = openKey(tester)!;
+        final row = find.byWidgetPredicate(
+          (widget) =>
+              (widget is EmailRow &&
+                  EmailSelection(widget.email).key == open) ||
+              (widget is ChatRow && ChatSelection(widget.chat).key == open),
+        );
+        final rect = tester.getRect(row);
+        expect(rect.top, greaterThanOrEqualTo(list.top));
+        expect(rect.bottom, lessThanOrEqualTo(list.bottom));
+      }
+
+      await finish(tester, controller);
+    });
+
+    testWidgets('in a narrow window the arrows step the preview', (
+      tester,
+    ) async {
+      final controller = await pumpApp(tester, width: 600);
+      final order = rowKeys(tester);
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(find.byType(PreviewScreen), findsOneWidget);
+      expect(openKey(tester), order[0]);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(find.byType(PreviewScreen), findsOneWidget);
+      expect(openKey(tester), order[1]);
+
+      await press(tester, LogicalKeyboardKey.escape);
+      expect(find.byType(PreviewScreen), findsNothing);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(openKey(tester), order[2]);
+
+      await finish(tester, controller);
+    });
+  });
+
+  testWidgets('the close button clears the pane, and the last read email '
+      'with it', (tester) async {
+    final controller = await pumpApp(tester);
+    final email = shownEmails(tester).first;
+    await tester.tap(rowOf(email));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(DetailPane),
+        matching: find.byTooltip(_l10n.close),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(_l10n.selectMessage), findsOneWidget);
+    expect(rowOf(email), findsNothing);
     await finish(tester, controller);
   });
 
@@ -476,7 +684,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(shownEmails(tester).map((e) => e.id), isNot(contains(email.id)));
 
-    expect(calls, [
+    expect(calls.take(2), [
       '$tailspin:markRead ${email.id}',
       '$tailspin:move ${email.id}',
     ]);

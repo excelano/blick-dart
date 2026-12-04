@@ -25,18 +25,20 @@ class DetailPane extends StatelessWidget {
     super.key,
     required this.selection,
     required this.actions,
+    required this.onClose,
     required this.onDone,
   });
 
   final Selection? selection;
   final SummaryActions actions;
+  final VoidCallback onClose;
   final VoidCallback onDone;
 
   @override
   Widget build(BuildContext context) {
     final selection = this.selection;
+    final l10n = AppLocalizations.of(context);
     if (selection == null) {
-      final l10n = AppLocalizations.of(context);
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -49,15 +51,37 @@ class DetailPane extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(color: context.mutedColor),
             ),
+            const SizedBox(height: 8),
+            Text(
+              l10n.keyboardHint,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: context.mutedColor),
+            ),
           ],
         ),
       );
     }
-    return DetailContent(
-      key: ValueKey(selection.key),
-      selection: selection,
-      actions: actions,
-      onDone: onDone,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: IconButton(
+            tooltip: l10n.close,
+            icon: const Icon(Icons.close),
+            onPressed: onClose,
+          ),
+        ),
+        Expanded(
+          child: DetailContent(
+            key: ValueKey(selection.key),
+            selection: selection,
+            actions: actions,
+            onDone: onDone,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -70,11 +94,13 @@ class PreviewScreen extends StatefulWidget {
     super.key,
     required this.selection,
     required this.actions,
+    required this.onClose,
     required this.onDone,
   });
 
   final Selection selection;
   final SummaryActions actions;
+  final VoidCallback onClose;
   final VoidCallback onDone;
 
   @override
@@ -105,7 +131,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
     _workday = workday;
     final stays = workday != null && widget.selection.belongsTo(workday);
     if (!stays && (ModalRoute.of(context)?.isActive ?? false)) {
-      widget.onDone();
+      widget.onClose();
     }
   }
 
@@ -115,7 +141,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
       leading: IconButton(
         tooltip: AppLocalizations.of(context).close,
         icon: const Icon(Icons.close),
-        onPressed: widget.onDone,
+        onPressed: widget.onClose,
       ),
     ),
     body: DetailContent(
@@ -127,7 +153,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
 }
 
 /// The email, chat or meeting behind [selection], wired to the inbox.
-/// [onDone] closes it, after an action that takes the item away.
+/// [onDone] moves on from it, after an action that takes the item away or
+/// keeps it unread.
 class DetailContent extends StatelessWidget {
   const DetailContent({
     super.key,

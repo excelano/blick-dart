@@ -118,33 +118,52 @@ class SummaryActions {
 
   // Navigation
 
-  Future<T?> pushScreen<T>(
-    BuildContext context,
+  Route<T> screenRoute<T>(
     Widget Function(BuildContext context) builder, {
     bool guardPop = false,
-  }) => Navigator.of(context).push<T>(
-    MaterialPageRoute(
-      builder: (context) => PopScope(
-        canPop: !guardPop,
-        child: ListenableBuilder(
-          listenable: Listenable.merge([controller, controller.clock]),
-          builder: (context, _) => controller.workday == null
-              ? const SizedBox.shrink()
-              : builder(context),
-        ),
+  }) => MaterialPageRoute(
+    builder: (context) => PopScope(
+      canPop: !guardPop,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([controller, controller.clock]),
+        builder: (context, _) => controller.workday == null
+            ? const SizedBox.shrink()
+            : builder(context),
       ),
     ),
   );
 
+  Future<T?> pushScreen<T>(
+    BuildContext context,
+    Widget Function(BuildContext context) builder, {
+    bool guardPop = false,
+  }) => Navigator.of(context).push<T>(screenRoute(builder, guardPop: guardPop));
+
+  Route<void> previewRoute(
+    Selection selection, {
+    required VoidCallback onClose,
+    required VoidCallback onDone,
+  }) => screenRoute(
+    (context) => PreviewScreen(
+      selection: selection,
+      actions: this,
+      onClose: onClose,
+      onDone: onDone,
+    ),
+  );
+
+  /// A preview from a browsing list, which closes after an action that takes
+  /// its item away.
   Future<void> pushPreview(BuildContext context, Selection selection) =>
-      pushScreen<void>(
-        context,
-        (context) => PreviewScreen(
+      pushScreen<void>(context, (context) {
+        void close() => Navigator.of(context).pop();
+        return PreviewScreen(
           selection: selection,
           actions: this,
-          onDone: () => Navigator.of(context).pop(),
-        ),
-      );
+          onClose: close,
+          onDone: close,
+        );
+      });
 
   void compose(
     BuildContext context, {
