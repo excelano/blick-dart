@@ -1,3 +1,23 @@
+blick-desktop (0.6.0) unstable; urgency=medium
+
+  * On Android, release builds keep the notification icon, so notifications show
+  * RSVP buttons too narrow for icon and word show the word alone
+  * On a phone, the header fits, with the account picker and status message beneath it
+  * In a narrow list, a later meeting's subject gets a line of its own
+  * On Android, the sample banner sits directly on the screens under it
+  * On Android, the sample workday asks for no permissions
+  * On Android, screens opened from the summary stay clear of the gesture bar
+  * The Bogenzeit setting says your coordinates stay on this device
+  * On Android, attachments open in the app for their type and save where you choose
+  * On Android, tapping a notification that starts Blick opens what it is about
+  * On Android, new mail and chats notify you while Blick is closed
+  * On Android, meeting reminders, the morning brief and email reminders arrive on time with Blick closed
+  * Meeting times show in your own time zone, not UTC
+  * On Android, Blick asks to send notifications once you are signed in
+  * Blick on Android phones, signing in through the browser
+
+ -- David M. Anderson <david.anderson@excelano.com>  Tue, 08 Dec 2026 11:01:56 -0600
+
 blick-desktop (0.5.0) unstable; urgency=medium
 
   * Page through messages with the arrow keys and act on them with single letters
