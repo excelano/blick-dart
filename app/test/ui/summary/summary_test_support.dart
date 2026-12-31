@@ -32,6 +32,7 @@ Email emailWith({
   String? meetingMessageType,
   DateTime? meetingStart,
   DateTime? meetingEnd,
+  bool meetingIsAllDay = false,
 }) => Email(
   id: 'e1',
   subject: 'Quarterly numbers',
@@ -44,6 +45,7 @@ Email emailWith({
   meetingMessageType: meetingMessageType,
   meetingStart: meetingStart,
   meetingEnd: meetingEnd,
+  meetingIsAllDay: meetingIsAllDay,
 );
 
 Future<void> pumpWidget(WidgetTester tester, Widget child) {

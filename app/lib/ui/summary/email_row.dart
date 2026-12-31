@@ -327,6 +327,7 @@ class _EmailRowState extends State<EmailRow> {
               widget.email.meetingStart!,
               widget.email.meetingEnd!,
               now: widget.now,
+              isAllDay: widget.email.meetingIsAllDay,
             ),
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: muted),

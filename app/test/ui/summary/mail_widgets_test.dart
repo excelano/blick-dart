@@ -216,6 +216,22 @@ void main() {
       expect(find.text('Accept'), findsNothing);
     });
 
+    testWidgets('an all-day invitation reads all day', (tester) async {
+      final today = DateTime(testNow.year, testNow.month, testNow.day);
+      await pumpWidget(
+        tester,
+        row(
+          emailWith(
+            meetingMessageType: 'meetingRequest',
+            meetingStart: today,
+            meetingEnd: DateTime(today.year, today.month, today.day + 1),
+            meetingIsAllDay: true,
+          ),
+        ),
+      );
+      expect(find.text('Today, all day'), findsOneWidget);
+    });
+
     testWidgets('an unanswered invitation shows RSVP buttons', (tester) async {
       MeetingResponse? got;
       await pumpWidget(

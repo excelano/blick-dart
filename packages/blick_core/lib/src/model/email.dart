@@ -17,6 +17,7 @@ class Email {
     this.meetingMessageType,
     this.meetingStart,
     this.meetingEnd,
+    this.meetingIsAllDay = false,
     this.isMailingList = false,
     this.toRecipients = const [],
     this.ccRecipients = const [],
@@ -44,6 +45,7 @@ class Email {
   /// `eventMessage.startDateTime` and `endDateTime`.
   final DateTime? meetingStart;
   final DateTime? meetingEnd;
+  final bool meetingIsAllDay;
 
   /// True when the message carries a `List-Unsubscribe` header.
   final bool isMailingList;
@@ -80,6 +82,7 @@ class Email {
     meetingMessageType: meetingMessageType,
     meetingStart: meetingStart,
     meetingEnd: meetingEnd,
+    meetingIsAllDay: meetingIsAllDay,
     isMailingList: isMailingList,
     toRecipients: toRecipients,
     ccRecipients: ccRecipients,

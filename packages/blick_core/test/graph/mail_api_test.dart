@@ -17,7 +17,8 @@ const _select =
     'isRead,flag,inferenceClassification,internetMessageHeaders,'
     'microsoft.graph.eventMessage/meetingMessageType,'
     'microsoft.graph.eventMessage/startDateTime,'
-    'microsoft.graph.eventMessage/endDateTime';
+    'microsoft.graph.eventMessage/endDateTime,'
+    'microsoft.graph.eventMessage/isAllDay';
 
 void main() {
   tzdata.initializeTimeZones();
@@ -70,6 +71,39 @@ void main() {
       expect(invite.isMailingList, isFalse);
       expect(invite.meetingStart, DateTime.utc(2026, 11, 27, 15));
       expect(invite.meetingEnd, DateTime.utc(2026, 11, 27, 16));
+    });
+
+    test('an all-day invitation keeps its date', () async {
+      for (final zone in ['America/Chicago', 'Asia/Tokyo']) {
+        final location = tz.getLocation(zone);
+        final api = apiFor(
+          (_) async => jsonResponse({
+            '@odata.count': 1,
+            'value': [
+              {
+                'id': 'm1',
+                'subject': 'Holiday',
+                'receivedDateTime': '2026-11-20T12:00:00Z',
+                'meetingMessageType': 'meetingRequest',
+                'startDateTime': {
+                  'dateTime': '2026-11-26T00:00:00.0000000',
+                  'timeZone': 'UTC',
+                },
+                'endDateTime': {
+                  'dateTime': '2026-11-27T00:00:00.0000000',
+                  'timeZone': 'UTC',
+                },
+                'isAllDay': true,
+              },
+            ],
+          }),
+          now: tz.TZDateTime(location, 2026, 11, 20, 9),
+        );
+        final invite = (await api.unreadEmails()).emails.single;
+        expect(invite.meetingIsAllDay, isTrue);
+        expect(invite.meetingStart, tz.TZDateTime(location, 2026, 11, 26));
+        expect(invite.meetingEnd, tz.TZDateTime(location, 2026, 11, 27));
+      }
     });
 
     test(

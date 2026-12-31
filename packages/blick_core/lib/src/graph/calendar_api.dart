@@ -202,9 +202,8 @@ mixin _CalendarApi on _GraphApiBase {
         continue;
       }
       final isAllDay = event['isAllDay'] as bool? ?? false;
-      final time = isAllDay ? _allDayDate : _graphTime;
-      final start = time(event['start']);
-      final end = time(event['end']);
+      final start = _eventTime(event['start'], isAllDay: isAllDay);
+      final end = _eventTime(event['end'], isAllDay: isAllDay);
       if (start == null || end == null) continue;
       final organizer = (event['organizer'] as Map?)?['emailAddress'] as Map?;
       meetings.add(
@@ -224,15 +223,6 @@ mixin _CalendarApi on _GraphApiBase {
       );
     }
     return meetings;
-  }
-
-  /// Graph gives an all-day event's dates as midnight UTC whatever the
-  /// mailbox's zone, so the date is kept and not converted.
-  DateTime? _allDayDate(Object? value) {
-    final date = _graphTime(value)?.toUtc();
-    return date == null
-        ? null
-        : wallClockAt(_now(), date.year, date.month, date.day);
   }
 
   Map<String, String> _outgoingDateTime(DateTime instant) => {

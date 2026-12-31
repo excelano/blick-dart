@@ -61,25 +61,40 @@ String formatMeetingTime(
   required DateTime now,
   bool use24Hour = false,
 }) {
+  final time = formatTimeOfDay(date, use24Hour: use24Hour);
+  return '${_dayName(date, now: now)} at $time';
+}
+
+String _dayName(DateTime date, {required DateTime now}) {
   final day = wallClockOf(date);
   final today = startOfDay(now);
   final tomorrow = wallClockAt(today, today.year, today.month, today.day + 1);
-  final time = formatTimeOfDay(day, use24Hour: use24Hour);
-  if (_sameDay(day, today)) return 'Today at $time';
-  if (_sameDay(day, tomorrow)) return 'Tomorrow at $time';
-  return '${_months[day.month - 1]} ${day.day} at $time';
+  if (_sameDay(day, today)) return 'Today';
+  if (_sameDay(day, tomorrow)) return 'Tomorrow';
+  return '${_months[day.month - 1]} ${day.day}';
 }
 
 /// [formatMeetingTime] for the start, then an en dash and the end's time of
-/// day. A meeting crossing midnight shows no date for its end.
+/// day. A meeting crossing midnight shows no date for its end. An all-day
+/// event names its days: "Today, all day", "May 26 – May 28, all day".
 String formatMeetingTimeRange(
   DateTime start,
   DateTime end, {
   required DateTime now,
+  bool isAllDay = false,
   bool use24Hour = false,
-}) =>
-    '${formatMeetingTime(start, now: now, use24Hour: use24Hour)} – '
-    '${formatTimeOfDay(end, use24Hour: use24Hour)}';
+}) {
+  if (!isAllDay) {
+    return '${formatMeetingTime(start, now: now, use24Hour: use24Hour)} – '
+        '${formatTimeOfDay(end, use24Hour: use24Hour)}';
+  }
+  final first = _dayName(start, now: now);
+  final last = _dayName(
+    end.subtract(const Duration(microseconds: 1)),
+    now: now,
+  );
+  return first == last ? '$first, all day' : '$first – $last, all day';
+}
 
 bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;

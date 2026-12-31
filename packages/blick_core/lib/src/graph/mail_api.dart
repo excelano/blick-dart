@@ -349,6 +349,7 @@ mixin _MailApi on _GraphApiBase {
     if (received == null) return null;
     final from = (message['from'] as Map?)?['emailAddress'] as Map?;
     final headers = message['internetMessageHeaders'] as List? ?? const [];
+    final isAllDay = message['isAllDay'] as bool? ?? false;
     return Email(
       id: message['id'] as String,
       subject: message['subject'] as String? ?? '',
@@ -362,8 +363,9 @@ mixin _MailApi on _GraphApiBase {
       isFlagged: (message['flag'] as Map?)?['flagStatus'] == 'flagged',
       inferenceClassification: message['inferenceClassification'] as String?,
       meetingMessageType: message['meetingMessageType'] as String?,
-      meetingStart: _graphTime(message['startDateTime']),
-      meetingEnd: _graphTime(message['endDateTime']),
+      meetingStart: _eventTime(message['startDateTime'], isAllDay: isAllDay),
+      meetingEnd: _eventTime(message['endDateTime'], isAllDay: isAllDay),
+      meetingIsAllDay: isAllDay,
       isMailingList: headers.any(
         (header) =>
             (header as Map)['name'].toString().toLowerCase() ==

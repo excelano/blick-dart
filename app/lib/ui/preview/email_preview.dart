@@ -315,6 +315,7 @@ class _EmailPreviewState extends State<EmailPreview> {
                 widget.email.meetingStart!,
                 widget.email.meetingEnd!,
                 now: widget.now,
+                isAllDay: widget.email.meetingIsAllDay,
               ),
               style: muted,
             ),

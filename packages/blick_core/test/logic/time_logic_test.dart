@@ -512,6 +512,19 @@ void main() {
       );
     });
 
+    test('formatMeetingTimeRange names the days of an all-day event', () {
+      String range(int from, int to) => formatMeetingTimeRange(
+        inChicago(11, from, 0),
+        inChicago(11, to, 0),
+        now: inChicago(11, 26, 8),
+        isAllDay: true,
+      );
+      expect(range(26, 27), 'Today, all day');
+      expect(range(27, 28), 'Tomorrow, all day');
+      expect(range(28, 29), 'Nov 28, all day');
+      expect(range(26, 29), 'Today – Nov 28, all day');
+    });
+
     test('truncate flattens lines and cuts with an ellipsis', () {
       expect(truncate('a\nb\r', maxLength: 10), 'a b');
       expect(truncate('abcdefgh', maxLength: 5), 'abcd…');

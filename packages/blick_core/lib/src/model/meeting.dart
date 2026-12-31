@@ -90,7 +90,7 @@ class Meeting {
   /// (also with Outlook's "Updated:" and "Cancelled:" prefixes), or, for a
   /// meeting message from the organizer, the email's subject contains this
   /// one. An email carrying a meeting start must agree with [start] within a
-  /// minute; for an all-day event Graph gives it as midnight UTC on the date.
+  /// minute.
   bool matches(Email email) {
     final target = normalizedSubjectKey(subject);
     final key = normalizedSubjectKey(email.subject);
@@ -110,9 +110,6 @@ class Meeting {
 
     final emailStart = email.meetingStart;
     if (emailStart == null) return true;
-    final expected = isAllDay
-        ? DateTime.utc(start.year, start.month, start.day)
-        : start;
-    return expected.difference(emailStart).abs() < const Duration(minutes: 1);
+    return start.difference(emailStart).abs() < const Duration(minutes: 1);
   }
 }

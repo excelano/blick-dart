@@ -115,6 +115,17 @@ abstract class _GraphApiBase {
   GraphHttp get _http;
   String get _clientId;
   DateTime Function() get _now;
+
+  /// The start or end of an event. Graph gives an all-day event's dates as
+  /// midnight UTC whatever the mailbox's zone, so for those the date is kept
+  /// and not converted.
+  DateTime? _eventTime(Object? value, {required bool isAllDay}) {
+    final time = _graphTime(value);
+    if (time == null || !isAllDay) return time;
+    final date = time.toUtc();
+    return wallClockAt(_now(), date.year, date.month, date.day);
+  }
+
   Future<void> Function(Duration) get _sleep;
   String get _userId;
   String get _tenantId;
@@ -144,4 +155,5 @@ const _emailSelect =
     'isRead,flag,inferenceClassification,internetMessageHeaders,'
     'microsoft.graph.eventMessage/meetingMessageType,'
     'microsoft.graph.eventMessage/startDateTime,'
-    'microsoft.graph.eventMessage/endDateTime';
+    'microsoft.graph.eventMessage/endDateTime,'
+    'microsoft.graph.eventMessage/isAllDay';
