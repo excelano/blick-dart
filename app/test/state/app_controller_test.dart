@@ -29,6 +29,7 @@ class RecordingGraph extends DemoGraphApi {
     this.expired,
     this.beforeAction,
     this.beforeEvents,
+    this.beforeClearPresence,
   });
 
   final String accountId;
@@ -41,6 +42,7 @@ class RecordingGraph extends DemoGraphApi {
   final bool Function()? expired;
   final Future<void>? Function()? beforeAction;
   final Future<void>? Function()? beforeEvents;
+  final Future<void>? Function()? beforeClearPresence;
 
   void _record(String call) => calls.add('$accountId:$call');
 
@@ -78,7 +80,10 @@ class RecordingGraph extends DemoGraphApi {
   }) async => _record('refreshPresenceSession');
 
   @override
-  Future<void> clearSessionPresence() async => _record('clearSessionPresence');
+  Future<void> clearSessionPresence() async {
+    _record('clearSessionPresence');
+    await beforeClearPresence?.call();
+  }
 
   @override
   Future<PresenceApplyResult> applyPreferredPresence(
@@ -137,9 +142,10 @@ class RecordingNotifier implements Notifier {
 }
 
 class _RefusingTokenStore implements TokenStore {
-  _RefusingTokenStore(this._inner);
+  _RefusingTokenStore(this._inner, this._refuses);
 
   final TokenStore _inner;
+  final bool Function() _refuses;
 
   @override
   Future<TokenSet?> read() => _inner.read();
@@ -148,7 +154,8 @@ class _RefusingTokenStore implements TokenStore {
   Future<void> write(TokenSet tokens) => _inner.write(tokens);
 
   @override
-  Future<void> clear() async => throw StateError('keyring locked');
+  Future<void> clear() =>
+      _refuses() ? throw StateError('keyring locked') : _inner.clear();
 }
 
 final _tokens = TokenSet(
@@ -185,6 +192,7 @@ void main() {
   late Set<String> refuseClear;
   late Map<String, Completer<void>> holdEvents;
   late Map<String, Completer<void>> holdActions;
+  late Map<String, Completer<void>> holdClearPresence;
   late List<TokenSet> signIns;
   bool? remindersAtFirstRead;
 
@@ -198,6 +206,7 @@ void main() {
     refuseClear = {};
     holdEvents = {};
     holdActions = {};
+    holdClearPresence = {};
     signIns = [];
     settings = Settings(MemoryKeyValueStore());
     tokens = {};
@@ -219,10 +228,10 @@ void main() {
     if (!viewAll) await list.setViewed(ids.first);
     accounts = Accounts(
       store: store,
-      tokenStoreFor: (id) {
-        final store = tokens.putIfAbsent(id, MemoryTokenStore.new);
-        return refuseClear.contains(id) ? _RefusingTokenStore(store) : store;
-      },
+      tokenStoreFor: (id) => _RefusingTokenStore(
+        tokens.putIfAbsent(id, MemoryTokenStore.new),
+        () => refuseClear.contains(id),
+      ),
       openBrowser: (_) async {},
       signIn: (registration, {required openBrowser, loginHint, cancel}) async =>
           signIns.removeAt(0),
@@ -248,6 +257,7 @@ void main() {
           expired: () => expired.contains(id),
           beforeAction: () => holdActions[id]?.future,
           beforeEvents: () => holdEvents[id]?.future,
+          beforeClearPresence: () => holdClearPresence[id]?.future,
           onUnreadEmails: () => remindersAtFirstRead ??=
               controller.inbox?.preferences.meetingReminders,
         );
@@ -459,6 +469,39 @@ void main() {
       );
       expect(count('a:unreadEmails'), refreshes + 1);
       expect(controller.clock.value, now);
+      await finish(tester);
+    });
+
+    testWidgets('a refresh that runs first after a resume re-arms before it '
+        'reads', (tester) async {
+      await open(tester, ids: ['a']);
+      await advance(tester, const Duration(minutes: 4, seconds: 45));
+      final before = calls.length;
+
+      now = now.add(const Duration(minutes: 40));
+      await advance(tester, const Duration(seconds: 15));
+
+      final since = calls.sublist(before);
+      expect(since.where((call) => call == 'rearm'), hasLength(1));
+      expect(since, contains('a:unreadEmails'));
+      expect(since.indexOf('rearm'), lessThan(since.indexOf('a:unreadEmails')));
+      await finish(tester);
+    });
+
+    testWidgets('removing an account does not wait long for the network', (
+      tester,
+    ) async {
+      await open(tester, ids: ['a']);
+      final hung = holdClearPresence['a'] = Completer<void>();
+
+      unawaited(controller.removeAccount('a'));
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+
+      expect(calls, contains('a:clearSessionPresence'));
+      expect(accounts.sessions, isEmpty);
+      expect(await tokens['a']!.read(), isNull);
+      hung.complete();
       await finish(tester);
     });
 

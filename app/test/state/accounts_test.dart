@@ -1,10 +1,14 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+
 import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/state/accounts.dart';
 import 'package:blick_desktop/state/session.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import '../support/id_token.dart';
 
@@ -295,6 +299,43 @@ void main() {
       expect(accounts.viewed!.account.id, second);
     },
   );
+
+  test('a token refresh that finishes after the account is removed stores '
+      'nothing', () async {
+    signIns = [_tokensFor('a')];
+    await accounts.add();
+    final session = accounts.sessions.single;
+    final store = tokenStores[session.account.id]!;
+    await store.write(
+      TokenSet(
+        accessToken: 'old',
+        refreshToken: 'r',
+        expiresAt: DateTime.utc(2020),
+      ),
+    );
+    final asked = Completer<void>();
+    final answer = Completer<http.Response>();
+    final refreshing = http.runWithClient(
+      session.auth.accessToken,
+      () => MockClient((_) {
+        asked.complete();
+        return answer.future;
+      }),
+    );
+    final failed = expectLater(refreshing, throwsA(isA<SignInRequired>()));
+    await asked.future;
+
+    await accounts.remove(session.account.id);
+    answer.complete(
+      http.Response(
+        '{"access_token":"new","refresh_token":"r2","expires_in":3600}',
+        200,
+      ),
+    );
+
+    await failed;
+    expect(await store.read(), isNull);
+  });
 
   test('labels appear only with two or more accounts', () async {
     signIns = [_tokensFor('a'), _tokensFor('b', domain: 'fabrikam.com')];

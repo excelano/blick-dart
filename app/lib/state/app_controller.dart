@@ -62,6 +62,10 @@ class AppController extends ChangeNotifier {
   /// still count as present.
   static const presenceWindow = Duration(minutes: 15);
 
+  /// How long removing an account waits for Teams to drop its presence
+  /// session, which lapses on its own anyway.
+  static const _endPresenceWait = Duration(seconds: 2);
+
   DateTime? _lastSeen;
 
   /// Whether the user is at the desk, as far as Blick can tell: the window
@@ -306,7 +310,10 @@ class AppController extends ChangeNotifier {
     if (session == null || !_removing.add(session)) return;
     final closing = _inboxes[session];
     if (closing != null) {
-      await closing.endPresenceSession();
+      await closing.endPresenceSession().timeout(
+        _endPresenceWait,
+        onTimeout: () {},
+      );
       _close(session);
       await _resetQuietly(closing);
     }

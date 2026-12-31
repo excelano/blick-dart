@@ -102,7 +102,8 @@ class Accounts extends ChangeNotifier {
   /// Clears the account's tokens and stored data and drops its session; the
   /// caller ends whatever else runs for it.
   Future<void> remove(String id) async {
-    await tokenStoreFor(id).clear();
+    final session = _sessions.where((s) => s.account.id == id).firstOrNull;
+    await (session?.auth.signOut() ?? tokenStoreFor(id).clear());
     await NamespacedStore(store, id).clear();
     await _list.remove(id);
     final index = _sessions.indexWhere((s) => s.account.id == id);
