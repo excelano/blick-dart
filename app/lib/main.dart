@@ -58,6 +58,7 @@ Future<void> main() async {
   Future<AppController> buildController({required bool demo}) async {
     final store = demo ? await _demoStore() : prefs;
     final demoTokens = _demoTokenStores();
+    final now = demo ? demoClock() : DateTime.now;
     final accounts = Accounts(
       store: store,
       tokenStoreFor: demo
@@ -85,7 +86,8 @@ Future<void> main() async {
       notifier: notifier,
       store: store,
       demo: demo,
-      makeGraph: demo ? _demoGraph : graphFor,
+      now: now,
+      makeGraph: demo ? (session) => _demoGraph(session, now) : graphFor,
     );
   }
 
@@ -175,7 +177,11 @@ Future<TokenSet> _neverSignIn(
   Future<void>? cancel,
 }) => throw StateError('demo mode does not sign in');
 
-GraphApi _demoGraph(Session session) {
+GraphApi _demoGraph(Session session, DateTime Function() now) {
   final domain = session.account.address.split('@').last;
-  return DemoGraphApi(domain: domain, second: domain == _demoDomains.last);
+  return DemoGraphApi(
+    now: now,
+    domain: domain,
+    second: domain == _demoDomains.last,
+  );
 }

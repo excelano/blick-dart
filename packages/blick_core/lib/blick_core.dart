@@ -17,6 +17,7 @@ export 'src/auth/oauth.dart';
 export 'src/auth/pkce.dart';
 export 'src/auth/registration.dart';
 export 'src/auth/token_store.dart';
+export 'src/demo/demo_clock.dart';
 export 'src/demo/demo_graph_api.dart';
 export 'src/graph/filters.dart';
 export 'src/graph/graph_api.dart';
