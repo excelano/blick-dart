@@ -122,6 +122,7 @@ class AppController extends ChangeNotifier {
   Timer? _refreshTimer;
   Timer? _tickTimer;
   Future<void> _brief = Future.value();
+  Future<void> _rearmed = Future.value();
 
   SolarClock? get solarClock => _preferences.solarClock;
 
@@ -369,13 +370,18 @@ class AppController extends ChangeNotifier {
       identical(workday, _merged) ||
       _inboxes.values.any((inbox) => identical(inbox, workday));
 
-  /// Refreshes the inboxes of [sessions] at once, then the brief.
+  /// Refreshes the inboxes of [sessions] at once, then the brief. After a
+  /// resume the notifications are timed again first, since a refresh replaces
+  /// the ones still pending, overdue or not.
   Future<void> _refresh(
     Iterable<Session> sessions, {
     bool ifStale = false,
   }) async {
+    final refreshed = sessions.toList();
+    _noticeResume();
+    await _rearmed;
     await Future.wait([
-      for (final session in sessions.toList())
+      for (final session in refreshed)
         if (_inboxes[session] case final inbox?)
           _attempt(
             inbox,
@@ -523,19 +529,27 @@ class AppController extends ChangeNotifier {
     await _refresh(sessions);
   }
 
-  /// Advances the countdowns. Timers do not run while the machine sleeps, so
-  /// a tick far later on the wall clock than its interval follows a resume:
-  /// the notifications are timed again and the workday reloaded.
+  /// Advances the countdowns, and reloads the workday after a resume.
   void _tick() {
-    final now = _now();
-    final resumed = now.difference(clock.value) > _tickInterval * 4;
-    clock.value = now;
-    if (resumed) unawaited(_resumed());
+    if (_noticeResume()) {
+      unawaited(_refresh(_inboxes.keys));
+    } else {
+      clock.value = _now();
+    }
   }
 
-  Future<void> _resumed() async {
-    await _notifier.rearm().catchError((Object _) {});
-    await _refresh(_inboxes.keys);
+  /// Timers do not run while the machine sleeps, so a [clock] far behind the
+  /// wall clock follows a resume: it is advanced and the notifications are
+  /// timed again.
+  bool _noticeResume() {
+    final now = _now();
+    if (_tickTimer == null ||
+        now.difference(clock.value) <= _tickInterval * 4) {
+      return false;
+    }
+    clock.value = now;
+    _rearmed = _notifier.rearm().catchError((Object _) {});
+    return true;
   }
 
   /// Takes [session]'s inbox out of the controller, stopping the timers with
