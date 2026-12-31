@@ -440,6 +440,10 @@
   },
   "composeErrorNoRecipient": "Add at least one recipient.",
   "composeErrorNoMessage": "Add a message to send.",
+  "composeErrorOffline": "Couldn't send. Check your internet connection.",
+  "composeErrorBusy": "Couldn't send. Microsoft 365 is busy, so try again in a minute.",
+  "composeErrorNotAllowed": "Couldn't send. Your organization doesn't allow it.",
+  "composeErrorMailboxFull": "Couldn't send. Your mailbox is full.",
   "composeErrorSendFailed": "Couldn't send: {error}",
   "@composeErrorSendFailed": {
     "placeholders": {

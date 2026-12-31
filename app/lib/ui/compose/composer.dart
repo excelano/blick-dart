@@ -9,6 +9,7 @@ import '../brand.dart';
 import '../summary/summary_theme.dart';
 import 'composer_attachments.dart';
 import 'recipient_field.dart';
+import 'send_failure.dart';
 
 /// The channel a message goes out on.
 enum ComposerMode { email, chat }
@@ -243,7 +244,7 @@ class _ComposerState extends State<Composer> {
       final offOrg = _offOrgAddresses;
       failure = offOrg.isNotEmpty
           ? l10n.composeErrorChatFailed(_listPhrase(l10n, offOrg))
-          : l10n.composeErrorSendFailed('$error');
+          : sendFailureText(l10n, error);
     }
     if (!mounted) return;
     setState(() {

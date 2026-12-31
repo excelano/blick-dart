@@ -2,12 +2,14 @@
 // Built with AI assistance (Claude, Anthropic)
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:blick_core/blick_core.dart';
 import 'package:blick_desktop/ui/compose/composer.dart';
 import 'package:blick_desktop/ui/compose/composer_attachments.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../summary/summary_test_support.dart';
@@ -294,6 +296,58 @@ void main() {
       expect(find.text('hello'), findsOneWidget);
       expect(find.text('Send'), findsOneWidget);
     });
+
+    GraphError graphError(int status, [String? code]) => GraphError(
+      status: status,
+      method: 'POST',
+      path: '/v1.0/me/sendMail',
+      code: code,
+    );
+    for (final (error, message) in [
+      (
+        const SocketException('Failed host lookup'),
+        "Couldn't send. Check your internet connection.",
+      ),
+      (
+        http.ClientException('Connection closed'),
+        "Couldn't send. Check your internet connection.",
+      ),
+      (
+        TimeoutException('no answer'),
+        "Couldn't send. Check your internet connection.",
+      ),
+      (
+        graphError(429),
+        "Couldn't send. Microsoft 365 is busy, so try again in a minute.",
+      ),
+      (
+        graphError(503),
+        "Couldn't send. Microsoft 365 is busy, so try again in a minute.",
+      ),
+      (
+        graphError(403, 'ErrorAccessDenied'),
+        "Couldn't send. Your organization doesn't allow it.",
+      ),
+      (
+        graphError(403, 'ErrorQuotaExceeded'),
+        "Couldn't send. Your mailbox is full.",
+      ),
+      (
+        graphError(400, 'ErrorInvalidRecipients'),
+        "Couldn't send: ${graphError(400, 'ErrorInvalidRecipients')}",
+      ),
+    ]) {
+      testWidgets('a send that fails with $error reads "$message"', (
+        tester,
+      ) async {
+        onSend = (_) async => throw error;
+        await pumpWidget(tester, composer());
+        await type(tester, field('To'), 'ada@example.com');
+        await type(tester, body, 'hello');
+        await tapSend(tester);
+        expect(find.text(message), findsOneWidget);
+      });
+    }
 
     testWidgets('shows a spinner while sending', (tester) async {
       final done = Completer<void>();
