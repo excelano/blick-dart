@@ -323,6 +323,48 @@ void main() {
     await finish(tester, controller);
   });
 
+  Future<void> deleteFromRow(WidgetTester tester, Email email) async {
+    await tester.tap(
+      find.descendant(
+        of: rowOf(email),
+        matching: find.byTooltip(_l10n.moreActions),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_l10n.emailDelete));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets("deleting the open email from its row's menu opens the next", (
+    tester,
+  ) async {
+    final controller = await pumpApp(tester);
+    final emails = shownEmails(tester);
+    await tester.tap(rowOf(emails[0]));
+    await tester.pumpAndSettle();
+
+    await deleteFromRow(tester, emails[0]);
+
+    expect(rowOf(emails[0]), findsNothing);
+    expect(openKey(tester), EmailSelection(emails[1]).key);
+    await finish(tester, controller);
+  });
+
+  testWidgets("deleting another email from its row's menu keeps the open one", (
+    tester,
+  ) async {
+    final controller = await pumpApp(tester);
+    final emails = shownEmails(tester);
+    await tester.tap(rowOf(emails[0]));
+    await tester.pumpAndSettle();
+
+    await deleteFromRow(tester, emails[2]);
+
+    expect(rowOf(emails[2]), findsNothing);
+    expect(openKey(tester), EmailSelection(emails[0]).key);
+    await finish(tester, controller);
+  });
+
   testWidgets('an opened chat stays in the list, read, until the pane clears', (
     tester,
   ) async {

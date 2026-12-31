@@ -329,6 +329,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
                           actions: _actions,
                           selection: _wide ? selection : null,
                           onOpen: _open,
+                          onDone: _next,
                           wide: _wide,
                         );
                         if (!_wide) return list;
@@ -523,6 +524,7 @@ class _SummaryList extends StatelessWidget {
     required this.actions,
     required this.selection,
     required this.onOpen,
+    required this.onDone,
     required this.wide,
   });
 
@@ -530,6 +532,9 @@ class _SummaryList extends StatelessWidget {
   final SummaryActions actions;
   final Selection? selection;
   final ValueChanged<Selection> onOpen;
+
+  /// Moves on from the open message, once an action has taken it away.
+  final VoidCallback onDone;
   final bool wide;
 
   @override
@@ -765,7 +770,12 @@ class _SummaryList extends StatelessWidget {
         onConflictTap: () {
           if (meeting != null) actions.resolveConflict(context, meeting);
         },
-        onAction: (action) => actions.emailAction(context, email, action),
+        onAction: (action) => actions.emailAction(
+          context,
+          email,
+          action,
+          onDisposed: _isSelected(selection) ? onDone : null,
+        ),
         onRemind: (_, at) => actions.remind(email, at),
       ),
     );
