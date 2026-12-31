@@ -358,8 +358,41 @@ mixin _MailActions on _InboxCore {
 
   // Compose and send
 
-  /// Everyone in the fetched mail (senders, To and Cc), for type-ahead:
-  /// unique by address, without the user or invalid addresses.
+  /// Reads who the user writes to and chats with, for
+  /// [recipientSuggestions], unless it did within [Inbox.contactsLifetime].
+  /// A read that fails leaves its part out and is tried again next time.
+  Future<void> loadContacts() async {
+    final loaded = _contactsLoadedAt;
+    if (loaded != null && _now().difference(loaded) < Inbox.contactsLifetime) {
+      return;
+    }
+    var failed = false;
+    Future<List<AddressBookEntry>> attempt(
+      Future<List<AddressBookEntry>> read,
+    ) async {
+      try {
+        return await read;
+      } catch (error, stack) {
+        _rethrowSignIn(error, stack);
+        failed = true;
+        return const [];
+      }
+    }
+
+    final [sent, chats] = await Future.wait([
+      attempt(_graph.sentRecipients()),
+      attempt(_graph.chatPartners()),
+    ]);
+    if (_finished) return;
+    if (failed && sent.isEmpty && chats.isEmpty) return;
+    _contacts = RecipientSuggest.ranked([...sent, ...chats]);
+    _contactsLoadedAt = failed ? null : _now();
+    _changed();
+  }
+
+  /// People to complete a typed recipient from: those [loadContacts] read,
+  /// then everyone in the fetched mail (senders, To and Cc). Unique by
+  /// address, without the user or invalid addresses.
   List<AddressBookEntry> recipientSuggestions() {
     final me = _graph.currentUserMail.toLowerCase();
     final seen = <String>{};
@@ -373,6 +406,9 @@ mixin _MailActions on _InboxCore {
       );
     }
 
+    for (final contact in _contacts) {
+      add(contact.name, contact.address);
+    }
     for (final email in _summary?.emails ?? const <Email>[]) {
       add(email.from, email.fromAddress);
       for (final recipient in [...email.toRecipients, ...email.ccRecipients]) {

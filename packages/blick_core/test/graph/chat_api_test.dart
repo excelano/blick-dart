@@ -74,6 +74,43 @@ void main() {
     );
   });
 
+  test(
+    'chatPartners reads the members with an address, newest chat first',
+    () async {
+      Map<String, Object?> chat(
+        String sent,
+        List<Map<String, Object?>> members,
+      ) => {
+        'id': sent,
+        'lastMessagePreview': {'createdDateTime': sent},
+        'members': members,
+      };
+      final api = apiFor(
+        (_) async => jsonResponse({
+          'value': [
+            chat('2026-11-25T10:00:00Z', [
+              {'displayName': 'Bo', 'email': 'bo@contoso.com'},
+            ]),
+            chat('2026-11-26T10:00:00Z', [
+              {'displayName': 'Ann', 'email': 'ann@contoso.com'},
+              {'displayName': 'Guest', 'email': null},
+            ]),
+          ],
+        }),
+        log: log,
+      );
+      expect(await api.chatPartners(), const [
+        AddressBookEntry(name: 'Ann', address: 'ann@contoso.com'),
+        AddressBookEntry(name: 'Bo', address: 'bo@contoso.com'),
+      ]);
+      expect(log.single.url.path, '/v1.0/me/chats');
+      expect(
+        log.single.url.queryParameters[r'$expand'],
+        'lastMessagePreview,members',
+      );
+    },
+  );
+
   group('recentChatsPage', () {
     test(
       'lists read and unread chats newest first with the read state',

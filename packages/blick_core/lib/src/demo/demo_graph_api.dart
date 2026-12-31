@@ -9,6 +9,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../graph/graph_api.dart';
 import '../logic/preferred_presence_store.dart';
 import '../logic/presence.dart';
+import '../logic/recipient_suggest.dart';
 import '../logic/wall_clock.dart';
 import '../logic/working_hours.dart';
 import '../model/chat.dart';
@@ -423,6 +424,18 @@ class DemoGraphApi implements GraphApi {
     for (final chat in _chatsNewestFirst())
       if (!chat.isRead) chat.message,
   ];
+
+  @override
+  Future<List<AddressBookEntry>> sentRecipients({int top = 100}) async => [
+    for (final message in _newestFirst(_messages).take(top))
+      AddressBookEntry(
+        name: message.email.from,
+        address: message.email.fromAddress,
+      ),
+  ];
+
+  @override
+  Future<List<AddressBookEntry>> chatPartners() async => const [];
 
   @override
   Future<List<ChatMessage>> recentChats() async => [

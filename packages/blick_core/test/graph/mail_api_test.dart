@@ -25,6 +25,39 @@ void main() {
   final log = <http.Request>[];
   setUp(log.clear);
 
+  test('sentRecipients reads To and Cc of the newest sent mail', () async {
+    Map<String, Object> to(String name) => {
+      'emailAddress': {'name': name, 'address': '$name@x.com'},
+    };
+    final api = apiFor(
+      (_) async => jsonResponse({
+        'value': [
+          {
+            'toRecipients': [to('ann')],
+            'ccRecipients': [to('bo')],
+          },
+          {
+            'toRecipients': [to('ann')],
+            'ccRecipients': <Object>[],
+          },
+        ],
+      }),
+      log: log,
+    );
+    final people = await api.sentRecipients();
+    expect(people.map((p) => p.address), [
+      'ann@x.com',
+      'bo@x.com',
+      'ann@x.com',
+    ]);
+    expect(log.single.url.path, '/v1.0/me/mailFolders/sentitems/messages');
+    expect(log.single.url.queryParameters, {
+      r'$orderby': 'sentDateTime desc',
+      r'$top': '100',
+      r'$select': 'toRecipients,ccRecipients',
+    });
+  });
+
   group('unreadEmails', () {
     test('filters the inbox with the advanced-query header', () async {
       final api = apiFor(

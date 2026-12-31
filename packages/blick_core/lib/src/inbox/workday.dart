@@ -78,6 +78,7 @@ abstract interface class Workday {
 
   bool isStarredName(String displayName);
 
+  /// People to complete a typed recipient from, likeliest first.
   List<AddressBookEntry> recipientSuggestions();
 
   /// True when [email] comes from a domain other than the mailbox's own.

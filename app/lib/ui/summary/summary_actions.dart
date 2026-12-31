@@ -64,6 +64,16 @@ class SummaryActions {
   Workday? _senderWorkday(String? sender) =>
       sender == null ? _workday : controller.inboxFor(sender);
 
+  /// Reads the people to suggest from the account [id], or from the viewed
+  /// one; a screen listening to [controller] shows them when they arrive.
+  void _loadContacts(String? id) => unawaited(
+    controller.runInbox(
+      id ?? controller.accounts.viewed?.account.id,
+      (inbox) => inbox.loadContacts(),
+      byUser: false,
+    ),
+  );
+
   /// The user's address in the account that holds [email]; empty when no
   /// open account does.
   String userMailFor(Email email) =>
@@ -179,11 +189,19 @@ class SummaryActions {
   }) {
     final senders = intent is NewMessage ? _senders : const <SenderAccount>[];
     var sender = _defaultSender(senders);
+    switch (intent) {
+      case NewMessage():
+        _loadContacts(sender);
+      case ReplyEmail(:final emailId) || Forward(:final emailId):
+        _loadContacts(controller.ownerOfEmail(emailId));
+      default:
+    }
     unawaited(
       pushScreen<void>(
         context,
         guardPop: true,
-        (context) => StatefulBuilder(
+        (context) => _ComposeScreen(
+          controller: controller,
           builder: (context, setState) {
             final source = switch (intent) {
               NewMessage() => _senderWorkday(sender),
@@ -200,7 +218,10 @@ class SummaryActions {
                   userDomain: source?.currentUserDomain,
                   senders: senders,
                   initialSender: sender,
-                  onSenderChanged: (id) => setState(() => sender = id),
+                  onSenderChanged: (id) {
+                    setState(() => sender = id);
+                    _loadContacts(id);
+                  },
                   onClose: () => Navigator.of(context).pop(),
                   onSend: (result) async {
                     await _send(result);
@@ -341,10 +362,12 @@ class SummaryActions {
   void openNewMeeting(BuildContext context) {
     final senders = _senders;
     var sender = _defaultSender(senders);
+    _loadContacts(sender);
     unawaited(
       pushScreen<void>(
         context,
-        (context) => StatefulBuilder(
+        (context) => _ComposeScreen(
+          controller: controller,
           builder: (context, setState) {
             final source = _senderWorkday(sender);
             return NewMeetingForm(
@@ -353,7 +376,10 @@ class SummaryActions {
               suggestions: source?.recipientSuggestions() ?? const [],
               senders: senders,
               initialSender: sender,
-              onSenderChanged: (id) => setState(() => sender = id),
+              onSenderChanged: (id) {
+                setState(() => sender = id);
+                _loadContacts(id);
+              },
               loadAvailability: (attendees, start, end) =>
                   controller.guardInbox(
                     sender,
@@ -783,6 +809,23 @@ class SummaryActions {
     if (text == null || text.isEmpty) return;
     unawaited(Clipboard.setData(ClipboardData(text: text)));
   }
+}
+
+/// A screen that holds its own choice of sender and is drawn again when the
+/// people to suggest arrive.
+class _ComposeScreen extends StatelessWidget {
+  const _ComposeScreen({required this.controller, required this.builder});
+
+  final AppController controller;
+  final StatefulWidgetBuilder builder;
+
+  @override
+  Widget build(BuildContext context) => StatefulBuilder(
+    builder: (context, setState) => ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => builder(context, setState),
+    ),
+  );
 }
 
 class _AgendaScreen extends StatefulWidget {

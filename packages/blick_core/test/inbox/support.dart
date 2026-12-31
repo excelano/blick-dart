@@ -160,6 +160,21 @@ class FakeGraph implements GraphApi {
     return chats;
   }
 
+  List<AddressBookEntry> sent = [];
+  List<AddressBookEntry> partners = [];
+
+  @override
+  Future<List<AddressBookEntry>> sentRecipients({int top = 100}) async {
+    await _call('sentRecipients');
+    return sent;
+  }
+
+  @override
+  Future<List<AddressBookEntry>> chatPartners() async {
+    await _call('chatPartners');
+    return partners;
+  }
+
   @override
   Future<void> markChatRead(String chatId) => _call('markChatRead', [chatId]);
 

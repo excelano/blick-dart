@@ -137,6 +137,22 @@ void main() {
   });
 
   group('RecipientSuggest', () {
+    test('ranks people by how often, then how recently', () {
+      AddressBookEntry person(String name, [String? address]) =>
+          AddressBookEntry(name: name, address: address ?? '$name@x.com');
+      final ranked = RecipientSuggest.ranked([
+        person('newest'),
+        person('', 'often@x.com'),
+        person('older'),
+        person('Often', 'OFTEN@x.com'),
+      ]);
+      expect(ranked, [
+        person('Often', 'OFTEN@x.com'),
+        person('newest'),
+        person('older'),
+      ]);
+    });
+
     const book = [
       AddressBookEntry(name: 'Alice Adams', address: 'alice@excelano.com'),
       AddressBookEntry(name: 'Bob Baker', address: 'bob@excelano.com'),

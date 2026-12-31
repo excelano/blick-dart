@@ -85,6 +85,10 @@ class Inbox extends _InboxCore
   static const recentPageSize = 50;
   static const undoLifetime = Duration(seconds: 8);
   static const transientLifetime = Duration(seconds: 6);
+
+  /// How long the people read for suggestions are used before a composer
+  /// reads them again.
+  static const contactsLifetime = Duration(minutes: 5);
   static const spinnerFloor = Duration(milliseconds: 400);
   static const defaultOutOfOfficeMessage =
       "I'm currently out of the office and will respond when I return.";
@@ -191,6 +195,8 @@ class Inbox extends _InboxCore
     _summary = null;
     _didFetchUserId = false;
     _lastRefreshedAt = null;
+    _contacts = const [];
+    _contactsLoadedAt = null;
     _lastRefreshFailed = false;
     _undo.clear();
     _transient.clear();
@@ -266,6 +272,8 @@ abstract class _InboxCore {
   bool _finished = false;
   bool _didFetchUserId = false;
   DateTime? _lastRefreshedAt;
+  List<AddressBookEntry> _contacts = const [];
+  DateTime? _contactsLoadedAt;
   Set<String> _starredAddresses = {};
   Map<String, LocalNotification> _reminders = {};
 

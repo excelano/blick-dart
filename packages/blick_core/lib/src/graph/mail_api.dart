@@ -64,6 +64,27 @@ mixin _MailApi on _GraphApiBase {
     return _emailsOf(page);
   }
 
+  /// Everyone the user's newest [top] sent messages went to, To and Cc,
+  /// newest message first and once per message.
+  Future<List<AddressBookEntry>> sentRecipients({int top = 100}) async {
+    final page = await _http.get(
+      '/me/mailFolders/sentitems/messages',
+      query: {
+        r'$orderby': 'sentDateTime desc',
+        r'$top': '$top',
+        r'$select': 'toRecipients,ccRecipients',
+      },
+    );
+    return [
+      for (final message in _items(page))
+        for (final recipient in [
+          ..._recipients(message['toRecipients']),
+          ..._recipients(message['ccRecipients']),
+        ])
+          AddressBookEntry(name: recipient.name, address: recipient.address),
+    ];
+  }
+
   /// Moves a message and returns its new id; Graph re-creates a moved
   /// message, so the caller keeps the id to move it back. [toFolder] is a
   /// folder id or a well-known name.

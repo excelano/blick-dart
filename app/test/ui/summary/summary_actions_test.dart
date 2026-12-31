@@ -105,6 +105,24 @@ void main() {
     controller.dispose();
   }
 
+  testWidgets('a new message suggests the people the chosen account writes '
+      'to', (tester) async {
+    await open([northwind, tailspin], viewAll: true);
+    final context = await screen(tester);
+    actions.compose(context);
+    await tester.pumpAndSettle();
+    await tester.enterText(field(_l10n.composeTo), 'zel');
+    await tester.pumpAndSettle();
+    expect(find.text('Zelda of $northwind'), findsOneWidget);
+
+    await chooseSender(tester, northwind, tailspin);
+    await tester.enterText(field(_l10n.composeTo), 'zeld');
+    await tester.pumpAndSettle();
+    expect(find.text('Zelda of $tailspin'), findsOneWidget);
+    expect(find.text('Zelda of $northwind'), findsNothing);
+    await finish(tester);
+  });
+
   testWidgets('a link with another scheme is refused with a note', (
     tester,
   ) async {
@@ -555,6 +573,11 @@ class _RecordingGraph extends DemoGraphApi {
     await beforeBody?.call();
     return super.fetchEmailContent(id);
   }
+
+  @override
+  Future<List<AddressBookEntry>> sentRecipients({int top = 100}) async => [
+    AddressBookEntry(name: 'Zelda of $domain', address: 'zelda@$domain'),
+  ];
 
   @override
   Future<void> markEmailRead(String id) async {

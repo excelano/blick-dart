@@ -491,6 +491,78 @@ void main() {
     });
   });
 
+  group('recipient suggestions', () {
+    const ann = AddressBookEntry(name: 'Ann', address: 'ann@contoso.example');
+    const bo = AddressBookEntry(name: 'Bo', address: 'bo@contoso.example');
+    const cy = AddressBookEntry(name: 'Cy', address: 'cy@contoso.example');
+    const me = AddressBookEntry(name: 'Me', address: 'me@contoso.example');
+
+    List<String> names(Inbox inbox) => [
+      for (final entry in inbox.recipientSuggestions()) entry.name,
+    ];
+
+    test('puts the people the user writes to and chats with first', () async {
+      graph
+        ..emails = [email('e1', received: at(9), from: 'Newsletter')]
+        ..sent = [ann, bo]
+        ..partners = [me, cy, bo];
+      final inbox = makeInbox();
+      await inbox.refresh();
+      expect(names(inbox), ['Newsletter']);
+
+      var changes = 0;
+      inbox.addListener(() => changes++);
+      await inbox.loadContacts();
+      expect(names(inbox), ['Bo', 'Ann', 'Cy', 'Newsletter']);
+      expect(changes, 1);
+    });
+
+    test('reads them again only once they are old', () async {
+      graph.sent = [ann];
+      final inbox = makeInbox();
+      await inbox.loadContacts();
+      await inbox.loadContacts();
+      expect(graph.calls.where((c) => c == 'sentRecipients'), hasLength(1));
+      now = now.add(Inbox.contactsLifetime);
+      await inbox.loadContacts();
+      expect(graph.calls.where((c) => c == 'sentRecipients'), hasLength(2));
+    });
+
+    test('keeps the half that worked and tries again next time', () async {
+      graph
+        ..sent = [ann]
+        ..failures['chatPartners'] = GraphError(
+          status: 403,
+          method: 'GET',
+          path: '/me/chats',
+        );
+      final inbox = makeInbox();
+      await inbox.loadContacts();
+      expect(names(inbox), ['Ann']);
+      graph
+        ..failures.clear()
+        ..partners = [cy];
+      await inbox.loadContacts();
+      expect(names(inbox), ['Ann', 'Cy']);
+    });
+
+    test('asks for sign-in when the session ended', () async {
+      graph.failures['sentRecipients'] = const SignInRequired();
+      await expectLater(
+        makeInbox().loadContacts(),
+        throwsA(isA<SignInRequired>()),
+      );
+    });
+
+    test('forgets them on reset', () async {
+      graph.sent = [ann];
+      final inbox = makeInbox();
+      await inbox.loadContacts();
+      await inbox.reset();
+      expect(names(inbox), isEmpty);
+    });
+  });
+
   group('meetings', () {
     test('RSVP marks the matching invite emails read', () async {
       graph

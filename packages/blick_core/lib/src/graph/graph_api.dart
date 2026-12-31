@@ -9,6 +9,7 @@ import '../klartext/attachment.dart';
 import '../klartext/klartext.dart';
 import '../logic/preferred_presence_store.dart';
 import '../logic/presence.dart';
+import '../logic/recipient_suggest.dart';
 import '../logic/wall_clock.dart';
 import '../logic/working_hours.dart';
 import '../model/chat.dart';

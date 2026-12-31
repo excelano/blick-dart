@@ -1,8 +1,7 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
-/// One name and address pair the composer can suggest, harvested from the
-/// people already in the fetched mail.
+/// One name and address pair the composer can suggest.
 class AddressBookEntry {
   final String name;
   final String address;
@@ -42,6 +41,24 @@ abstract final class RecipientSuggest {
     final separator = _lastSeparator(text);
     if (separator < 0) return '$address, ';
     return '${text.substring(0, separator + 1)} $address, ';
+  }
+
+  /// [interactions], one entry per time the user wrote to or chatted with
+  /// someone, as one entry per person: the most frequent first, and among
+  /// equals the one met first in the list.
+  static List<AddressBookEntry> ranked(List<AddressBookEntry> interactions) {
+    final people = <String, (AddressBookEntry, int)>{};
+    for (final entry in interactions) {
+      final key = entry.address.toLowerCase();
+      final (known, count) = people[key] ?? (entry, 0);
+      people[key] = (known.name.isEmpty ? entry : known, count + 1);
+    }
+    final order = people.values.indexed.toList()
+      ..sort((a, b) {
+        final byCount = b.$2.$2.compareTo(a.$2.$2);
+        return byCount != 0 ? byCount : a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, (entry, _)) in order) entry];
   }
 
   /// Entries whose name or address matches [fragment], best first: a prefix

@@ -114,6 +114,36 @@ mixin _ChatApi on _GraphApiBase {
     return messages;
   }
 
+  /// Everyone in the user's 50 most recent chats whose address Graph gives,
+  /// newest chat first and once per chat. The user is among them.
+  Future<List<AddressBookEntry>> chatPartners() async {
+    final page = await _http.get(
+      '/me/chats',
+      query: {
+        r'$select': 'id,lastMessagePreview',
+        r'$expand': _chatExpand,
+        r'$top': '50',
+      },
+    );
+    DateTime lastSent(Map<String, dynamic> chat) =>
+        parseIso8601(
+          (chat['lastMessagePreview'] as Map?)?['createdDateTime'] as String? ??
+              '',
+        ) ??
+        DateTime.utc(0);
+    final chats = _items(page)
+      ..sort((a, b) => lastSent(b).compareTo(lastSent(a)));
+    return [
+      for (final chat in chats)
+        for (final member in chat['members'] as List? ?? const [])
+          if ((member as Map)['email'] case final String address)
+            AddressBookEntry(
+              name: member['displayName'] as String? ?? '',
+              address: address,
+            ),
+    ];
+  }
+
   /// Recent chats, read and unread, newest first.
   Future<List<ChatMessage>> recentChats() async =>
       (await recentChatsPage(null)).chats;
