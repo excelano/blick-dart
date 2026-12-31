@@ -17,6 +17,7 @@ void main() {
     () async => 'tok',
     client: client,
     sleep: (d) async => sleeps.add(d),
+    now: () => DateTime.utc(2026, 11, 26, 14),
   );
 
   setUp(sleeps.clear);
@@ -64,6 +65,26 @@ void main() {
     ).get('/me');
     expect(sleeps, [const Duration(seconds: 30)]);
   });
+
+  for (final (header, delay) in [
+    ('Thu, 26 Nov 2026 14:00:12 GMT', const Duration(seconds: 12)),
+    ('Thu, 26 Nov 2026 15:00:00 GMT', const Duration(seconds: 30)),
+    ('Thu, 26 Nov 2026 13:59:00 GMT', Duration.zero),
+    ('soon', const Duration(milliseconds: 250)),
+  ]) {
+    test('Retry-After "$header" waits $delay', () async {
+      var calls = 0;
+      await graph(
+        MockClient((request) async {
+          calls++;
+          return calls == 1
+              ? http.Response('', 429, headers: {'retry-after': header})
+              : http.Response('{}', 200);
+        }),
+      ).get('/me');
+      expect(sleeps, [delay]);
+    });
+  }
 
   test('503 retries once', () async {
     var calls = 0;

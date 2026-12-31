@@ -56,12 +56,15 @@ class GraphHttp {
     this._token, {
     http.Client? client,
     Future<void> Function(Duration)? sleep,
+    DateTime Function()? now,
   }) : _client = client ?? http.Client(),
-       _sleep = sleep ?? Future<void>.delayed;
+       _sleep = sleep ?? Future<void>.delayed,
+       _now = now ?? DateTime.now;
 
   final Future<String> Function() _token;
   final http.Client _client;
   final Future<void> Function(Duration) _sleep;
+  final DateTime Function() _now;
 
   Future<Map<String, dynamic>> get(
     String path, {
@@ -181,10 +184,21 @@ class GraphHttp {
   }
 
   Duration _retryDelay(http.Response response) {
-    final seconds = int.tryParse(response.headers['retry-after'] ?? '');
-    if (seconds == null) return _defaultRetryDelay;
-    final delay = Duration(seconds: seconds);
+    final delay = _retryAfter(response.headers['retry-after'] ?? '');
+    if (delay == null) return _defaultRetryDelay;
+    if (delay.isNegative) return Duration.zero;
     return delay > _maxRetryDelay ? _maxRetryDelay : delay;
+  }
+
+  /// `Retry-After` is a number of seconds or an HTTP date.
+  Duration? _retryAfter(String header) {
+    final seconds = int.tryParse(header);
+    if (seconds != null) return Duration(seconds: seconds);
+    try {
+      return HttpDate.parse(header).difference(_now());
+    } on HttpException {
+      return null;
+    }
   }
 
   GraphError _error(String method, Uri url, http.Response response) {
