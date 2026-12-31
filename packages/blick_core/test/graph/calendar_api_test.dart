@@ -139,6 +139,21 @@ void main() {
         expect(events.first.end, tz.TZDateTime(location, 2026, 11, 27));
         expect(events.last.isAllDay, isFalse);
       });
+
+      test('outside the days asked for are left out in $zone', () async {
+        final location = tz.getLocation(zone);
+        final api = apiFor(
+          (_) async => jsonResponse(page),
+          now: tz.TZDateTime(location, 2026, 11, 25, 9),
+        );
+        for (final day in [25, 27]) {
+          final events = await api.eventsInRange(
+            tz.TZDateTime(location, 2026, 11, day),
+            tz.TZDateTime(location, 2026, 11, day + 1),
+          );
+          expect(events.map((m) => m.id), ['standup']);
+        }
+      });
     }
   });
 

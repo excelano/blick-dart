@@ -77,7 +77,12 @@ mixin _CalendarApi on _GraphApiBase {
         r'$select': _eventSelect,
       },
     );
-    return _attendableMeetings(page);
+    return [
+      for (final meeting in _attendableMeetings(page))
+        if (!meeting.isAllDay ||
+            (meeting.start.isBefore(end) && meeting.end.isAfter(start)))
+          meeting,
+    ];
   }
 
   /// Removes an event; for one the user organizes, Graph also sends

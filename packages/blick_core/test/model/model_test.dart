@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:blick_core/blick_core.dart';
 import 'package:test/test.dart';
+import 'package:timezone/data/latest.dart' as tz;
+import 'package:timezone/timezone.dart' as tz;
 
 Email email({
   String id = 'e1',
@@ -37,6 +39,8 @@ Meeting meeting({String subject = 'Standup', String? organizerEmail}) =>
     );
 
 void main() {
+  setUpAll(tz.initializeTimeZones);
+
   group('Email', () {
     test('copyWith changes only the named fields', () {
       final original = email(type: 'meetingRequest');
@@ -96,6 +100,28 @@ void main() {
   });
 
   group('Meeting.matches', () {
+    for (final zone in ['America/Chicago', 'Asia/Tokyo']) {
+      test('an all-day event matches its invitation by date in $zone', () {
+        final location = tz.getLocation(zone);
+        final holiday = Meeting(
+          id: 'ev1',
+          subject: 'Holiday',
+          organizer: 'Ada',
+          start: tz.TZDateTime(location, 2026, 11, 26),
+          end: tz.TZDateTime(location, 2026, 11, 27),
+          responseStatus: MeetingResponse.accepted,
+          hasConflict: false,
+          isAllDay: true,
+        );
+        Email sent(int day) => email(
+          subject: 'Holiday',
+          meetingStart: DateTime.utc(2026, 11, day),
+        );
+        expect(holiday.matches(sent(26)), isTrue);
+        expect(holiday.matches(sent(27)), isFalse);
+      });
+    }
+
     test(
       'same normalized subject matches, with update and cancel prefixes',
       () {
