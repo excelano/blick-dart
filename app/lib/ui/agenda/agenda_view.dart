@@ -25,9 +25,10 @@ DateTime _utcDay(DateTime instant) {
   return DateTime.utc(wall.year, wall.month, wall.day);
 }
 
-/// The meetings starting on the [dayCount] calendar days from the day of
-/// [now], grouped by the day each starts on, in start order. Days with no
-/// meeting are omitted.
+/// The meetings on the [dayCount] calendar days from the day of [now], in
+/// start order, each listed on every day it covers. A meeting ending at
+/// midnight does not cover the day it ends on. Days with no meeting are
+/// omitted.
 List<AgendaDay> groupAgenda(
   List<Meeting> meetings,
   DateTime now, {
@@ -36,10 +37,14 @@ List<AgendaDay> groupAgenda(
   final today = _utcDay(now);
   final byDay = <DateTime, List<Meeting>>{};
   for (final meeting in meetings) {
-    final day = _utcDay(meeting.start);
-    final offset = day.difference(today).inDays;
-    if (offset < 0 || offset >= dayCount) continue;
-    byDay.putIfAbsent(day, () => []).add(meeting);
+    final first = _utcDay(meeting.start);
+    final end = _utcDay(meeting.end.subtract(const Duration(microseconds: 1)));
+    final last = end.isBefore(first) ? first : end;
+    for (var offset = 0; offset < dayCount; offset++) {
+      final day = today.add(Duration(days: offset));
+      if (day.isBefore(first) || day.isAfter(last)) continue;
+      byDay.putIfAbsent(day, () => []).add(meeting);
+    }
   }
   return [
     for (final day in byDay.keys.toList()..sort())

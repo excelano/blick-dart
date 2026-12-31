@@ -14,12 +14,13 @@ Meeting _meeting(
   String id,
   DateTime start, {
   MeetingResponse status = MeetingResponse.accepted,
+  DateTime? end,
 }) => Meeting(
   id: id,
   subject: 'Meeting $id',
   organizer: 'Ada',
   start: start,
-  end: start.add(const Duration(minutes: 30)),
+  end: end ?? start.add(const Duration(minutes: 30)),
   responseStatus: status,
   hasConflict: false,
 );
@@ -28,7 +29,11 @@ void main() {
   group('groupAgenda', () {
     test('splits meetings at midnight and keeps start order', () {
       final days = groupAgenda([
-        _meeting('late', DateTime(2026, 11, 26, 23, 45)),
+        _meeting(
+          'late',
+          DateTime(2026, 11, 26, 23, 45),
+          end: DateTime(2026, 11, 27),
+        ),
         _meeting('early', DateTime(2026, 11, 27, 0, 15)),
         _meeting('first', DateTime(2026, 11, 26, 22, 30)),
       ], _now);
@@ -42,7 +47,11 @@ void main() {
 
     test('buckets UTC instants by the local day', () {
       final days = groupAgenda([
-        _meeting('late', DateTime(2026, 11, 26, 23, 45).toUtc()),
+        _meeting(
+          'late',
+          DateTime(2026, 11, 26, 23, 45).toUtc(),
+          end: DateTime(2026, 11, 27).toUtc(),
+        ),
         _meeting('early', DateTime(2026, 11, 27, 0, 15).toUtc()),
         _meeting('day7', DateTime(2026, 12, 3, 0, 15).toUtc()),
         _meeting('day6', DateTime(2026, 12, 2, 23, 45).toUtc()),
@@ -65,6 +74,30 @@ void main() {
       ], _now);
       expect(days.map((day) => day.meetings.single.id), ['day0', 'day6']);
     });
+  });
+
+  test('groupAgenda lists a meeting on every day it covers', () {
+    final days = groupAgenda([
+      _meeting(
+        'conference',
+        DateTime(2026, 11, 27, 9),
+        end: DateTime(2026, 11, 28, 17),
+      ),
+      _meeting('vacation', DateTime(2026, 11, 24), end: DateTime(2026, 11, 28)),
+      _meeting('move', DateTime(2026, 12, 2), end: DateTime(2026, 12, 5)),
+    ], _now);
+    expect(
+      {
+        for (final day in days)
+          day.date.day: [for (final m in day.meetings) m.id],
+      },
+      {
+        26: ['vacation'],
+        27: ['vacation', 'conference'],
+        28: ['conference'],
+        2: ['move'],
+      },
+    );
   });
 
   group('AgendaView', () {
