@@ -308,6 +308,26 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('the Bogenzeit clock takes the scale, precision and civil time '
+      'from the settings', (tester) async {
+    await open(tester, ids: ['a']);
+    settings
+      ..useBogenzeit = true
+      ..bogenzeitLatitude = 29.76
+      ..bogenzeitLongitude = -95.37
+      ..bogenzeitScale = Scale.kiloseconds
+      ..bogenzeitPrecision = Precision.high
+      ..bogenzeitHidesCivilTime = true;
+    await tester.pump();
+
+    final clock = inboxOf('a').preferences.solarClock!;
+    expect(clock, controller.solarClock);
+    expect(clock.scale, Scale.kiloseconds);
+    expect(clock.precision, Precision.high);
+    expect(clock.hidesCivilTime, isTrue);
+    await finish(tester);
+  });
+
   testWidgets('a background refresh of a running app refreshes its inboxes '
       'without counting as the user', (tester) async {
     await open(tester, ids: ['a']);

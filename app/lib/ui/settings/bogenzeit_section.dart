@@ -1,14 +1,16 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'package:blick_core/blick_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../state/settings.dart';
 import '../summary/summary_theme.dart';
+import 'choice_tile.dart';
 
-/// The Bogenzeit switch and, while it is on, the latitude and longitude the
-/// solar reading is computed for. A value outside its range shows an error
+/// The Bogenzeit switch and, while it is on, how a reading is shown and the
+/// latitude and longitude it is computed for. A value outside its range shows an error
 /// and is not saved; an empty field clears the setting.
 class BogenzeitSection extends StatefulWidget {
   const BogenzeitSection({super.key, required this.settings});
@@ -74,7 +76,33 @@ class _BogenzeitSectionState extends State<BogenzeitSection> {
             value: settings.useBogenzeit,
             onChanged: (value) => settings.useBogenzeit = value,
           ),
-          if (settings.useBogenzeit)
+          if (settings.useBogenzeit) ...[
+            ChoiceTile(
+              title: l10n.bogenzeitScale,
+              value: settings.bogenzeitScale,
+              choices: Scale.values,
+              label: (scale) => switch (scale) {
+                Scale.spans => l10n.scaleSpans,
+                Scale.kiloseconds => l10n.scaleKiloseconds,
+              },
+              onChanged: (scale) => settings.bogenzeitScale = scale,
+            ),
+            ChoiceTile(
+              title: l10n.bogenzeitPrecision,
+              value: settings.bogenzeitPrecision,
+              choices: Precision.values,
+              label: (precision) => switch (precision) {
+                Precision.low => l10n.precisionLow,
+                Precision.medium => l10n.precisionMedium,
+                Precision.high => l10n.precisionHigh,
+              },
+              onChanged: (precision) => settings.bogenzeitPrecision = precision,
+            ),
+            SwitchListTile(
+              title: Text(l10n.hideCivilTime),
+              value: settings.bogenzeitHidesCivilTime,
+              onChanged: (value) => settings.bogenzeitHidesCivilTime = value,
+            ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
@@ -114,6 +142,7 @@ class _BogenzeitSectionState extends State<BogenzeitSection> {
                 ],
               ),
             ),
+          ],
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Text(

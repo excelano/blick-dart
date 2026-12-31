@@ -613,9 +613,9 @@ class AppController extends ChangeNotifier {
       enabled: settings.useBogenzeit,
       latitude: settings.bogenzeitLatitude,
       longitude: settings.bogenzeitLongitude,
-      scale: Scale.standard.name,
-      precision: Precision.standard.index,
-      hidesCivilTime: false,
+      scale: settings.bogenzeitScale.name,
+      precision: settings.bogenzeitPrecision.index,
+      hidesCivilTime: settings.bogenzeitHidesCivilTime,
     ),
   );
 

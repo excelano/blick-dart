@@ -215,9 +215,30 @@ void main() {
       }
     });
 
+    testWidgets('sets the scale, the precision and civil time', (tester) async {
+      settings.useBogenzeit = true;
+      await pump(tester);
+      await tester.tap(find.text('Spans'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kiloseconds').last);
+      await tester.pumpAndSettle();
+      expect(settings.bogenzeitScale, Scale.kiloseconds);
+
+      await tester.tap(find.text('Medium'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('High').last);
+      await tester.pumpAndSettle();
+      expect(settings.bogenzeitPrecision, Precision.high);
+
+      await tester.tap(find.text('Hide civil time'));
+      await tester.pump();
+      expect(settings.bogenzeitHidesCivilTime, isTrue);
+    });
+
     testWidgets('hides the fields until the switch is on', (tester) async {
       await pump(tester);
       expect(find.text('Latitude'), findsNothing);
+      expect(find.text('Scale'), findsNothing);
       await tester.tap(find.text('Use Bogenzeit'));
       await tester.pump();
       expect(settings.useBogenzeit, isTrue);

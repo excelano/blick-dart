@@ -11,6 +11,7 @@ import '../accounts/accounts_section.dart';
 import '../lists/browse_list_support.dart';
 import '../summary/summary_theme.dart';
 import 'bogenzeit_section.dart';
+import 'choice_tile.dart';
 import 'starred_senders_view.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -78,19 +79,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     String title,
     NudgeScope value,
     ValueChanged<NudgeScope> onChanged,
-  ) => ListTile(
-    title: Text(title),
-    trailing: DropdownButton<NudgeScope>(
-      value: value,
-      underline: const SizedBox.shrink(),
-      onChanged: (scope) {
-        if (scope != null) onChanged(scope);
-      },
-      items: [
-        for (final scope in NudgeScope.values)
-          DropdownMenuItem(value: scope, child: Text(_nudgeLabel(l10n, scope))),
-      ],
-    ),
+  ) => ChoiceTile(
+    title: title,
+    value: value,
+    choices: NudgeScope.values,
+    label: (scope) => _nudgeLabel(l10n, scope),
+    onChanged: onChanged,
   );
 
   @override

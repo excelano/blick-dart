@@ -14,10 +14,12 @@ class Settings extends ChangeNotifier {
   bool get meetingReminders => _bool('meetingReminders', false);
   set meetingReminders(bool value) => _set('meetingReminders', value);
 
-  NudgeScope get newEmailNudge => _nudge('newEmailNudge');
+  NudgeScope get newEmailNudge =>
+      _choice('newEmailNudge', NudgeScope.values, NudgeScope.starred);
   set newEmailNudge(NudgeScope value) => _set('newEmailNudge', value.name);
 
-  NudgeScope get newChatNudge => _nudge('newChatNudge');
+  NudgeScope get newChatNudge =>
+      _choice('newChatNudge', NudgeScope.values, NudgeScope.starred);
   set newChatNudge(NudgeScope value) => _set('newChatNudge', value.name);
 
   bool get morningBrief => _bool('morningBrief', false);
@@ -55,6 +57,19 @@ class Settings extends ChangeNotifier {
   double? get bogenzeitLongitude => _double('bogenzeitLongitude');
   set bogenzeitLongitude(double? value) => _set('bogenzeitLongitude', value);
 
+  Scale get bogenzeitScale =>
+      _choice('bogenzeitScale', Scale.values, Scale.standard);
+  set bogenzeitScale(Scale value) => _set('bogenzeitScale', value.name);
+
+  Precision get bogenzeitPrecision =>
+      _choice('bogenzeitPrecision', Precision.values, Precision.standard);
+  set bogenzeitPrecision(Precision value) =>
+      _set('bogenzeitPrecision', value.name);
+
+  bool get bogenzeitHidesCivilTime => _bool('bogenzeitHidesCivilTime', false);
+  set bogenzeitHidesCivilTime(bool value) =>
+      _set('bogenzeitHidesCivilTime', value);
+
   bool get showAllEmails => _bool('showAllEmails', false);
   set showAllEmails(bool value) => _set('showAllEmails', value);
 
@@ -76,10 +91,8 @@ class Settings extends ChangeNotifier {
 
   double? _double(String name) => double.tryParse(_string(name, ''));
 
-  NudgeScope _nudge(String name) => NudgeScope.values.firstWhere(
-    (scope) => scope.name == _store.getString(_key(name)),
-    orElse: () => NudgeScope.starred,
-  );
+  T _choice<T extends Enum>(String name, List<T> values, T fallback) =>
+      values.asNameMap()[_store.getString(_key(name))] ?? fallback;
 
   void _set(String name, Object? value) {
     unawaited(

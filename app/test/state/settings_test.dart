@@ -19,6 +19,9 @@ void main() {
     expect(s.useBogenzeit, false);
     expect(s.bogenzeitLatitude, isNull);
     expect(s.bogenzeitLongitude, isNull);
+    expect(s.bogenzeitScale, Scale.standard);
+    expect(s.bogenzeitPrecision, Precision.standard);
+    expect(s.bogenzeitHidesCivilTime, false);
     expect(s.showAllEmails, false);
     expect(s.lastSenderAccount, isNull);
   });
@@ -37,6 +40,9 @@ void main() {
       ..useBogenzeit = true
       ..bogenzeitLatitude = 52.5
       ..bogenzeitLongitude = -13.4
+      ..bogenzeitScale = Scale.kiloseconds
+      ..bogenzeitPrecision = Precision.high
+      ..bogenzeitHidesCivilTime = true
       ..showAllEmails = true
       ..lastSenderAccount = 'tailspin.example';
     final s = Settings(store);
@@ -51,6 +57,9 @@ void main() {
     expect(s.useBogenzeit, true);
     expect(s.bogenzeitLatitude, 52.5);
     expect(s.bogenzeitLongitude, -13.4);
+    expect(s.bogenzeitScale, Scale.kiloseconds);
+    expect(s.bogenzeitPrecision, Precision.high);
+    expect(s.bogenzeitHidesCivilTime, true);
     expect(s.showAllEmails, true);
     expect(s.lastSenderAccount, 'tailspin.example');
     expect(store.getString('blick.lastSenderAccount'), 'tailspin.example');
