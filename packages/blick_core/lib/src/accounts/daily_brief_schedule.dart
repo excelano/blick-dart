@@ -76,7 +76,7 @@ Future<({InboxSummary summary, List<DailyBriefMeeting> meetings})?> _read(
     summary: summary,
     meetings: [
       for (final meeting in meetings)
-        if (!meeting.start.isBefore(fire))
+        if (!meeting.isAllDay && !meeting.start.isBefore(fire))
           DailyBriefMeeting(
             subject: meeting.subject,
             start: meeting.start,

@@ -61,6 +61,24 @@ void main() {
     now: now,
   );
 
+  test('an all-day event is not counted as a meeting', () async {
+    final graph = FakeGraph()
+      ..calendar = [
+        Meeting(
+          id: 'holiday',
+          subject: 'Holiday',
+          organizer: 'Ada',
+          start: friday(9),
+          end: friday(24),
+          responseStatus: MeetingResponse.accepted,
+          hasConflict: false,
+          isAllDay: true,
+        ),
+      ];
+    await schedule([(inbox: await signedIn(graph), label: null)]);
+    expect(notifier.brief!.title, isNot(contains('Holiday')));
+  });
+
   test('one account composes the brief from its next day', () async {
     final graph = FakeGraph()
       ..calendar = [

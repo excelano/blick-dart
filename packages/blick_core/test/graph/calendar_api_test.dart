@@ -32,7 +32,7 @@ void main() {
         r'$orderby': 'start/dateTime',
         r'$select':
             'id,subject,organizer,start,end,onlineMeeting,responseStatus,'
-            'isCancelled,iCalUId',
+            'isCancelled,isAllDay,iCalUId',
       });
     });
 
@@ -83,6 +83,63 @@ void main() {
       expect(result.next, isNull);
       expect(result.laterToday, isEmpty);
     });
+  });
+
+  group('all-day events', () {
+    Map<String, Object?> event(
+      String id,
+      String start,
+      String end, {
+      bool isAllDay = false,
+    }) => {
+      'id': id,
+      'subject': id,
+      'start': {'dateTime': start, 'timeZone': 'UTC'},
+      'end': {'dateTime': end, 'timeZone': 'UTC'},
+      'responseStatus': {'response': 'accepted'},
+      'isAllDay': isAllDay,
+    };
+    final page = {
+      'value': [
+        event(
+          'holiday',
+          '2026-11-26T00:00:00.0000000',
+          '2026-11-27T00:00:00.0000000',
+          isAllDay: true,
+        ),
+        event(
+          'standup',
+          '2026-11-26T15:00:00.0000000',
+          '2026-11-26T16:00:00.0000000',
+        ),
+      ],
+    };
+
+    test('are not the next meeting and conflict with nothing', () async {
+      final api = apiFor((_) async => jsonResponse(page), now: now);
+      final result = await api.todaysMeetings();
+      expect(result.next!.id, 'standup');
+      expect(result.next!.hasConflict, isFalse);
+      expect(result.laterToday, isEmpty);
+    });
+
+    for (final zone in ['America/Chicago', 'Asia/Tokyo']) {
+      test('keep their date in $zone', () async {
+        final location = tz.getLocation(zone);
+        final api = apiFor(
+          (_) async => jsonResponse(page),
+          now: tz.TZDateTime(location, 2026, 11, 26, 9),
+        );
+        final events = await api.eventsInRange(
+          tz.TZDateTime(location, 2026, 11, 26),
+          tz.TZDateTime(location, 2026, 11, 27),
+        );
+        expect(events.first.isAllDay, isTrue);
+        expect(events.first.start, tz.TZDateTime(location, 2026, 11, 26));
+        expect(events.first.end, tz.TZDateTime(location, 2026, 11, 27));
+        expect(events.last.isAllDay, isFalse);
+      });
+    }
   });
 
   test('eventsInRange asks for 100 events without marking conflicts', () async {

@@ -46,23 +46,34 @@ class LaterMeetingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final live = !isPast && meetingIsLive(meeting.start, referenceDate: now);
+    final live =
+        !isPast &&
+        !meeting.isAllDay &&
+        meetingIsLive(meeting.start, referenceDate: now);
     final accent = live ? Brand.warning : context.accentColor;
     final needsReply =
         !isPast && meeting.responseStatus == MeetingResponse.notResponded;
     final actions = meetingActionsFor(meeting);
     final semanticLabel = [
-      meetingTimeSpeech(meeting.start, meeting.end, clock: solarClock),
+      meeting.isAllDay
+          ? l10n.allDay
+          : meetingTimeSpeech(meeting.start, meeting.end, clock: solarClock),
       meeting.subject,
       if (needsReply) l10n.needsReply,
     ].join(', ');
 
-    final time = MeetingTimeLabel(
-      start: meeting.start,
-      end: meeting.end,
-      solarClock: solarClock,
-      color: accent,
-    );
+    final time = meeting.isAllDay
+        ? Text(
+            l10n.allDay,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: accent, fontWeight: FontWeight.w600),
+          )
+        : MeetingTimeLabel(
+            start: meeting.start,
+            end: meeting.end,
+            solarClock: solarClock,
+            color: accent,
+          );
     final subject = Text(
       meeting.subject,
       maxLines: 1,

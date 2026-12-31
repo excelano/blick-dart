@@ -497,6 +497,7 @@
   "today": "Today",
   "tomorrow": "Tomorrow",
   "agenda": "Agenda",
+  "allDay": "All day",
   "newMeeting": "New meeting",
   "agendaLoadFailed": "Couldn't load your calendar. Check your connection and try again.",
   "agendaEmpty": "Nothing scheduled in the next {count} days.",

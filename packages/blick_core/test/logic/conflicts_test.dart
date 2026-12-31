@@ -10,6 +10,7 @@ Meeting meeting(
   int endHour, {
   String? iCalUId,
   MeetingResponse response = MeetingResponse.accepted,
+  bool isAllDay = false,
 }) => Meeting(
   id: id,
   subject: id,
@@ -18,6 +19,7 @@ Meeting meeting(
   end: DateTime.utc(2026, 12, 1, endHour),
   responseStatus: response,
   hasConflict: false,
+  isAllDay: isAllDay,
   iCalUId: iCalUId,
 );
 
@@ -27,6 +29,13 @@ Map<String, bool> conflictsById(Iterable<Meeting> meetings) => {
 
 void main() {
   group('meetingsOverlap', () {
+    test('an all-day event conflicts with nothing', () {
+      final holiday = meeting('holiday', 0, 24, isAllDay: true);
+      final standup = meeting('standup', 9, 10);
+      expect(meetingsOverlap(holiday, standup), isFalse);
+      expect(meetingsOverlap(standup, holiday), isFalse);
+    });
+
     test('shared time conflicts, touching ends do not', () {
       expect(
         meetingsOverlap(meeting('a', 9, 11), meeting('b', 10, 12)),

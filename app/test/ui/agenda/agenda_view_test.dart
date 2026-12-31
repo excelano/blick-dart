@@ -100,6 +100,29 @@ void main() {
       expect(find.text('SATURDAY, NOV 28'), findsOneWidget);
     });
 
+    testWidgets('an all-day event reads All day in place of its times', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        view([
+          Meeting(
+            id: 'holiday',
+            subject: 'Holiday',
+            organizer: 'Ada',
+            start: DateTime(2026, 11, 26),
+            end: DateTime(2026, 11, 27),
+            responseStatus: MeetingResponse.accepted,
+            hasConflict: false,
+            isAllDay: true,
+          ),
+        ]),
+      );
+      expect(find.text('Holiday'), findsOneWidget);
+      expect(find.text('All day'), findsOneWidget);
+      expect(find.textContaining('12:00'), findsNothing);
+    });
+
     testWidgets('marks conflicts and answers a needs-reply meeting', (
       tester,
     ) async {

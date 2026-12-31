@@ -44,6 +44,7 @@ class Meeting {
     this.joinUrl,
     required this.responseStatus,
     required this.hasConflict,
+    this.isAllDay = false,
     this.iCalUId,
   });
 
@@ -62,6 +63,10 @@ class Meeting {
   /// True when another attendable event today overlaps this one.
   final bool hasConflict;
 
+  /// Whether the event spans whole days, with [start] and [end] at local
+  /// midnight.
+  final bool isAllDay;
+
   /// Hex form of the meeting's global object id, the same value an invitation
   /// message carries, so an invite joins to its event without fuzzy matching.
   final String? iCalUId;
@@ -77,6 +82,7 @@ class Meeting {
         joinUrl: joinUrl,
         responseStatus: responseStatus ?? this.responseStatus,
         hasConflict: hasConflict ?? this.hasConflict,
+        isAllDay: isAllDay,
         iCalUId: iCalUId,
       );
 

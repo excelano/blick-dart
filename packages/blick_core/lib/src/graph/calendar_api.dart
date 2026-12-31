@@ -5,7 +5,7 @@ part of 'graph_api.dart';
 
 const _eventSelect =
     'id,subject,organizer,start,end,onlineMeeting,responseStatus,'
-    'isCancelled,iCalUId';
+    'isCancelled,isAllDay,iCalUId';
 
 const _globalObjectIdFilter =
     "singleValueExtendedProperties(\$filter=id eq "
@@ -29,8 +29,9 @@ class ScheduleInformation {
 
 mixin _CalendarApi on _GraphApiBase {
   /// The remaining attendable meetings of today, from now to the start of
-  /// tomorrow: the next one and the rest in start order. calendarView expands
-  /// recurring events, which `/me/events` would not.
+  /// tomorrow: the next one and the rest in start order, without all-day
+  /// events. calendarView expands recurring events, which `/me/events` would
+  /// not.
   Future<({Meeting? next, List<Meeting> laterToday})> todaysMeetings() async {
     final window = todayMeetingWindow(now: _now());
     final page = await _http.get(
@@ -43,7 +44,10 @@ mixin _CalendarApi on _GraphApiBase {
         r'$select': _eventSelect,
       },
     );
-    final meetings = _attendableMeetings(page);
+    final meetings = [
+      for (final meeting in _attendableMeetings(page))
+        if (!meeting.isAllDay) meeting,
+    ];
     if (meetings.isEmpty) return (next: null, laterToday: <Meeting>[]);
 
     final withConflicts = [
@@ -192,8 +196,10 @@ mixin _CalendarApi on _GraphApiBase {
       )) {
         continue;
       }
-      final start = _graphTime(event['start']);
-      final end = _graphTime(event['end']);
+      final isAllDay = event['isAllDay'] as bool? ?? false;
+      final time = isAllDay ? _allDayDate : _graphTime;
+      final start = time(event['start']);
+      final end = time(event['end']);
       if (start == null || end == null) continue;
       final organizer = (event['organizer'] as Map?)?['emailAddress'] as Map?;
       meetings.add(
@@ -207,11 +213,21 @@ mixin _CalendarApi on _GraphApiBase {
           joinUrl: (event['onlineMeeting'] as Map?)?['joinUrl'] as String?,
           responseStatus: MeetingResponse.fromGraph(response),
           hasConflict: false,
+          isAllDay: isAllDay,
           iCalUId: event['iCalUId'] as String?,
         ),
       );
     }
     return meetings;
+  }
+
+  /// Graph gives an all-day event's dates as midnight UTC whatever the
+  /// mailbox's zone, so the date is kept and not converted.
+  DateTime? _allDayDate(Object? value) {
+    final date = _graphTime(value)?.toUtc();
+    return date == null
+        ? null
+        : wallClockAt(_now(), date.year, date.month, date.day);
   }
 
   Map<String, String> _outgoingDateTime(DateTime instant) => {
