@@ -1,3 +1,26 @@
+blick-desktop (0.7.0) unstable; urgency=medium
+
+  * --help and --version answer on the command line
+  * Recipient suggestions include the people you write to and chat with, most
+    frequent first
+  * Choose the Bogenzeit scale and precision, and hide civil time, in Settings
+  * An all-day invitation shows its dates instead of midnight times
+  * The agenda lists a meeting on every day it covers
+  * The agenda no longer shows an all-day event from the day before east of UTC
+  * Removing an account while offline takes at most two seconds, and nothing
+    puts its sign-in back
+  * A meeting reminder that came due during sleep is shown on waking
+  * Sample data started in the evening shows a full workday
+  * Wait as long as Microsoft 365 asks when it gives a time instead of a number
+    of seconds
+  * An all-day event is no longer the next meeting or a conflict, and the agenda
+    shows it as All day on its own date
+  * A message that cannot be sent says why in plain words
+  * Deleting, archiving or moving the open email from its menu in the list
+    closes it and opens the next
+
+ -- David M. Anderson <david.anderson@excelano.com>  Fri, 01 Jan 2027 01:56:39 -0600
+
 blick-desktop (0.6.0) unstable; urgency=medium
 
   * On Android, release builds keep the notification icon, so notifications show
