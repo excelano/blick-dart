@@ -2,9 +2,11 @@
 # against the release being shipped, so notes left from last time stop the
 # release rather than reaching the listing. Limit: 500 characters.
 
-version = "0.6.0"
+version = "0.7.0"
 
 [locales."en-US"]
 whats-new = """
-Blick on Android: your meetings, unread mail, Teams chats and presence on one screen, with meeting reminders, new-message alerts and a morning brief that arrive with Blick closed.
+Recipient suggestions include the people you write to and chat with, most frequent first. In Settings you can choose the Bogenzeit scale and precision, and hide civil time.
+
+An all-day event shows as All day on its own date and no longer counts as the next meeting or a conflict. A meeting that covers several days is listed on each of them. A message that cannot be sent says why in plain words.
 """

@@ -1,9 +1,11 @@
 # What this release tells the Microsoft Store it changed. The version must
 # match the release being shipped, or ship-winstore stops.
 
-version = "0.6.0"
+version = "0.7.0"
 
 [locales."en-us"]
 whats-new = """
-Meeting times show in your own time zone; 0.5.0 showed them in UTC. In a narrow window, a later meeting's subject gets a line of its own, and RSVP buttons too narrow for their icon show the word alone.
+Recipient suggestions include the people you write to and chat with, most frequent first. In Settings you can choose the Bogenzeit scale and precision, and hide civil time.
+
+An all-day event shows as All day on its own date, and no longer counts as the next meeting or a conflict. A meeting that covers several days is listed on each of them. Deleting, archiving or moving the open email from its menu in the list closes it and opens the next. A meeting reminder that came due while the computer slept is shown on waking. A message that cannot be sent says why in plain words.
 """
