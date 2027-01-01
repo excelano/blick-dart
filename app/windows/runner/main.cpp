@@ -5,6 +5,7 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include "../../native/command_line.h"
 #include "flutter_window.h"
 #include "utils.h"
 
@@ -29,7 +30,11 @@ bool BringRunningWindowForward() {
 }  // namespace
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
-                      _In_ wchar_t *command_line, _In_ int show_command) {
+                      _In_ wchar_t *, _In_ int show_command) {
+  if (auto status = command_line::Answer(GetCommandLineArguments())) {
+    return *status;
+  }
+
   if (::GetEnvironmentVariableW(L"BLICK_NON_UNIQUE", nullptr, 0) == 0) {
     ::CreateMutexW(nullptr, FALSE, L"Local\\com.excelano.blick");
     if (::GetLastError() == ERROR_ALREADY_EXISTS &&
